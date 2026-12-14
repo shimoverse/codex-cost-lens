@@ -8,30 +8,16 @@ See **weekly ChatGPT Work and Codex allowance remaining** in the macOS menu bar.
 The public download is waiting for Apple signing and notarization. You can [build from source](#build-from-source) today.
 <!-- mac-download:end -->
 
-For live weekly limits, install the Codex CLI and sign in with ChatGPT. Cost Lens needs no API key.
+For live weekly limits, sign in to Codex with ChatGPT. Cost Lens looks for Codex inside ChatGPT for Mac or Codex for Mac, then checks for a standalone Codex CLI. No API key is required.
 
 <p align="center"><img src="docs/menu.png" alt="Cost Lens showing a billing cycle separate from the last 30 days and the weekly Codex allowance" width="368"></p>
 
 The example uses synthetic data. Cost Lens is an independent project and is unaffiliated with OpenAI.
 
-## Build from source
-
-Build on an Apple silicon Mac with macOS 26, Xcode Command Line Tools and Homebrew.
-
-```sh
-brew install zstd openssl@3
-git clone https://github.com/shimoverse/codex-cost-lens.git
-cd codex-cost-lens
-bash build.sh
-open ".build/Cost Lens.app"
-```
-
-The build is signed locally. To keep the app, copy it from the hidden `.build` folder to Applications. It does not register a login item. For custom Homebrew locations, set `ZSTD_ROOT` and `OPENSSL_ROOT` to the installed prefixes.
-
 ## First launch
 
 1. **Set your monthly renewal day and fee in USD.** Choose **Read invoice PDF…** to fill in the day from your current ChatGPT invoice, or select it yourself. Check the dates before you save. **Use last 30 days** works without a date or fee.
-2. **Choose whether to check account limits.** This uses the locally installed Codex CLI and its existing sign-in. You can turn off online checks. No API key is required.
+2. **Choose whether to check account limits.** This uses your existing Codex sign-in. You can turn off online checks at any time.
 3. **Click the percentage in the menu bar.** Compare the current cycle, three previous cycles, today and the last 30 days. Select **Edit plan** to change your settings. A dash means online checks are off, the reading expired or the account has no weekly reading. An ellipsis means a check is in progress.
 
 ### Sync Macs with a six-digit code
@@ -92,6 +78,20 @@ Without pairing, Cost Lens reads local usage in memory. It keeps preferences and
 Sync starts only when you pair Macs. It uses Bonjour and local TCP connections. A short-lived code establishes a per-device secret via [SPAKE2](https://www.rfc-editor.org/rfc/rfc9382.html). Reconnects use fresh challenges and AES-GCM. Discovery exposes a random device identifier on the network. Paired Macs share a billing plan, time zone and compact records containing a hashed request identifier, timestamp, model number, source flag and token counts. They do not exchange original logs, prompts, responses, paths, email addresses, invoices or authentication credentials.
 
 The local pairing secrets and cached snapshots are in the user-only `~/Library/Application Support/Cost Lens/Local Sync` folder. They are accessible to processes running as that macOS user. Disconnecting stops future transfers. Other devices may retain earlier copies. The optional Hermes plug-in writes its own local usage records. See [removal instructions](hermes/README.md#privacy-and-removal).
+
+## Build from source
+
+Build on an Apple silicon Mac with macOS 26, Xcode Command Line Tools and Homebrew.
+
+```sh
+brew install zstd openssl@3
+git clone https://github.com/shimoverse/codex-cost-lens.git
+cd codex-cost-lens
+bash build.sh
+open ".build/Cost Lens.app"
+```
+
+The build is signed locally. To keep the app, copy it from the hidden `.build` folder to Applications. It does not register a login item. For custom Homebrew locations, set `ZSTD_ROOT` and `OPENSSL_ROOT` to the installed prefixes.
 
 ### Development
 
