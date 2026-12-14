@@ -22,6 +22,8 @@ func testQuota() throws {
     assert(first.scope != second.scope)
     assert(display(first).accessibility.lowercased().contains("week"))
     assert(display(first).accessibility.contains("71"))
+    assert(display(first).accessibility.contains("Codex"))
+    assert(display(nil, checking: true).accessibility.contains("Codex"))
     assert(display(first, checking: true).title == "71%")
     assert(display(second).title == "89%")
     assert(display(nil, checking: true).title == "…")
@@ -47,6 +49,7 @@ func testQuota() throws {
         display(try report(-1)), display(try report(101))
     ] {
         assert(unavailable.title == "—" && unavailable.percentage == nil)
+        assert(unavailable.accessibility.contains("Codex"))
     }
 
     for (used, expected) in [(0.0, "100%"), (100, "0%"), (29, "71%"), (24.5, "75.5%"),

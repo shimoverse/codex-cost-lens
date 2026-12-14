@@ -523,6 +523,57 @@ struct Panel: View {
     }
 }
 
+struct MenuQuotaLabel: View {
+    let quota: QuotaDisplay
+
+    // A terminal prompt cut out of a chat bubble. The menu bar supplies the tint.
+    private static let icon: NSImage = {
+        let image = NSImage(size: NSSize(width: 19, height: 18), flipped: true) { _ in
+            let bubble = NSBezierPath()
+            bubble.move(to: NSPoint(x: 9.5, y: 1))
+            bubble.curve(to: NSPoint(x: 19, y: 8.25),
+                         controlPoint1: NSPoint(x: 15, y: 1), controlPoint2: NSPoint(x: 19, y: 4))
+            bubble.curve(to: NSPoint(x: 7, y: 15.25),
+                         controlPoint1: NSPoint(x: 19, y: 13), controlPoint2: NSPoint(x: 13, y: 16.5))
+            bubble.curve(to: NSPoint(x: 2.25, y: 17),
+                         controlPoint1: NSPoint(x: 5.5, y: 16.5), controlPoint2: NSPoint(x: 3.75, y: 17))
+            bubble.curve(to: NSPoint(x: 3, y: 13.5),
+                         controlPoint1: NSPoint(x: 2, y: 17), controlPoint2: NSPoint(x: 3.5, y: 15))
+            bubble.curve(to: NSPoint(x: 0, y: 8.25),
+                         controlPoint1: NSPoint(x: 1, y: 12.25), controlPoint2: NSPoint(x: 0, y: 10.5))
+            bubble.curve(to: NSPoint(x: 9.5, y: 1),
+                         controlPoint1: NSPoint(x: 0, y: 4), controlPoint2: NSPoint(x: 4, y: 1))
+            bubble.close()
+            NSColor.black.setFill()
+            bubble.fill()
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.setBlendMode(.clear)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.setLineWidth(1.7)
+            context.addLines(between: [CGPoint(x: 5.5, y: 5.5), CGPoint(x: 8.25, y: 8.25),
+                                       CGPoint(x: 5.5, y: 11)])
+            context.move(to: CGPoint(x: 10.5, y: 11))
+            context.addLine(to: CGPoint(x: 14, y: 11))
+            context.strokePath()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(nsImage: Self.icon).renderingMode(.template)
+            Text(quota.title).monospacedDigit()
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(quota.accessibility)
+        .help(quota.accessibility)
+    }
+}
+
 #if !RENDER
 @MainActor final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let meter = Meter()
@@ -591,8 +642,7 @@ struct Panel: View {
 struct BarTitle: View {
     @ObservedObject var meter: Meter
     var body: some View {
-        let quota = meter.quota(at: Date())
-        Text(quota.title).monospacedDigit().accessibilityLabel(quota.accessibility)
+        MenuQuotaLabel(quota: meter.quota(at: Date()))
     }
 }
 #endif

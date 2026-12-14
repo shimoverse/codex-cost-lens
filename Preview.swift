@@ -43,5 +43,11 @@ import AppKit
         meter.resetDates = [now]
         meter.rebuild()
         try render(Panel(meter:meter, showSetup:{}), "panel")
+        let quota = meter.quota(at: now)
+        let label = MenuQuotaLabel(quota: quota).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 30)
+        try render(HStack(spacing: 0) {
+            label.foregroundStyle(.black).background(Color(white: 0.94))
+            label.foregroundStyle(.white).background(Color(white: 0.15)).environment(\.colorScheme, .dark)
+        }, "menu-bar")
     }
 }

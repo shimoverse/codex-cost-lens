@@ -1,6 +1,6 @@
 # Codex Cost Lens
 
-See **weekly ChatGPT Work and Codex allowance remaining** in the macOS menu bar. Click the percentage to compare your subscription fee with estimated API costs, check resets and connect your other Macs.
+See your **remaining weekly ChatGPT Work and Codex allowance** beside the `>_` chat bubble in the macOS menu bar. Click the bubble or percentage to compare your subscription fee with estimated API costs, check resets and connect your other Macs.
 
 [![Download Cost Lens for Mac](docs/download.svg)](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg)
 
@@ -97,6 +97,6 @@ The build is signed locally. To keep the app, copy it from the hidden `.build` f
 
 [Build the Mac installer or publish a signed release](packaging/README.md).
 
-`bash test.sh` uses generated data for pricing, account isolation, quota display, invoices, Hermes, pairing and three simulated Macs on loopback. Python 3 is required. `bash preview.sh` produces a demonstration image in `.build/panel.png` with synthetic data. Do not attach personal session files, authentication data or unredacted screenshots to bug reports.
+`bash test.sh` uses generated data for pricing, account isolation, quota display, invoices, Hermes, pairing and three simulated Macs on loopback. Python 3 is required. `bash preview.sh` renders the panel in `.build/panel.png` and the light and dark menu bar in `.build/menu-bar.png` using synthetic data. Do not attach personal session files, authentication data or unredacted screenshots to bug reports.
 
 [MIT license](LICENSE). Builds include Zstandard and OpenSSL license texts under Contents/Resources.
