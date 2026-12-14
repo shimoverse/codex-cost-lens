@@ -42,6 +42,6 @@ import AppKit
                                       available: 2, nextExpiry: now.addingTimeInterval(864000), scope: nil)
         meter.resetDates = [now]
         meter.rebuild()
-        try render(Panel(meter: meter) {}, "panel")
+        try render(Panel(meter:meter, showSetup:{}), "panel")
     }
 }

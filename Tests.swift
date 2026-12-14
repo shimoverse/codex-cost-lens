@@ -55,8 +55,13 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
 }
 
 @main struct Tests {
-    static func main() throws {
+    @MainActor static func main() async throws {
         let dir=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
+        try await testLinks(dir)
+        try testQuota()
+        try testPairing()
+        try testHermes(dir)
+        try testSyncData(dir)
         let s=Scanner()
         let base=s.scan(root:dir)
         assert(base.files==3 && base.events.count==3 && base.issues==1, "Unexpected fixture results")

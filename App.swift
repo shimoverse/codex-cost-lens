@@ -8,9 +8,13 @@ func usd(_ value: Double, whole: Bool = false) -> String {
         .precision(.fractionLength(whole ? 0 : 2)))
 }
 
-func stamp(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day()) }
+func stamp(_ date: Date, calendar: Calendar = .billing) -> String {
+    var format = Date.FormatStyle.dateTime.month(.abbreviated).day()
+    format.timeZone = calendar.timeZone
+    return date.formatted(format)
+}
 func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
-func range(_ p: Period) -> String { stamp(p.from) + " – " + stamp(p.lastDay) }
+func range(_ p: Period) -> String { stamp(p.from, calendar:p.calendar) + " – " + stamp(p.lastDay, calendar:p.calendar) }
 func days(_ n: Int) -> String { "\(n) active " + (n == 1 ? "day" : "days") }
 let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
 
@@ -24,6 +28,10 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
     @Published var resetDates: [Date] = []
     @Published var readFailed = false
     @Published var online: Bool
+    let sync: LocalSync
+    private var localSnapshot: Snapshot?
+    private var localPlan: Plan?
+    private var atReset: Timer?
     private let scanner = Scanner()
     private let queue = DispatchQueue(label: "local.costlens.scan", qos: .utility)
     private var timer: Timer?
@@ -31,9 +39,12 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
     private var log: ResetLog?
 
     init(start: Bool = true) {
-        plan = start ? Plan.load() : nil
+        sync = LocalSync(load: start)
+        localPlan = start ? Plan.load() : nil
+        plan = localPlan
         online = start && UserDefaults.standard.bool(forKey: "online")
         if start {
+            sync.changed = { [weak self] in self?.presentTotals() }
             reload()
             timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.reload(force: false) }
@@ -43,22 +54,41 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
     }
 
     func configure(_ value: Plan?, live: Bool) {
-        value?.save()
-        plan = value
+        if let value { value.save(); localPlan = value }
         online = live
         UserDefaults.standard.set(live, forKey: "online")
         UserDefaults.standard.set(true, forKey: "seenSetup")
         generation += 1
         checking = false
         readFailed = false
-        if !live { account = nil; log = nil; resetDates = [] }
-        rebuild()
+        if !live { account = nil; log = nil; resetDates = []; atReset?.invalidate() }
+        updateSync()
         reload()
+    }
+
+    var linked: SyncState? { sync.combined == nil ? nil : sync.active }
+
+    private func updateSync() {
+        let active = online && account?.fresh(Date()) == true ? account : nil
+        sync.update(scope: active?.syncID, snapshot: localSnapshot, plan: localPlan,
+                    checked: active?.checked ?? .distantPast)
+        presentTotals()
+    }
+
+    private func presentTotals() {
+        if let linked {
+            snapshot = sync.combined
+            plan = linked.hosting ? localPlan : linked.plan
+        } else {
+            snapshot = localSnapshot
+            plan = localPlan
+        }
+        rebuild()
     }
 
     func rebuild() {
         // With no saved plan only the two rolling windows are displayed.
-        periods = snapshot?.windows(plan?.day ?? 1) ?? []
+        periods = snapshot?.windows(plan?.day ?? 1, calendar:linked?.calendar ?? .billing) ?? []
     }
 
     func saveDates(_ dates: [Date]) {
@@ -69,7 +99,8 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
 
     func refreshAccount(force: Bool) {
         guard online && !checking else { return }
-        if !force, let checked = account?.checked, Date().timeIntervalSince(checked) < 110 { return }
+        if !force, let record = account, Date().timeIntervalSince(record.checked) < 110,
+           record.weekly?.valid(at: Date()) != false { return }
         checking = true
         let request = generation
         DispatchQueue.global(qos: .utility).async {
@@ -79,6 +110,14 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
                 self.checking = false
                 self.readFailed = status == nil
                 self.account = status
+                self.atReset?.invalidate()
+                if let deadline = status?.weekly?.resets {
+                    self.atReset = Timer.scheduledTimer(withTimeInterval: max(0.5, deadline.timeIntervalSinceNow + 0.5),
+                                                        repeats: false) { [weak self] _ in
+                        Task { @MainActor in self?.refreshAccount(force:true) }
+                    }
+                }
+                self.updateSync()
                 self.log = status?.scope.map { ResetLog(scope: $0) }
                 self.resetDates = self.log?.recent() ?? []
             }
@@ -90,35 +129,36 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
         guard !loading else { return }
         loading = true
         queue.async { [scanner] in
-            let result = scanner.scan()
+            var result = scanner.scan()
+            result.events.append(contentsOf: Hermes.scan())
+            let reading = result
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                self.snapshot = result
-                self.rebuild()
+                self.localSnapshot = reading
+                self.updateSync()
                 self.loading = false
             }
         }
     }
 
-    var title: String {
-        guard periods.count == 6 else {return "API …"}
-        let p = periods[plan == nil ? 4 : 0]
-        let caution = (snapshot?.issues ?? 0) > 0 || p.unknown > 0
-        let name = plan == nil ? "30d " : "API "
-        return name + (p.available ? "≈" + usd(p.total, whole: p.total >= 100) : "—") + (caution ? " *" : "")
+    func quota(at now: Date) -> QuotaDisplay {
+        QuotaDisplay(online: online, checking: checking, report: account, now: now)
     }
+
 }
 
 struct Setup: View {
     @ObservedObject var meter: Meter
     var close: () -> Void
+    var join: (() -> Void)?
     @State private var fee: String
     @State private var day: Int
     @State private var live: Bool
     @State private var reading = false
     @State private var invoiceMessage: String?
 
-    init(meter: Meter, close: @escaping () -> Void) {
+    init(meter: Meter, join: (() -> Void)? = nil, close: @escaping () -> Void) {
+        self.join = join
         self.meter = meter
         self.close = close
         _fee = State(initialValue: meter.plan.map { String(format: "%.2f", $0.price) } ?? "")
@@ -199,9 +239,9 @@ struct Setup: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 if day > 0 {
-                    let period = Snapshot(date: meter.snapshot?.date ?? Date()).windows(day)[0]
+                    let period = Snapshot(date: meter.snapshot?.date ?? Date()).windows(day,calendar:meter.linked?.calendar ?? .billing)[0]
                     Text(range(period) + "  ·  \(period.dayCount) days").font(.headline)
-                    Text("Next renewal " + stamp(period.to) + (day >= 29 ? ". Short months use the last available day." : "."))
+                    Text("Next renewal " + stamp(period.to,calendar:period.calendar) + (day >= 29 ? ". Short months use the last available day." : "."))
                     Text("API estimates cover Work and Codex on this Mac.")
                 } else {
                     Text("Unsure of your renewal day?").fontWeight(.medium)
@@ -210,8 +250,8 @@ struct Setup: View {
             }.font(.callout).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
-            Toggle("Check allowance and resets with Codex", isOn: $live)
-            Text("Weekly resets are separate from your monthly bill. Cost Lens reads limits through Codex and never uses a reset.")
+            Toggle("Show weekly allowance left in the menu bar", isOn: $live)
+            Text("Uses your Codex sign-in for limits and resets. Click the percentage to see estimated API costs. Off shows a dash.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
@@ -220,6 +260,9 @@ struct Setup: View {
                     close()
                 }
                 Spacer()
+                if let join, meter.plan == nil && meter.sync.state == nil {
+                    Button("Enter sync code") { if live { meter.configure(nil,live:true) }; join() }
+                }
                 Button("Save plan") {
                     guard let valid else { return }
                     meter.configure(valid, live: live)
@@ -292,8 +335,8 @@ struct Allowance: View {
             HStack {
                 Text("Weekly allowance").font(.headline)
                 Spacer()
-                if let reading, reading.valid(at: now) {
-                    Text(reading.remaining.formatted(.number.precision(.fractionLength(0...1))) + "% left")
+                if let percent = meter.quota(at: now).percentage {
+                    Text(percent + " left")
                         .fontWeight(.semibold).monospacedDigit()
                 } else if meter.checking {
                     Text("Checking…").foregroundStyle(.secondary)
@@ -341,6 +384,7 @@ struct Allowance: View {
 
 struct Panel: View {
     @ObservedObject var meter: Meter
+    var showSync: () -> Void = {}
     var showSetup: () -> Void
     @State private var history = false
     @State private var details = false
@@ -369,14 +413,14 @@ struct Panel: View {
             HStack {
                 Text(heading).fontWeight(.medium)
                 Spacer()
-                Text(index == 5 ? stamp(snap.date) : range(p) + " · \(p.dayCount) days").foregroundStyle(.secondary)
+                Text(index == 5 ? stamp(snap.date, calendar:p.calendar) : range(p) + " · \(p.dayCount) days").foregroundStyle(.secondary)
             }
             HStack(alignment: .lastTextBaseline) {
                 Text(p.available ? usd(p.total) : "—").font(.system(size: 31, weight: .semibold, design: .rounded))
-                Text("API estimate on this Mac").foregroundStyle(.secondary).font(.callout)
+                Text(meter.linked.map { "API estimate · \($0.sources.count + 1) Macs" } ?? "API estimate on this Mac").foregroundStyle(.secondary).font(.callout)
             }
             if !p.available {
-                Text("No priced local records in this period.").foregroundStyle(.secondary)
+                Text("No priced records in this period.").foregroundStyle(.secondary)
             } else if showCycle, let fee = meter.plan?.price {
                 GeometryReader { box in
                     ZStack(alignment: .leading) {
@@ -418,10 +462,28 @@ struct Panel: View {
                 Text("Standard rates from December 2026. Includes cache and long requests. Excludes speed upgrades and extra tool charges.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Text("Work and Codex logs on this Mac only. Regular ChatGPT chats, Hermes and other devices aren’t added automatically.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let state = meter.linked {
+                let late = state.sources.contains { Date().timeIntervalSince($0.captured) > 240 }
+                Text(late ? "A Mac hasn’t updated recently. Includes its last known usage." :
+                        "Combined activity · \(state.zone) · Regular ChatGPT chats excluded.")
+                    .font(.caption).foregroundStyle(late ? Color.orange : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if meter.sync.state != nil {
+                Text("Sync paused or updating. Showing this Mac only.").font(.caption).foregroundStyle(.orange)
+            } else {
+                Text(snap.events.contains(where: { $0.hermes }) ?
+                    "Includes local Hermes records. Regular ChatGPT chats are excluded." :
+                    "Work and Codex on this Mac. Regular ChatGPT chats are excluded. Connect other Macs or Hermes in Sync Macs.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
+            #if RENDER
             Allowance(meter: meter, now: snap.date) { history = true }
+            #else
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Allowance(meter: meter, now: Date()) { history = true }
+            }
+            #endif
         }
     }
 
@@ -431,7 +493,13 @@ struct Panel: View {
                 Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent)
                 Spacer()
                 if history { Button("Done") { history = false } }
-                else { Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: showSetup).controlSize(.small) }
+                else {
+                    Button(meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action:showSync)
+                        .controlSize(.small)
+                    if meter.sync.state?.hosting != false {
+                        Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: showSetup).controlSize(.small)
+                    }
+                }
             }
             if history { ResetHistory(meter: meter) }
             else if let snap = meter.snapshot, meter.periods.count == 6 {
@@ -456,7 +524,7 @@ struct Panel: View {
 }
 
 #if !RENDER
-@MainActor final class Controller: NSObject, NSApplicationDelegate {
+@MainActor final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let meter = Meter()
     private var window: NSWindow?
 
@@ -464,34 +532,67 @@ struct Panel: View {
         if meter.plan == nil && !UserDefaults.standard.bool(forKey: "seenSetup") { showSetup() }
     }
 
+    private var syncWindow: NSWindow?
+
     func showSetup() {
         if let window, window.isVisible {
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
             return
         }
-        let form = Setup(meter: meter) { [weak self] in self?.window?.close() }
-        let host = NSHostingController(rootView: form)
+        let form = Setup(meter: meter, join: { [weak self] in
+            self?.window?.close()
+            self?.showSync(enter:true)
+        }) { [weak self] in self?.window?.close() }
+        window = present(form)
+    }
+
+    func showSync(enter: Bool = false) {
+        if let syncWindow, syncWindow.isVisible {
+            NSApp.activate(ignoringOtherApps:true)
+            syncWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        window?.close()
+        let page = SyncView(meter:meter, sync:meter.sync, entering:enter) { [weak self] in
+            self?.syncWindow?.close()
+        }
+        syncWindow = present(page)
+        syncWindow?.delegate = self
+        if meter.online { meter.refreshAccount(force: true) }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if meter.sync.pending { meter.sync.cancel() }
+        syncWindow = nil
+    }
+
+    private func present<V: View>(_ view: V) -> NSWindow {
+        let host = NSHostingController(rootView: view)
         let sheet = NSWindow(contentViewController: host)
         sheet.styleMask = [.titled, .closable]
         sheet.title = "Cost Lens"
         sheet.isReleasedWhenClosed = false
         sheet.center()
-        window = sheet
         NSApp.activate(ignoringOtherApps: true)
         sheet.makeKeyAndOrderFront(nil)
+        return sheet
     }
 }
 @main struct CostLens: App {
     @NSApplicationDelegateAdaptor(Controller.self) var controller
     var body: some Scene {
         MenuBarExtra {
-            Panel(meter: controller.meter) { controller.showSetup() }
+            Panel(meter: controller.meter, showSync: { controller.showSync() },
+                  showSetup: { controller.showSetup() })
         } label: { BarTitle(meter: controller.meter) }.menuBarExtraStyle(.window)
     }
 }
 struct BarTitle: View {
     @ObservedObject var meter: Meter
-    var body: some View { Text(meter.title).monospacedDigit().accessibilityLabel("Cost Lens " + meter.title) }
+    var body: some View {
+        let quota = meter.quota(at: Date())
+        Text(quota.title).monospacedDigit().accessibilityLabel(quota.accessibility)
+    }
 }
 #endif

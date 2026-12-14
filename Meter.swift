@@ -8,7 +8,7 @@ let prices: [String: (Double, Double, Double)] = [
     "gpt-6.1-sol": (2,0.10,10), "gpt-6.1-terra": (1,0.05,5),
     "gpt-6.2-sol": (2,0.10,10), "gpt-6.2-astra": (8,0.40,40), "gpt-6.3-astra": (8,0.40,40)
 ]
-struct Counts: Decodable, Hashable {
+struct Counts: Codable, Hashable {
     let input_tokens: Int
     let cached_input_tokens: Int?
     let cache_write_input_tokens: Int?
@@ -64,8 +64,18 @@ private struct Record: Decodable {
     }
     struct Info: Decodable {let total_token_usage:Counts?, last_token_usage:Counts?}
 }
+private struct Metadata: Decodable {
+    struct Source: Decodable {
+        let creator_user_id, creator_account_id, model_provider, id, session_id, turn_id: String?
+        let account_scoped: Bool?
+    }
+    let payload: Source
+}
 struct Event: Hashable {
     let date:Date, model:String, counts:Counts, cumulative:Int
+    var identity = ""
+    var hermes = false
+    var owner: String? = nil
 }
 private final class Reader {
     let json=JSONDecoder()
@@ -73,11 +83,25 @@ private final class Reader {
     let floor:Date
     var events=[Event](), model="unknown", previous:Counts?, issue=false
     var latest:WeeklyUsage?
+    var owner: String?
+    var session = "", turn = ""
     init(_ cutoff:Date) {floor=cutoff; frac.formatOptions=[.withInternetDateTime,.withFractionalSeconds]}
     func parse(_ bytes:UnsafePointer<UInt8>,_ n:Int) {
         let data=Data(bytesNoCopy:UnsafeMutableRawPointer(mutating:bytes), count:n, deallocator:.none)
         guard let r=try? json.decode(Record.self, from:data) else {issue=true;return}
-        if r.type=="turn_context" {model=r.payload.model ?? "unknown"; return}
+        if r.type=="session_meta" {
+            let source = try? json.decode(Metadata.self, from:data).payload
+            session = source?.id ?? source?.session_id ?? ""
+            if source?.model_provider == "openai", source?.account_scoped == true {
+                owner = syncScope(source?.creator_user_id, source?.creator_account_id)
+            } else { owner = nil }
+            return
+        }
+        if r.type=="turn_context" {
+            model=r.payload.model ?? "unknown"
+            turn = (try? json.decode(Metadata.self, from:data).payload.turn_id) ?? ""
+            return
+        }
         guard r.type=="event_msg",r.payload.type=="token_count" else{return}
         guard let date=frac.date(from:r.timestamp) ?? plain.date(from:r.timestamp) else {issue=true;return}
         if let reading=r.payload.limits?.weekly(at:date),reading.valid(at:Date()),
@@ -88,7 +112,11 @@ private final class Reader {
         previous=total
         let name=r.payload.model ?? model
         guard date>=floor, name != "codex-auto-review", last.input_tokens>0 || last.output_tokens>0 else{return}
-        events.append(Event(date:date,model:name,counts:last,cumulative:total.total_tokens ?? total.input_tokens))
+        let cumulative = total.total_tokens ?? total.input_tokens
+        // A copied rollout keeps the original turn. Independent, equal-size calls must survive.
+        let origin = turn.isEmpty ? session : turn
+        let id = origin.isEmpty ? "" : digest("\(origin)|\(r.timestamp)|\(cumulative)")
+        events.append(Event(date:date,model:name,counts:last,cumulative:cumulative,identity:id,owner:owner))
     }
     func read(_ file:URL) {
         let ptr=Unmanaged.passUnretained(self).toOpaque()
@@ -101,6 +129,7 @@ private final class Reader {
 
 struct Period: Identifiable {
     let from:Date,to:Date
+    var calendar: Calendar = .billing
     var id:Date {from}
     var total=0.0, requests=0, unknown=0, inputTotal=0.0, cache=0.0
     var active=Set<Date>(), models=[String:Double]()
@@ -126,10 +155,10 @@ struct Snapshot {
             return cal.date(byAdding:.day,value:d-1,to:m)!
         }
         let offset=boundary(0)>today ? -1:0
-        var result=(0...3).map{ Period(from:boundary(offset-$0),to:boundary(offset-$0+1)) }
+        var result=(0...3).map{ Period(from:boundary(offset-$0),to:boundary(offset-$0+1),calendar:cal) }
         let tomorrow=cal.date(byAdding:.day,value:1,to:today)!
-        result.append(Period(from:cal.date(byAdding:.day,value:-29,to:today)!,to:tomorrow))
-        result.append(Period(from:today,to:tomorrow))
+        result.append(Period(from:cal.date(byAdding:.day,value:-29,to:today)!,to:tomorrow,calendar:cal))
+        result.append(Period(from:today,to:tomorrow,calendar:cal))
         for event in events where event.date<=date {
             for j in result.indices {result[j].add(event,calendar:cal)}
         }

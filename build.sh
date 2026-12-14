@@ -3,11 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT="${1:-.build}"
 APP="$OUT/Cost Lens.app"
-ZSTD="${ZSTD_ROOT:-/opt/homebrew/opt/zstd}"
-mkdir -p "$OUT/cache" "$APP/Contents/MacOS" "$APP/Contents/Resources"
+TARGET=app
+source ./compile.sh
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/cost-lens"
 cp Info.plist "$APP/Contents/"
 cp "$ZSTD/LICENSE" "$APP/Contents/Resources/Zstandard-LICENSE.txt"
-clang -Wall -Wextra -Werror -O2 -I"$ZSTD/include" -c Read.c -o "$OUT/Read.o"
-swiftc -swift-version 5 -O -module-cache-path "$OUT/cache" -import-objc-header Read.h -parse-as-library Meter.swift Account.swift Plan.swift Invoice.swift App.swift "$OUT/Read.o" "$ZSTD/lib/libzstd.a" -o "$APP/Contents/MacOS/CostLens"
+cp "$OPENSSL/LICENSE.txt" "$APP/Contents/Resources/OpenSSL-LICENSE.txt"
+cp hermes/cost-lens/{__init__.py,plugin.yaml} "$APP/Contents/Resources/cost-lens/"
+swiftc "${FLAGS[@]}" -O "${CORE[@]}" App.swift SyncView.swift "${OBJECTS[@]}" -o "$APP/Contents/MacOS/CostLens"
 codesign --force --sign - "$APP"
 codesign --verify --strict --deep "$APP"

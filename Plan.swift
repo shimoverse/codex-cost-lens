@@ -1,6 +1,6 @@
 import Foundation
 
-struct Plan: Equatable {
+struct Plan: Equatable, Codable {
     let day: Int
     let price: Double
 
@@ -36,6 +36,6 @@ extension Calendar {
 }
 
 extension Period {
-    var dayCount: Int { Calendar.billing.dateComponents([.day], from: from, to: to).day ?? 0 }
-    var lastDay: Date { Calendar.billing.date(byAdding: .day, value: -1, to: to)! }
+    var dayCount: Int { calendar.dateComponents([.day], from: from, to: to).day ?? 0 }
+    var lastDay: Date { calendar.date(byAdding: .day, value: -1, to: to)! }
 }

@@ -1,6 +1,16 @@
 import Foundation
 import CryptoKit
 
+func digest(_ value: String) -> String {
+    let hex = Array("0123456789abcdef".utf8)
+    return String(decoding: SHA256.hash(data: Data(value.utf8)).flatMap { [hex[Int($0 >> 4)], hex[Int($0 & 15)]] }, as: UTF8.self)
+}
+
+func syncScope(_ owner: String?, _ workspace: String?) -> String? {
+    guard let owner, !owner.isEmpty, let workspace, !workspace.isEmpty else { return nil }
+    return digest(owner + "\0" + workspace)
+}
+
 // The signed-in Codex CLI handles authentication. Only read methods are sent.
 struct AccountStatus {
     let checked: Date
@@ -8,6 +18,7 @@ struct AccountStatus {
     let available: Int?
     let nextExpiry: Date?
     let scope: String?
+    var syncID: String? = nil
 
     private struct Reply: Decodable {
         struct Window: Decodable {
@@ -33,7 +44,7 @@ struct AccountStatus {
         let rateLimitResetCredits: Credits?
     }
 
-    static func parse(_ data: Data, now: Date = Date()) throws -> Self {
+    static func parse(_ data: Data, now: Date = Date(), user: String? = nil) throws -> Self {
         let result = try JSONDecoder().decode(Reply.self, from: data)
         let main = result.rateLimitsByLimitId?["codex"] ?? result.rateLimits
         var weekly: WeeklyUsage?
@@ -60,7 +71,7 @@ struct AccountStatus {
             return SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
         }
         return Self(checked: now, weekly: weekly, available: balance,
-                    nextExpiry: (balance ?? 0) > 0 ? expiration : nil, scope: scope)
+                    nextExpiry: (balance ?? 0) > 0 ? expiration : nil, scope: scope, syncID: syncScope(user, result.accountId))
     }
 
     func fresh(_ now: Date) -> Bool {
@@ -125,13 +136,30 @@ enum AccountReader {
             }
         }
         try send(["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [
-            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": "0.4.0"]
+            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": "0.5.0"]
         ]])
         _ = try response(1)
         try send(["jsonrpc": "2.0", "method": "initialized"])
         try send(["jsonrpc": "2.0", "id": 2, "method": "account/rateLimits/read",
                   "params": ["excludeResetCreditDetails": false]])
-        return try AccountStatus.parse(response(2))
+        let limits = try response(2)
+        // The subscription must match the person AND workspace on both Macs.
+        // A legacy CLI lacking identity information can still show its limits.
+        struct Identity: Decodable {
+            struct Account: Decodable { let type: String }
+            let account: Account?
+            let userId: String?
+            struct Routing: Decodable { let chatgptAccountId: String }
+            let workspaceRouting: Routing?
+        }
+        try send(["jsonrpc": "2.0", "id": 3, "method": "account/read", "params": ["refreshToken": false]])
+        let identity = try? JSONDecoder().decode(Identity.self, from: response(3))
+        let id = identity?.account?.type == "chatgpt" ? identity?.userId : nil
+        var status = try AccountStatus.parse(limits, user: id)
+        if let routed = identity?.workspaceRouting?.chatgptAccountId, let scope = status.scope {
+            if digest(routed) != scope { throw ReadFailure.noData }
+        } else { status.syncID = nil }
+        return status
     }
 }
 

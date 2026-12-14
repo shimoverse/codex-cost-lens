@@ -18,7 +18,7 @@ typedef struct {
 } Filter;
 static int relevant(const unsigned char *p, size_t n) {
     n = n>224 ? 224:n;
-    return memmem(p,n,"\"turn_context\"",14) ||
+    return memmem(p,n,"\"session_meta\"",14) || memmem(p,n,"\"turn_context\"",14) ||
            (memmem(p,n,"\"event_msg\"",11) && memmem(p,n,"\"token_count\"",13));
 }
 static void feed(Filter *f, const unsigned char *data, size_t n) {
