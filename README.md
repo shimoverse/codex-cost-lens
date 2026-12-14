@@ -2,11 +2,11 @@
 
 See **weekly ChatGPT Work and Codex allowance remaining** in the macOS menu bar. Click the percentage to compare your subscription fee with estimated API costs, check resets and connect your other Macs.
 
-<!-- mac-download:pending -->
-**Mac installer coming soon** · Apple silicon · macOS 26 or newer
+[![Download Cost Lens for Mac](docs/download.svg)](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg)
 
-The public download is waiting for Apple signing and notarization. You can [build from source](#build-from-source) today.
-<!-- mac-download:end -->
+Apple silicon · macOS 26 or newer · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
+
+Open **Cost-Lens.dmg**, drag **Cost Lens** into **Applications**, then open it from there.
 
 For live weekly limits, sign in to Codex with ChatGPT. Cost Lens looks for Codex inside ChatGPT for Mac or Codex for Mac, then checks for a standalone Codex CLI. No API key is required.
 
