@@ -1,0 +1,45 @@
+#!/bin/bash
+# Inspect the actual read-only delivery image without opening the app or changing settings.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+image="${1:?Specify a disk image}"
+mode="${2:-release}"
+[[ "$mode" == release || "$mode" == preview ]] || exit 2
+hdiutil verify "$image" >/dev/null
+mount="$(mktemp -d "${TMPDIR:-/tmp}/costlens.XXXXXXXX")"
+mounted=false
+cleanup() {
+    if [[ "$mounted" == true ]]; then hdiutil detach "$mount" -quiet; fi
+    rmdir "$mount"
+}
+trap cleanup EXIT
+hdiutil attach "$image" -mountpoint "$mount" -nobrowse -readonly -quiet
+mounted=true
+app="$mount/Cost Lens.app"
+test -f "$mount/.DS_Store"
+test "$(readlink "$mount/Applications")" = /Applications
+test -x "$app/Contents/MacOS/CostLens"
+test -s "$app/Contents/Resources/CostLens.icns"
+test -s "$app/Contents/Resources/cost-lens/plugin.yaml"
+test -s "$app/Contents/Resources/cost-lens/__init__.py"
+for key in CFBundleShortVersionString CFBundleVersion CFBundleIdentifier LSMinimumSystemVersion; do
+    value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist")"
+    test "$value" = "$(/usr/libexec/PlistBuddy -c "Print :$key" Info.plist)"
+    echo "$key = $value"
+done
+test "$(lipo -archs "$app/Contents/MacOS/CostLens")" = arm64
+if otool -L "$app/Contents/MacOS/CostLens" | tail -n +2 | grep -Ev '^[[:space:]]+(/usr/lib/|/System/Library/|@rpath/libswift)'; then
+    echo "Unexpected external dependency" >&2
+    exit 1
+fi
+codesign --verify --strict --deep --verbose=2 "$app"
+if [[ "$mode" == release ]]; then
+    codesign --verify --strict --verbose=2 "$image"
+    codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"
+    xcrun stapler validate "$image"
+    spctl --assess --type open --context context:primary-signature "$image"
+    spctl --assess --type execute "$app"
+    echo "Developer ID, notarization ticket and Gatekeeper checks passed."
+else
+    echo "Internal preview. No Apple notarization or distribution approval."
+fi

@@ -7,6 +7,8 @@ TARGET=app
 source ./compile.sh
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/cost-lens"
 cp Info.plist "$APP/Contents/"
+swift -module-cache-path "$CACHE" packaging/Artwork.swift "$OUT/art" --dmg
+iconutil -c icns "$OUT/art/CostLens.iconset" -o "$APP/Contents/Resources/CostLens.icns"
 cp "$ZSTD/LICENSE" "$APP/Contents/Resources/Zstandard-LICENSE.txt"
 cp "$OPENSSL/LICENSE.txt" "$APP/Contents/Resources/OpenSSL-LICENSE.txt"
 cp hermes/cost-lens/{__init__.py,plugin.yaml} "$APP/Contents/Resources/cost-lens/"

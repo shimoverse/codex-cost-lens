@@ -1,0 +1,147 @@
+name: Mac build and release
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing version tag to publish or retry. Leave blank for a packaging test.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and package on Apple silicon
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 55
+    outputs:
+      tag: ${{ steps.source.outputs.tag }}
+      commit: ${{ steps.source.outputs.commit }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate version and exact release commit
+        id: source
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          tag="$REQUESTED_TAG"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          if [[ -n "$tag" ]]; then
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            revision="$(git rev-parse --verify "refs/tags/$tag^{commit}")"
+            git merge-base --is-ancestor "$revision" origin/main
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$revision" = "$(git rev-parse HEAD)"; fi
+            git checkout --detach "$revision"
+            test "$tag" = "v$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Prepare Mac build tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          for item in zstd openssl@3; do
+            brew list --versions "$item" >/dev/null || brew install "$item"
+          done
+          echo "ZSTD_ROOT=$(brew --prefix zstd)" >> "$GITHUB_ENV"
+          echo "OPENSSL_ROOT=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      - name: Run synthetic tests
+        run: bash test.sh
+      - name: Check the drag-to-Applications image without publishing
+        if: steps.source.outputs.tag == ''
+        run: bash packaging/package.sh preview
+      - name: Sign, notarize and verify the installer
+        if: steps.source.outputs.tag != ''
+        env:
+          LENS_RUNNER: ${{ runner.environment }}
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_KEY_BASE64: ${{ secrets.APPLE_KEY_BASE64 }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+        run: bash packaging/sign-ci.sh
+      - name: Pass only verified release files to the publisher
+        id: upload
+        if: steps.source.outputs.tag != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-dmg-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verified
+          if-no-files-found: error
+          retention-days: 5
+
+  publish:
+    name: Publish verified GitHub release
+    needs: build
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+      - name: Publish the DMG and verify its public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          REVISION: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          sha256sum --check Cost-Lens.dmg.sha256
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$REVISION"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "Cost Lens ${TAG#v}" \
+              --notes "Apple silicon · macOS 26 or newer. Open Cost-Lens.dmg, drag Cost Lens to Applications and launch it from there. For live limits, sign in to Codex with ChatGPT." \
+              Cost-Lens.dmg Cost-Lens.dmg.sha256
+          fi
+          verify_download() {
+            for file in Cost-Lens.dmg Cost-Lens.dmg.sha256; do
+              curl -fsSL --retry 5 --retry-all-errors -o "downloaded-$file" "$1/$file"
+              cmp "$file" "downloaded-$file"
+            done
+          }
+          verify_download "https://github.com/$GH_REPO/releases/download/$TAG"
+          test "$(gh release view --json tagName --jq .tagName)" = "$TAG" || exit 0
+          verify_download "https://github.com/$GH_REPO/releases/latest/download"
+          # Enable the button once, only after its public links work without authentication.
+          python3 - <<'PY'
+          import base64, json, os, subprocess
+          repo = os.environ["GH_REPO"]
+          path = f"repos/{repo}/contents/README.md"
+          file = json.loads(subprocess.check_output(["gh", "api", path + "?ref=main"]))
+          text = base64.b64decode(file["content"]).decode()
+          before, marker, rest = text.partition("<!-- mac-download:pending -->")
+          if not marker:
+              raise SystemExit(0)
+          _, end, after = rest.partition("<!-- mac-download:end -->")
+          if not end:
+              raise SystemExit("Missing end marker for download section")
+          url = f"https://github.com/{repo}/releases/latest/download/Cost-Lens.dmg"
+          button = (f"[![Download Cost Lens for Mac](docs/download.svg)]({url})\n\n"
+                    f"Apple silicon · macOS 26 or newer · [SHA-256]({url}.sha256)\n\n"
+                    "Open **Cost-Lens.dmg**, drag **Cost Lens** into **Applications**, then open it from there.")
+          body = dict(branch="main", sha=file["sha"], message="Enable the verified Mac download",
+                      content=base64.b64encode((before + button + after).encode()).decode())
+          subprocess.run(["gh", "api", "--silent", "--method", "PUT", path, "--input", "-"],
+                         input=json.dumps(body), text=True, check=True)
+          PY

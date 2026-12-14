@@ -2,11 +2,19 @@
 
 See **weekly ChatGPT Work and Codex allowance remaining** in the macOS menu bar. Click the percentage to compare your subscription fee with estimated API costs, check resets and connect your other Macs.
 
+<!-- mac-download:pending -->
+**Mac installer coming soon** · Apple silicon · macOS 26 or newer
+
+The public download is waiting for Apple signing and notarization. You can [build from source](#build-from-source) today.
+<!-- mac-download:end -->
+
+For live weekly limits, install the Codex CLI and sign in with ChatGPT. Cost Lens needs no API key.
+
 <p align="center"><img src="docs/menu.png" alt="Cost Lens showing a billing cycle separate from the last 30 days and the weekly Codex allowance" width="368"></p>
 
 The example uses synthetic data. Cost Lens is an independent project and is unaffiliated with OpenAI.
 
-## Get started
+## Build from source
 
 Build on an Apple silicon Mac with macOS 26, Xcode Command Line Tools and Homebrew.
 
@@ -19,6 +27,8 @@ open ".build/Cost Lens.app"
 ```
 
 The build is signed locally. To keep the app, copy it from the hidden `.build` folder to Applications. It does not register a login item. For custom Homebrew locations, set `ZSTD_ROOT` and `OPENSSL_ROOT` to the installed prefixes.
+
+## First launch
 
 1. **Set your monthly renewal day and fee in USD.** Choose **Read invoice PDF…** to fill in the day from your current ChatGPT invoice, or select it yourself. Check the dates before you save. **Use last 30 days** works without a date or fee.
 2. **Choose whether to check account limits.** This uses the locally installed Codex CLI and its existing sign-in. You can turn off online checks. No API key is required.
@@ -84,6 +94,8 @@ Sync starts only when you pair Macs. It uses Bonjour and local TCP connections. 
 The local pairing secrets and cached snapshots are in the user-only `~/Library/Application Support/Cost Lens/Local Sync` folder. They are accessible to processes running as that macOS user. Disconnecting stops future transfers. Other devices may retain earlier copies. The optional Hermes plug-in writes its own local usage records. See [removal instructions](hermes/README.md#privacy-and-removal).
 
 ### Development
+
+[Build the Mac installer or publish a signed release](packaging/README.md).
 
 `bash test.sh` uses generated data for pricing, account isolation, quota display, invoices, Hermes, pairing and three simulated Macs on loopback. Python 3 is required. `bash preview.sh` produces a demonstration image in `.build/panel.png` with synthetic data. Do not attach personal session files, authentication data or unredacted screenshots to bug reports.
 
