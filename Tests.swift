@@ -1,4 +1,59 @@
 import Foundation
+import CoreText
+
+private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
+    func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        calendar.date(from: DateComponents(year: y, month: m, day: d))!
+    }
+    let now = date(2027, 1, 6)
+    let invoice = "Invoice\nDate of issue January 1, 2027\nChatGPT Pro Subscription\nDec 18, 2026 – Jan 18, 2027"
+    func day(_ text: String, at time: Date? = nil) -> Int? {
+        Invoice.renewalDay(in: text, now: time ?? now, calendar: calendar)
+    }
+    assert(day(invoice) == 18)
+    assert(day("ChatGPT Plus\nDec 18 – Jan 18, 2027") == 18)
+    assert(day("ChatGPT Go   18 December 2026 to 18 January 2027") == 18)
+    assert(day("ChatGPT Pro\n2026-12-18 - 2027-01-18") == 18)
+    assert(day("ChatGPT Plus Jan 31 – Feb 28, 2027", at: date(2027, 2, 4)) == 31)
+    assert(day("ChatGPT Plus Feb 29 – Mar 31, 2028", at: date(2028, 2, 29)) == 31)
+    assert(day("ChatGPT Plus Jan 29 – Feb 28, 2027", at: date(2027, 1, 30)) == 29)
+    assert(day("ChatGPT Plus Apr 30 – May 30, 2027", at: date(2027, 5, 1)) == 30)
+    assert(day(invoice, at: date(2026, 12, 18)) == 18)
+    assert(day(invoice, at: date(2026, 12, 17)) == nil)
+    assert(day(invoice, at: date(2027, 1, 18)) == nil)
+    for invalid in [
+        "ChatGPT Pro\nDate paid January 6, 2027",
+        "ChatGPT Pro 12/11/2026 - 01/11/2027",
+        "ChatGPT Pro Dec 6, 2026 – Jan 18, 2027",
+        "ChatGPT Pro Dec 18, 2026 – Dec 18, 2027",
+        "ChatGPT Pro Dec 32 – Jan 32, 2027",
+        "ChatGPT Pro Jan 1 – Jan 31, 2027",
+        "API credits Dec 18, 2026 – Jan 18, 2027",
+        invoice + "\nDec 19 – Jan 19, 2027",
+        invoice + " Prorated", invoice + " Refund", invoice + " Trial", invoice + " Annual",
+        invoice + " Canceled", invoice + " Usage reset", invoice + " Extra credits"
+    ] {
+        assert(day(invalid) == nil, "Accepted an ambiguous or unrelated invoice")
+    }
+
+    // Exercise PDF extraction with an actual PDF built from synthetic text.
+    let file = directory.appendingPathComponent("sample.pdf")
+    var box = CGRect(x: 0, y: 0, width: 600, height: 400)
+    let pdf = CGContext(file as CFURL, mediaBox: &box, nil)!
+    pdf.beginPDFPage(nil)
+    let font = CTFontCreateWithName("Helvetica" as CFString, 14, nil)
+    for (n, line) in invoice.components(separatedBy: "\n").enumerated() {
+        let text = NSAttributedString(string: line, attributes: [.init(kCTFontAttributeName as String): font])
+        pdf.textPosition = CGPoint(x: 20, y: 350 - n * 22)
+        CTLineDraw(CTLineCreateWithAttributedString(text), pdf)
+    }
+    pdf.endPDFPage()
+    pdf.closePDF()
+    assert(Invoice.renewalDay(in: file, now: now, calendar: calendar) == 18)
+    assert(Invoice.renewalDay(in: directory, now: now, calendar: calendar) == nil)
+    print("PASS • invoice PDF, current monthly periods, short months, stale and ambiguous dates")
+}
+
 @main struct Tests {
     static func main() throws {
         let dir=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
@@ -22,6 +77,7 @@ import Foundation
         assert(short.estimate("unsupported")==nil)
         var c=Calendar(identifier:.gregorian)
         c.timeZone=TimeZone(identifier:"America/Los_Angeles")!
+        try testInvoices(dir, c)
         let time=c.date(from:DateComponents(year:2026,month:3,day:15))!
         let windows=Snapshot(date:time).windows(31,calendar:c)
         assert(c.component(.day,from:windows[0].from)==28 && c.component(.month,from:windows[0].from)==2)

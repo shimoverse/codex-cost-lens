@@ -20,9 +20,21 @@ open ".build/Cost Lens.app"
 
 The build is signed locally. To keep the app, copy it from the hidden `.build` folder to Applications. It does not register a login item. If your Zstandard installation is elsewhere, set `ZSTD_ROOT` to its prefix.
 
-1. **Choose your monthly renewal day and fee in USD.** The setup window previews the dates before you save. You can also choose **Use last 30 days** without giving a fee.
+1. **Set your monthly renewal day and fee in USD.** Choose **Read invoice PDF…** to fill in the day from your current ChatGPT invoice, or select it yourself. Check the dates before you save. **Use last 30 days** works without a date or fee.
 2. **Choose whether to check account limits.** This uses the locally installed Codex CLI and its existing sign-in. You can turn off online checks. No API key is required.
 3. **Click the amount in the menu bar.** Compare the current cycle, three previous cycles, today and the last 30 days. Select **Edit plan** to change your settings.
+
+### Finding your renewal day
+
+The [Codex account interface](https://developers.openai.com/codex/app-server/) reports your plan type and usage limits but does not provide your next charge date. Check where you bought the subscription. If it renews on March 18, choose **Day 18**. Cost Lens advances the billing cycle each month. If your subscription changes, update it in **Edit plan**.
+
+| Purchased through | Where to look |
+| --- | --- |
+| ChatGPT on the web | [Settings → Billing](https://chatgpt.com/#settings/Billing). Find the renewal date or [download your current invoice](https://help.openai.com/en/articles/12356340-finding-past-chatgpt-invoices). |
+| Apple App Store | iPhone Settings → your name → Subscriptions → ChatGPT |
+| Google Play | Play Store → profile → Payments & subscriptions → Subscriptions → ChatGPT |
+
+**Read invoice PDF…** looks for one current monthly ChatGPT service period in a text PDF with English dates or YYYY-MM-DD dates. It ignores payment and issue dates. For old, scanned, ambiguous or unsupported invoices, choose the day manually. It never saves a change until you select **Save plan**.
 
 ## What the numbers mean
 
@@ -46,6 +58,8 @@ The [monthly billing date](https://help.openai.com/en/articles/8156167-invoice-d
 - See [ChatGPT usage](https://chatgpt.com/settings/usage) for the account view. Your invoice determines the actual charge.
 
 ### Privacy
+
+Cost Lens reads only the invoice you select, on your Mac. It never uploads or keeps a copy of the PDF or its text. It does not search your inbox, downloads or browser for billing details.
 
 Local usage is processed in memory. Cost Lens saves plan preferences and manual reset dates on the Mac. Manual logs are separated using a local hash of the account identifier when available. Cost Lens does not upload chats, logs or settings or read your API keys. Optional online checks ask the signed-in Codex CLI to read account limits at launch, periodically, and when the menu opens or you refresh. The CLI communicates with OpenAI using its existing authentication.
 

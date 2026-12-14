@@ -33,5 +33,5 @@ pack(a/'rollout-archive.jsonl.zst',r+line('response_item',{'ignored':'a'*2100000
 (p/'next').write_text(record('gpt-6.2-sol',5)+limit('primary',percent=33.0))
 PY
 clang -O2 -I"$ZSTD/include" -c Read.c -o "$OUT/TestRead.o"
-swiftc -swift-version 5 -module-cache-path "$OUT/cache" -import-objc-header Read.h -parse-as-library Meter.swift Account.swift Plan.swift Tests.swift "$OUT/TestRead.o" "$ZSTD/lib/libzstd.a" -o "$OUT/tests"
+swiftc -swift-version 5 -module-cache-path "$OUT/cache" -import-objc-header Read.h -parse-as-library Meter.swift Account.swift Plan.swift Invoice.swift Tests.swift "$OUT/TestRead.o" "$ZSTD/lib/libzstd.a" -o "$OUT/tests"
 "$OUT/tests" "$FIXTURE"

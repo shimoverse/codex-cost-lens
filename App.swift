@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 func usd(_ value: Double, whole: Bool = false) -> String {
     if value > 0 && value < 0.005 { return "<$0.01" }
@@ -114,6 +115,8 @@ struct Setup: View {
     @State private var fee: String
     @State private var day: Int
     @State private var live: Bool
+    @State private var reading = false
+    @State private var invoiceMessage: String?
 
     init(meter: Meter, close: @escaping () -> Void) {
         self.meter = meter
@@ -124,21 +127,62 @@ struct Setup: View {
     }
 
     var valid: Plan? { Plan(day: day, price: Plan.parseFee(fee) ?? 0) }
+
+    private func readInvoice() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Read invoice"
+        panel.message = "Choose your current ChatGPT invoice. Cost Lens reads the billing period on this Mac and keeps no copy."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        reading = true
+        Task { @MainActor in
+            let found = await Task.detached(priority: .userInitiated) {
+                Invoice.renewalDay(in: url)
+            }.value
+            reading = false
+            if let found {
+                day = found
+                invoiceMessage = "Found Day \(found). Check the dates below before saving."
+            } else {
+                invoiceMessage = "No change. Check your current invoice or select the day below."
+            }
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label("Cost Lens", systemImage: "chart.bar.fill").foregroundStyle(accent).font(.headline)
-            Text(meter.plan == nil ? "When does your plan renew?" : "Your subscription")
-                .font(.title2.bold())
-            Text("Compare your ChatGPT fee with the API cost of Work and Codex activity recorded on this Mac.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label("Cost Lens", systemImage: "chart.bar.fill").foregroundStyle(accent).font(.headline)
+                Spacer()
+                Link(destination: URL(string: "https://chatgpt.com/#settings/Billing")!) {
+                    Label("Open ChatGPT billing", systemImage: "arrow.up.right.square")
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("When does your ChatGPT plan renew?").font(.title2.bold())
+                Text("For a March 18 renewal, choose Day 18. Cost Lens tracks each monthly cycle automatically.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 12) {
+                Button(reading ? "Reading…" : "Read invoice PDF…", action: readInvoice)
+                Text(invoiceMessage ?? "Fill in the day from your current ChatGPT invoice. The PDF stays on your Mac.")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
             HStack {
                 Text("Monthly renewal day")
                 Spacer()
-                Picker("Monthly renewal day", selection: $day) {
+                Picker("Monthly renewal day", selection: Binding(get: { day }, set: {
+                    day = $0
+                    invoiceMessage = nil
+                })) {
                     Text("Select day").tag(0)
                     ForEach(1...31, id: \.self) { n in Text("Day \(n)").tag(n) }
                 }.labelsHidden().frame(width: 120)
             }
+            Text("iPhone Settings → your name → Subscriptions → ChatGPT\nGoogle Play → profile → Payments & subscriptions → Subscriptions")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text("Monthly fee in USD")
                 Spacer()
@@ -157,16 +201,17 @@ struct Setup: View {
                 if day > 0 {
                     let period = Snapshot(date: meter.snapshot?.date ?? Date()).windows(day)[0]
                     Text(range(period) + "  ·  \(period.dayCount) days").font(.headline)
-                    Text("Next renewal " + stamp(period.to) + ". Short months use the last available day.")
+                    Text("Next renewal " + stamp(period.to) + (day >= 29 ? ". Short months use the last available day." : "."))
+                    Text("API estimates cover Work and Codex on this Mac.")
                 } else {
-                    Text("Find the day on your ChatGPT receipt.").fontWeight(.medium)
-                    Text("Your billing cycle and the last 30 days are shown separately.")
+                    Text("Unsure of your renewal day?").fontWeight(.medium)
+                    Text("Use the last 30 days for now. You can set up your plan later from the menu bar.")
                 }
             }.font(.callout).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
             Toggle("Check allowance and resets with Codex", isOn: $live)
-            Text("Uses your signed-in Codex app to read OpenAI limits. Cost Lens never redeems a reset.")
+            Text("Weekly resets are separate from your monthly bill. Cost Lens reads limits through Codex and never uses a reset.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
@@ -181,7 +226,7 @@ struct Setup: View {
                     close()
                 }.disabled(valid == nil).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
             }
-        }.padding(22).frame(width: 388)
+        }.disabled(reading).padding(22).frame(width: 422)
     }
 }
 
