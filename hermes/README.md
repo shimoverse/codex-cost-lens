@@ -1,27 +1,49 @@
-# Optional Hermes usage
+# Include Hermes usage in Cost Lens
 
-Use this on the Mac running Hermes, under the same macOS login as Cost Lens. Enable it only in a Hermes profile dedicated to your own ChatGPT subscription. Hermes observer events identify the provider but do not prove which ChatGPT account paid for each request.
+The optional plug-in adds **new direct Hermes requests** to the API cost estimate. Cost Lens reads the weekly percentage separately from Codex. Ordinary ChatGPT conversations stay out of the estimate. You can [ask an agent to install Cost Lens](../docs/agent-install.md) without enabling tracking.
 
-## Set up once
+Use this only on a Mac where Hermes and [Cost Lens](../docs/setup.md) run under the same macOS login. **Use one ChatGPT subscription per login.** Hermes reports the provider but cannot confirm the account. All enabled profiles under that login write to the same folder.
 
-For a default Hermes profile, run these commands from the Cost Lens source directory. If the destination already exists, review it before replacing any files.
+## Set up the default profile
 
-```sh
-mkdir -p ~/.hermes/plugins
-test ! -e ~/.hermes/plugins/cost-lens && cp -R hermes/cost-lens ~/.hermes/plugins/
-hermes plugins enable cost-lens
+1. On the Mac running Hermes, click the `>_` menu bar bubble. Choose **Sync Macs** or the Mac count, then expand **Hermes on this Mac**.
+2. Click **Copy plug-in to Hermes…**. This copies the bundled files to `~/.hermes/plugins/cost-lens`. If the folder already exists, the app leaves it unchanged. Check that the files match the trusted app bundle before enabling them.
+3. In Terminal, run the following command.
+
+   ```sh
+   hermes plugins enable cost-lens
+   ```
+
+4. Let active tasks finish, then restart Hermes and any running Hermes gateway.
+5. **Only for [paired Macs](../docs/sync.md)** — To include these records in the combined estimate, turn on **Include this Mac’s Hermes usage in sync** on the Mac running Hermes. Leave it off if the subscription is uncertain.
+
+<p align="center"><img src="../docs/hermes.png" alt="Hermes on this Mac expanded, with the copy button, Terminal command and optional sync switch" width="430"></p>
+
+<details>
+<summary>Using a different Hermes profile?</summary>
+
+Skip the copy button. In Finder, right-click the verified **Cost Lens.app** and choose **Show Package Contents**. Copy `Contents/Resources/cost-lens` into the `plugins` directory of your [Hermes profile](https://hermesagent.com/docs/user-guide/profiles). Review any existing files first. For a profile named `coder`, run `hermes --profile=coder plugins enable cost-lens`. Restart that profile and its gateway. Use the same profile for all later commands.
+
+</details>
+
+## Check it worked
+
+After the next successful direct request, press **Shift–Command–G** in Finder and open this folder.
+
+```text
+~/Library/Application Support/Cost Lens/Hermes/
 ```
 
-Restart Hermes, including any running gateway. For another profile, use that profile's plugins directory and enable the plugin within the same profile. All enabled profiles under one macOS login contribute to one local set of records. Avoid mixing accounts.
+Look for a new or updated `usage-YYYY-MM-DD.jsonl` file. The date uses UTC. Click the refresh arrow in Cost Lens. On a standalone Mac, look for **Includes local Hermes records**. On a linked Mac choose **Sync now** and check **Last update** on both Macs. A small request may leave the rounded dollar amount unchanged.
 
 ## Coverage
 
-- New, successful direct requests through the `openai-codex` provider using `codex_responses` and the ChatGPT Codex endpoint. Both regular and auxiliary calls can contribute when Hermes reports a request ID, timestamp and normalized token breakdown. Confirm your installed Hermes version supports [observer hooks](https://hermesagent.com/docs/developer-guide/observer-hooks) and [auxiliary events](https://hermesagent.com/docs/user-guide/features/hooks).
-- API-key providers, proxies, missing counts, failed requests, aggregate reports and older history are excluded. Codex app-server work is left to Cost Lens's existing Codex reader. Unknown model names are counted as unpriced.
-- [Hermes reports cached and uncached input separately](https://github.com/NousResearch/hermes-agent). The plugin checks that these add up to the reported prompt size. The app uses its own standard rates to estimate API cost, even if the subscription route shows no charge in Hermes.
+- The plug-in uses Hermes [request events](https://hermesagent.com/docs/developer-guide/observer-hooks) and [auxiliary events](https://hermesagent.com/docs/user-guide/features/hooks). It requires `openai-codex` with `codex_responses` at `https://chatgpt.com/backend-api/codex`, a request ID, an end time and a complete token breakdown.
+- If no file appears, check that the correct profile and gateway restarted, then confirm that your Hermes version provides those events. Older activity, failed requests, incomplete or combined counts, API-key providers and proxies are excluded.
+- Codex app-server work uses the regular Codex session reader. Unknown models remain unpriced and are skipped during sync. A subscription request can have a positive API estimate even when Hermes shows no charge.
 
 ## Privacy and removal
 
-[Hermes plugins](https://hermesagent.com/docs/user-guide/features/plugins) run inside the agent. This plugin has no network calls. It saves the request time, model category, token counts and a hash of the request ID under `~/Library/Application Support/Cost Lens/Hermes/`. It never saves the prompt, response text, account, credentials or original ID. Cost Lens reads the last 135 days. Files remain locally until removed.
+[Hermes plug-ins](https://hermesagent.com/docs/user-guide/features/plugins) run inside Hermes. This one makes no network requests. It saves request time, model category, token counts and a hash of the request ID. Prompts, responses, credentials, account details and original request IDs stay out of these files. Cost Lens reads up to 135 days. Files remain until removed.
 
-Run `hermes plugins disable cost-lens` and restart Hermes to stop new records. To clear local history, remove the files in the folder above. Previously synchronized copies may remain on other Macs.
+To stop sharing, turn off **Include this Mac’s Hermes usage in sync**. To stop new records, run `hermes plugins disable cost-lens` and restart Hermes and its gateway. To erase local history, delete only the usage files in the folder above. Other Macs may retain earlier copies.

@@ -4,12 +4,26 @@ import AppKit
 // No account reads or session scans. README images use generated requests.
 @main struct Preview {
     @MainActor static func render<V: View>(_ view: V, _ name: String) throws {
-        let renderer = ImageRenderer(content: view.background(Color.white).environment(\.colorScheme, .light))
-        renderer.scale = 2
-        guard let image = renderer.cgImage else { throw CocoaError(.fileWriteUnknown) }
-        let bitmap = NSBitmapImageRep(cgImage: image)
+        // ImageRenderer replaces native controls with warning graphics. Host the
+        // real form offscreen to capture its text fields, links and checkboxes.
+        let host = NSHostingView(rootView: view.background(Color.white).environment(\.colorScheme, .light))
+        let size = NSIntegralRect(NSRect(origin: .zero, size: host.fittingSize)).size
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2),
+            pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        bitmap.size = size
+        host.cacheDisplay(in: host.bounds, to: bitmap)
         // Publish the rendered pixels without any optional EXIF or text fields.
-        let png = bitmap.representation(using: .png, properties: [:])!
+        guard let png = bitmap.representation(using: .png, properties: [:]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
         var output = Data(png.prefix(8))
         var offset = 8
         while offset + 12 <= png.count {
@@ -25,7 +39,58 @@ import AppKit
         try output.write(to: URL(fileURLWithPath: ".build/" + name + ".png"))
     }
 
+    // Illustration using the installer artwork and icon positions from packaging/dmg.py.
+    @MainActor static func installer() throws {
+        guard let background = NSImage(contentsOfFile: ".build/preview-art/Install@2x.png"),
+              let icon = NSImage(contentsOfFile: ".build/preview-art/CostLens.iconset/icon_128x128@2x.png")
+        else { throw CocoaError(.fileReadCorruptFile) }
+        let applications = NSWorkspace.shared.icon(forFile: "/Applications")
+        func item(_ image: NSImage, name: String) -> some View {
+            VStack(spacing: 5) {
+                Image(nsImage: image).resizable().frame(width: 108, height: 108)
+                Text(name).font(.system(size: 14, weight: .medium))
+            }
+        }
+        try render(ZStack {
+            Image(nsImage: background).resizable()
+            item(icon, name: "Cost Lens").position(x: 161, y: 197)
+            item(applications, name: "Applications").position(x: 459, y: 197)
+        }.frame(width: 620, height: 350), "install")
+    }
+
+    @MainActor static func setupScreens() throws {
+        // Exercise the real views without starting a scanner, advertising a service
+        // or opening the installed app's pairing store.
+        let meter = Meter(start: false)
+        meter.online = true
+        try render(Setup(meter: meter, join: {}, close: {}), "setup")
+        let sync = LocalSync(discovery: false, load: false)
+        let now = Date()
+        sync.update(scope: "example", snapshot: Snapshot(date: now), plan: nil)
+        try render(SyncView(meter: meter, sync: sync, close: {}), "sync")
+        try render(SyncView(meter: meter, sync: sync, entering: true, close: {}), "enter-code")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = SyncStore(folder: folder)
+        let primary = UUID(uuidString: "AAAA0000-0000-0000-0000-000000000000")!
+        let secondary = UUID(uuidString: "BBBB0000-0000-0000-0000-000000000000")!
+        let batch = try SyncBatch(Snapshot(date: now.addingTimeInterval(-60)), device: primary,
+                                  scope: "example", includeHermes: false)
+        try store.save(SyncState(id: secondary, primary: primary, owner: "example",
+                                 secrets: [primary: Data(count: 16)], sources: [batch],
+                                 plan: nil, zone: "UTC", includeHermes: false))
+        let linked = LocalSync(store: store, discovery: false)
+        linked.update(scope: "example", snapshot: Snapshot(date: now), plan: nil)
+        let view = SyncView(meter: meter, sync: linked, close: {})
+        try render(view, "linked")
+        try render(view.showingHermes(), "hermes")
+    }
+
     @MainActor static func main() throws {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        try installer()
+        try setupScreens()
         let meter = Meter(start: false)
         let calendar = Calendar.billing
         let now = calendar.date(from: DateComponents(year: 2026, month: 6, day: 7, hour: 14, minute: 20))!
@@ -49,5 +114,17 @@ import AppKit
             label.foregroundStyle(.black).background(Color(white: 0.94))
             label.foregroundStyle(.white).background(Color(white: 0.15)).environment(\.colorScheme, .dark)
         }, "menu-bar")
+
+        // An account update from another device must never become local spending.
+        let estimate = meter.periods[0].total
+        precondition(estimate > 0 && quota.title == "65%")
+        meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 50, recorded: now,
+            resets: now.addingTimeInterval(259200)), available: nil, nextExpiry: nil, scope: nil)
+        meter.rebuild()
+        precondition(meter.quota(at: now).title == "50%" && meter.periods[0].total == estimate)
+        meter.snapshot = Snapshot(date: now)
+        meter.rebuild()
+        precondition(meter.quota(at: now).title == "50%" && !meter.periods[0].available)
+        print("PASS • sample screens and independent account balance and local estimates")
     }
 }

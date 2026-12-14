@@ -519,7 +519,9 @@ struct Panel: View {
             }.font(.callout)
         }.padding(18).frame(width: 368)
             .onChange(of: meter.plan) { selected = nil }
+            #if !RENDER
             .onAppear { if meter.online { meter.refreshAccount(force: true) } }
+            #endif
     }
 }
 

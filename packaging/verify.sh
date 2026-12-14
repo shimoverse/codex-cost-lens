@@ -20,8 +20,13 @@ test -f "$mount/.DS_Store"
 test "$(readlink "$mount/Applications")" = /Applications
 test -x "$app/Contents/MacOS/CostLens"
 test -s "$app/Contents/Resources/CostLens.icns"
-test -s "$app/Contents/Resources/cost-lens/plugin.yaml"
-test -s "$app/Contents/Resources/cost-lens/__init__.py"
+for plugin in plugin.yaml __init__.py; do
+    test -s "hermes/cost-lens/$plugin"
+    cmp "hermes/cost-lens/$plugin" "$app/Contents/Resources/cost-lens/$plugin"
+done
+for license in Zstandard OpenSSL; do
+    test -s "$app/Contents/Resources/$license-LICENSE.txt"
+done
 for key in CFBundleShortVersionString CFBundleVersion CFBundleIdentifier LSMinimumSystemVersion; do
     value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist")"
     test "$value" = "$(/usr/libexec/PlistBuddy -c "Print :$key" Info.plist)"

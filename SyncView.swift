@@ -12,6 +12,14 @@ import SwiftUI
     @State private var pluginMessage: String?
     @FocusState private var focused: Bool
 
+    #if RENDER
+    func showingHermes() -> Self {
+        var copy = self
+        copy._hermes = State(initialValue: true)
+        return copy
+    }
+    #endif
+
     private func tag(_ id: UUID) -> String { "Mac " + id.uuidString.prefix(4) }
 
     private func install() {

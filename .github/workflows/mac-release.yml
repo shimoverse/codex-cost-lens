@@ -1,5 +1,7 @@
 name: Mac build and release
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
@@ -20,7 +22,7 @@ concurrency:
 jobs:
   build:
     name: Test and package on Apple silicon
-    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: macos-26
     timeout-minutes: 55
     outputs:
@@ -63,11 +65,13 @@ jobs:
           echo "OPENSSL_ROOT=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
       - name: Run synthetic tests
         run: bash test.sh
+      - name: Render setup, pairing and the menu bar with sample data
+        run: bash preview.sh
       - name: Check the drag-to-Applications image without publishing
         if: steps.source.outputs.tag == ''
         run: bash packaging/package.sh preview
       - name: Sign, notarize and verify the installer
-        if: steps.source.outputs.tag != ''
+        if: github.event_name != 'pull_request' && steps.source.outputs.tag != ''
         env:
           LENS_RUNNER: ${{ runner.environment }}
           DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
@@ -78,7 +82,7 @@ jobs:
         run: bash packaging/sign-ci.sh
       - name: Pass only verified release files to the publisher
         id: upload
-        if: steps.source.outputs.tag != ''
+        if: github.event_name != 'pull_request' && steps.source.outputs.tag != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-dmg-${{ github.run_id }}-${{ github.run_attempt }}
@@ -89,7 +93,7 @@ jobs:
   publish:
     name: Publish verified GitHub release
     needs: build
-    if: needs.build.outputs.tag != ''
+    if: github.event_name != 'pull_request' && needs.build.outputs.tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -110,8 +114,20 @@ jobs:
           sha256sum --check Cost-Lens.dmg.sha256
           test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$REVISION"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
+            guides="https://github.com/$GH_REPO/blob/main/docs"
+            cat > install.md <<EOF
+          **Apple silicon · macOS 26 or newer**
+
+          1. Download **Cost-Lens.dmg** under Assets, open it and drag **Cost Lens** into **Applications**.
+          2. Launch it from Applications. For weekly limits, sign in to Codex with ChatGPT.
+          3. Choose **Use last 30 days** or enter your monthly plan. Click the menu bar bubble.
+
+          [Setup with screenshots]($guides/setup.md) · [Install with an agent]($guides/agent-install.md) · [Pair Macs]($guides/sync.md)
+
+          Phone and web activity can affect a shared allowance. The [API estimate]($guides/coverage.md) excludes ordinary ChatGPT conversations.
+          EOF
             gh release create "$TAG" --verify-tag --title "Cost Lens ${TAG#v}" \
-              --notes "Apple silicon · macOS 26 or newer. Open Cost-Lens.dmg, drag Cost Lens to Applications and launch it from there. For live limits, sign in to Codex with ChatGPT." \
+              --notes-file install.md \
               Cost-Lens.dmg Cost-Lens.dmg.sha256
           fi
           verify_download() {

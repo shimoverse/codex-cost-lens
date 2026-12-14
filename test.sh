@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+python3 tests/check_docs.py
 ZSTD="${ZSTD_ROOT:-/opt/homebrew/opt/zstd}"
 OUT="${1:-.build}"
 mkdir -p "$OUT/cache"

@@ -1,6 +1,6 @@
 # Releasing Cost Lens for Mac
 
-Every push to `main` runs the tests and checks a temporary installer on an Apple silicon Mac. Only a version tag can publish a release. Downloading an update is manual.
+Pull requests to `main` and pushes to `main` run the documentation and app tests, render sample screens and check a temporary installer on an Apple silicon Mac. Pull requests skip signing and publishing. A release requires a version tag. Downloading an update is manual.
 
 ## Configure signing once
 
@@ -32,6 +32,7 @@ Use the [source build prerequisites](../README.md#build-from-source) plus Python
 
 ```sh
 bash test.sh
+bash preview.sh
 bash packaging/package.sh preview
 bash packaging/verify.sh .build/dist/Cost-Lens-preview.dmg preview
 ```

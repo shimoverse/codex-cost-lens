@@ -1,0 +1,92 @@
+# Install Cost Lens on a Mac
+
+[Overview](../README.md) · [Ask an agent to install it](agent-install.md) · [Connect another Mac](sync.md) · [Troubleshooting](#troubleshooting)
+
+## Before you start
+
+Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and macOS 26 or newer. The download is signed and notarized. You don’t need a GitHub account, Homebrew or an API key.
+
+| If you want… | You’ll need… |
+| --- | --- |
+| Weekly balance and reset time | A local Codex installation signed in with ChatGPT and an account reporting a weekly limit. A browser login alone won’t connect Cost Lens. |
+| Estimated API costs | Supported Codex or ChatGPT Work records on this Mac, [paired Macs](sync.md) or the [optional Hermes plug-in](../hermes/README.md). Online checks are optional for local estimates. |
+| A subscription comparison | Your monthly renewal day and fee in USD. You can add these later. |
+
+**Do I need the ChatGPT desktop app?** Cost Lens itself is a Mac app. For online checks, it looks for Codex inside ChatGPT for Mac, then Codex for Mac, then the standalone [Codex CLI](https://developers.openai.com/codex/cli/). If you’re starting fresh, [download ChatGPT for Mac](https://learn.chatgpt.com/docs/app), install it in Applications, open it and sign in with your ChatGPT account. If you already use a supported Codex client, you can keep it. [What counts on web and mobile](coverage.md#phone-and-browser).
+
+## 1. Download and open
+
+1. [Download Cost-Lens.dmg](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg) from GitHub. On the [release page](https://github.com/shimoverse/codex-cost-lens/releases/latest), choose **Cost-Lens.dmg** under **Assets**. The other files contain a checksum and source code.
+2. In **Downloads**, double-click **Cost-Lens.dmg**. Drag **Cost Lens** onto **Applications** in the window.
+3. Eject the disk image in Finder. Open **Applications → Cost Lens**. Confirm **Open** if macOS asks whether to open the downloaded app.
+
+<p align="center"><img src="install.png" alt="Installer illustration showing the Cost Lens icon on the left, an arrow and the Applications folder on the right" width="620"></p>
+
+If macOS says it cannot verify the app or reports damage, stop and download the official release again. Keep [Mac security protections](https://support.apple.com/en-us/102445) enabled. [Optional verification steps](agent-install.md#install-on-each-mac).
+
+## 2. Choose what to show
+
+Leave **Show weekly allowance left in the menu bar** selected for online checks. Then choose one of these paths.
+
+- **Try it now** — Choose **Use last 30 days**. You’ll see today and a rolling window, even without a fee. Click **Set up plan** later to add your subscription.
+- **Compare a monthly plan** — Choose a [renewal day](#find-your-renewal-day), enter your monthly fee in USD and review the dates. Choose **Save plan**. Use **Edit plan** if the fee or renewal changes.
+- **Join an existing setup** — Choose **Enter sync code** and follow [the pairing guide](sync.md). Your primary Mac supplies the plan.
+
+<p align="center"><img src="setup.png" width="422" alt="First launch with Read invoice PDF, a renewal day picker, monthly fee field, weekly allowance checkbox, Use last 30 days, Enter sync code and Save plan"></p>
+
+### Find your renewal day
+
+The weekly reset and your monthly renewal are separate. Cost Lens can’t get the next charge date from the weekly balance. Check where you subscribed.
+
+| Purchased through | Where to look |
+| --- | --- |
+| ChatGPT on the web | [Settings → Billing](https://chatgpt.com/#settings/Billing) or [download a recent invoice](https://help.openai.com/en/articles/12356340-finding-past-chatgpt-invoices) |
+| Apple App Store | iPhone Settings → your name → Subscriptions → ChatGPT |
+| Google Play | Play Store → profile → Payments & subscriptions → Subscriptions → ChatGPT |
+
+If your plan renews on March 18, choose **Day 18**. The cycle runs March 18 through April 17. A renewal on the 31st moves to the last available day in a shorter month.
+
+**Read invoice PDF…** can suggest the day from a current monthly ChatGPT invoice. It looks for a single service period in selectable text using English or YYYY-MM-DD dates. The PDF stays on your Mac. For scans, older invoices or ambiguous dates, enter the day yourself. Check the result and enter the fee before saving.
+
+## 3. Check the menu bar
+
+Look near the top right of your screen for the chat bubble with a `>_` inside. Cost Lens lives in the menu bar and has no Dock icon.
+
+<p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with a chat bubble and 65% left"></p>
+
+Click the bubble. Look for **Weekly allowance** and the **Codex at** timestamp. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both. Choose a row such as **Today** or **Last 30 days** to change the estimate. Expand **Models and pricing** for a breakdown.
+
+<p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, subscription comparison, weekly reading, saved resets, refresh arrow and Quit button"></p>
+
+## Troubleshooting
+
+| What you see | What to try |
+| --- | --- |
+| No window or Dock icon | Look for the menu bar bubble, including behind any menu bar manager. Reopen Cost Lens from Applications after restarting your Mac. |
+| `…` or `—` beside the bubble | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
+| A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and check **Codex at**. **Last local record** is historical. |
+| No priced records or a partial estimate | Try **Last 30 days**. Ordinary chats won’t add dollars. After a supported local task finishes, refresh. [Check coverage and missing records](coverage.md#api-estimates). |
+| **Save plan** is unavailable | Choose a renewal day and enter a positive USD amount with up to two decimal places. For a linked Mac, edit the plan on the primary Mac. |
+| A second Mac or Hermes is missing | [Check both Macs](sync.md#troubleshooting) or [verify a new Hermes request](../hermes/README.md#check-it-worked). |
+
+<details>
+<summary>Which Codex sign-in is checked?</summary>
+
+Cost Lens uses the first executable it finds in this order. It doesn’t try the next one if the first is signed out.
+
+1. ChatGPT for Mac in `/Applications`, if it includes Codex
+2. Codex for Mac in `/Applications`
+3. `/opt/homebrew/bin/codex`
+4. `/usr/local/bin/codex`
+
+Update that client and sign in to the intended ChatGPT workspace. A standalone CLI installed elsewhere won’t be detected. [See the exact paths](../Account.swift).
+
+</details>
+
+## Update or uninstall
+
+**Update** by checking [Releases](https://github.com/shimoverse/codex-cost-lens/releases/latest). In the Cost Lens panel choose **Quit**, then repeat the download steps and replace the app in Applications. Updates are manual. A previously copied Hermes plug-in is separate.
+
+**Uninstall** by disconnecting [paired Macs](sync.md#disconnect-a-mac) and [disabling Hermes tracking](../hermes/README.md#privacy-and-removal) if used. Choose **Quit**, then move Cost Lens from Applications to the Trash. This leaves [local settings and data](coverage.md#privacy) in place.
+
+Still stuck? [Report an issue](https://github.com/shimoverse/codex-cost-lens/issues) with the macOS and Cost Lens versions, the steps and the symptom. Omit invoices, account details, usage files, codes and private screenshots.
