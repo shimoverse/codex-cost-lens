@@ -1,0 +1,152 @@
+import Foundation
+import CryptoKit
+
+// The signed-in Codex CLI handles authentication. Only read methods are sent.
+struct AccountStatus {
+    let checked: Date
+    let weekly: WeeklyUsage?
+    let available: Int?
+    let nextExpiry: Date?
+    let scope: String?
+
+    private struct Reply: Decodable {
+        struct Window: Decodable {
+            let usedPercent: Double?
+            let windowDurationMins: Int?
+            let resetsAt: Double?
+        }
+        struct Limits: Decodable {
+            let limitId: String?
+            let primary, secondary: Window?
+        }
+        struct Credits: Decodable {
+            struct Detail: Decodable {
+                let status: String?
+                let expiresAt: Double?
+            }
+            let availableCount: Int?
+            let credits: [Detail]?
+        }
+        let accountId: String?
+        let rateLimits: Limits?
+        let rateLimitsByLimitId: [String: Limits]?
+        let rateLimitResetCredits: Credits?
+    }
+
+    static func parse(_ data: Data, now: Date = Date()) throws -> Self {
+        let result = try JSONDecoder().decode(Reply.self, from: data)
+        let main = result.rateLimitsByLimitId?["codex"] ?? result.rateLimits
+        var weekly: WeeklyUsage?
+        if let main, main.limitId == nil || main.limitId == "codex" {
+            for item in [main.primary, main.secondary].compactMap({ $0 }) {
+                guard item.windowDurationMins == 10080, let used = item.usedPercent,
+                      (0...100).contains(used), let epoch = item.resetsAt,
+                      epoch > now.timeIntervalSince1970, epoch <= now.timeIntervalSince1970 + 8*86400 else { continue }
+                weekly = WeeklyUsage(used: used, recorded: now, resets: Date(timeIntervalSince1970: epoch))
+                break
+            }
+        }
+        let credits = result.rateLimitResetCredits
+        let balance = credits?.availableCount.flatMap { $0 >= 0 ? $0 : nil }
+        let expiration = credits?.credits?.compactMap { detail -> Date? in
+            guard detail.status == "available", let time = detail.expiresAt,
+                  time > now.timeIntervalSince1970 else { return nil }
+            return Date(timeIntervalSince1970: time)
+        }.min()
+        guard weekly != nil || balance != nil else { throw ReadFailure.noData }
+        // A local key separates manual histories when the CLI changes accounts.
+        let scope = result.accountId.flatMap { id -> String? in
+            guard !id.isEmpty else { return nil }
+            return SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+        return Self(checked: now, weekly: weekly, available: balance,
+                    nextExpiry: (balance ?? 0) > 0 ? expiration : nil, scope: scope)
+    }
+
+    func fresh(_ now: Date) -> Bool {
+        checked <= now && now.timeIntervalSince(checked) < 300
+    }
+}
+
+enum ReadFailure: Error {
+    case noCLI, noData, unexpectedReply
+}
+
+enum AccountReader {
+    static let paths = [
+        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+        "/Applications/Codex.app/Contents/Resources/codex",
+        "/opt/homebrew/bin/codex",
+        "/usr/local/bin/codex"
+    ]
+
+    static func read() throws -> AccountStatus {
+        guard let path = paths.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
+            throw ReadFailure.noCLI
+        }
+        let task = Process()
+        let input = Pipe(), output = Pipe()
+        task.executableURL = URL(fileURLWithPath: path)
+        task.arguments = ["app-server", "--stdio"]
+        task.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        task.standardInput = input
+        task.standardOutput = output
+        task.standardError = FileHandle.nullDevice
+        try task.run()
+        let timeout = DispatchWorkItem { if task.isRunning { task.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 15, execute: timeout)
+        let writer = input.fileHandleForWriting
+        let reader = output.fileHandleForReading
+        defer {
+            timeout.cancel()
+            try? writer.close()
+            try? reader.close()
+            if task.isRunning { task.terminate() }
+        }
+        func send(_ message: [String: Any]) throws {
+            var packet = try JSONSerialization.data(withJSONObject: message)
+            packet.append(10)
+            try writer.write(contentsOf: packet)
+        }
+        var buffer = Data()
+        func response(_ expected: Int) throws -> Data {
+            while true {
+                if let newline = buffer.firstIndex(of: 10) {
+                    let line = buffer[..<newline]
+                    buffer.removeSubrange(...newline)
+                    guard let item = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+                          item["id"] as? Int == expected, item["method"] == nil else { continue }
+                    guard let value = item["result"] as? [String: Any] else { throw ReadFailure.unexpectedReply }
+                    return try JSONSerialization.data(withJSONObject: value)
+                }
+                let chunk = reader.availableData
+                guard !chunk.isEmpty, buffer.count + chunk.count <= 4_194_304 else { throw ReadFailure.unexpectedReply }
+                buffer.append(chunk)
+            }
+        }
+        try send(["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [
+            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": "0.3.0"]
+        ]])
+        _ = try response(1)
+        try send(["jsonrpc": "2.0", "method": "initialized"])
+        try send(["jsonrpc": "2.0", "id": 2, "method": "account/rateLimits/read",
+                  "params": ["excludeResetCreditDetails": false]])
+        return try AccountStatus.parse(response(2))
+    }
+}
+
+// An available balance can fall through expiry. Only explicit entries count as used.
+struct ResetLog {
+    let defaults: UserDefaults
+    private let key: String
+    init(scope: String, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.key = "resetLog." + scope
+    }
+    func recent(now: Date = Date(), calendar: Calendar = .current) -> [Date] {
+        let start = calendar.date(byAdding: .day, value: -29, to: calendar.startOfDay(for: now))!
+        return (defaults.array(forKey: key) as? [Date] ?? [])
+            .filter { $0 >= start && $0 <= now }.sorted(by: >)
+    }
+    func store(_ dates: [Date]) { defaults.set(dates, forKey: key) }
+}

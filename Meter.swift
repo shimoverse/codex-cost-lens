@@ -1,0 +1,199 @@
+import Foundation
+
+// USD per million input, cached input and output tokens, Standard, 2026-12-11.
+// Source: https://developers.openai.com/api/docs/models/{model-id}
+let prices: [String: (Double, Double, Double)] = [
+    "gpt-5.6-luna": (0.20,0.02,1.2), "gpt-5.6-terra": (2,0.2,12), "gpt-5.6-sol": (5,0.5,30),
+    "gpt-6-luna": (0.10,0.01,0.5), "gpt-6-sol": (2,0.2,10), "gpt-6-astra": (10,1,50),
+    "gpt-6.1-sol": (2,0.10,10), "gpt-6.1-terra": (1,0.05,5),
+    "gpt-6.2-sol": (2,0.10,10), "gpt-6.2-astra": (8,0.40,40), "gpt-6.3-astra": (8,0.40,40)
+]
+struct Counts: Decodable, Hashable {
+    let input_tokens: Int
+    let cached_input_tokens: Int?
+    let cache_write_input_tokens: Int?
+    let output_tokens: Int
+    let total_tokens: Int?
+    func estimate(_ model: String) -> Double? {
+        let input=Double(input_tokens), cached=Double(cached_input_tokens ?? 0)
+        let written=Double(cache_write_input_tokens ?? 0), output=Double(output_tokens)
+        guard let (i,c,o)=prices[model], cached_input_tokens != nil,
+              cached>=0, written>=0, input>=cached+written, output>=0 else {return nil}
+        let prefix = (input-cached) * i + written * 0.25 * i + cached * c
+        let long = input > 272_000
+        // Reasoning is included in output. Reported writes are a subset of input.
+        return (prefix * (long ? 2:1) + output * o * (long ? 1.5:1)) / 1e6
+    }
+}
+struct WeeklyUsage: Equatable {
+    let used:Double, recorded:Date, resets:Date
+    var remaining:Double {100-used}
+    func valid(at now:Date)->Bool {recorded<=now && now<resets}
+}
+private struct RateLimits: Decodable {
+    struct Window: Decodable {
+        let used_percent:Double?
+        let window_minutes:Int?
+        let resets_at:Double?
+    }
+    let limit_id:String?,primary:Window?,secondary:Window?
+    func weekly(at date:Date) -> WeeklyUsage? {
+        guard limit_id == "codex" else {return nil}
+        for window in [primary,secondary].compactMap({$0}) where window.window_minutes == 10080 {
+            guard let percent=window.used_percent,(0...100).contains(percent),
+                  let reset=window.resets_at,reset>date.timeIntervalSince1970,
+                  reset-date.timeIntervalSince1970<=8*86400 else {continue}
+            return WeeklyUsage(used:percent, recorded:date, resets:Date(timeIntervalSince1970:reset))
+        }
+        return nil
+    }
+}
+private struct Record: Decodable {
+    let timestamp:String, type:String, payload: Payload
+    struct Payload: Decodable {
+        let model:String?, type:String?, info: Info?, limits:RateLimits?
+        enum CodingKeys:String,CodingKey { case model,type,info,rate_limits }
+        init(from decoder:Decoder) throws {
+            let fields=try decoder.container(keyedBy:CodingKeys.self)
+            model=try fields.decodeIfPresent(String.self,forKey:.model)
+            type=try fields.decodeIfPresent(String.self,forKey:.type)
+            info=try fields.decodeIfPresent(Info.self,forKey:.info)
+            // A change in the quota format must never drop the underlying token counts.
+            limits=try? fields.decode(RateLimits.self,forKey:.rate_limits)
+        }
+    }
+    struct Info: Decodable {let total_token_usage:Counts?, last_token_usage:Counts?}
+}
+struct Event: Hashable {
+    let date:Date, model:String, counts:Counts, cumulative:Int
+}
+private final class Reader {
+    let json=JSONDecoder()
+    let frac=ISO8601DateFormatter(), plain=ISO8601DateFormatter()
+    let floor:Date
+    var events=[Event](), model="unknown", previous:Counts?, issue=false
+    var latest:WeeklyUsage?
+    init(_ cutoff:Date) {floor=cutoff; frac.formatOptions=[.withInternetDateTime,.withFractionalSeconds]}
+    func parse(_ bytes:UnsafePointer<UInt8>,_ n:Int) {
+        let data=Data(bytesNoCopy:UnsafeMutableRawPointer(mutating:bytes), count:n, deallocator:.none)
+        guard let r=try? json.decode(Record.self, from:data) else {issue=true;return}
+        if r.type=="turn_context" {model=r.payload.model ?? "unknown"; return}
+        guard r.type=="event_msg",r.payload.type=="token_count" else{return}
+        guard let date=frac.date(from:r.timestamp) ?? plain.date(from:r.timestamp) else {issue=true;return}
+        if let reading=r.payload.limits?.weekly(at:date),reading.valid(at:Date()),
+           reading.recorded >= (latest?.recorded ?? .distantPast) { latest=reading }
+        guard let info=r.payload.info else{return}
+        guard let total=info.total_token_usage, let last=info.last_token_usage else {issue=true;return}
+        guard total != previous else{return}
+        previous=total
+        let name=r.payload.model ?? model
+        guard date>=floor, name != "codex-auto-review", last.input_tokens>0 || last.output_tokens>0 else{return}
+        events.append(Event(date:date,model:name,counts:last,cumulative:total.total_tokens ?? total.input_tokens))
+    }
+    func read(_ file:URL) {
+        let ptr=Unmanaged.passUnretained(self).toOpaque()
+        let status=usage_read(file.path, file.pathExtension=="zst" ? 1:0,ptr) { ctx,buf,n in
+            if let ctx=ctx, let buf=buf {Unmanaged<Reader>.fromOpaque(ctx).takeUnretainedValue().parse(buf,n)}
+        }
+        if status != 0 {issue=true}
+    }
+}
+
+struct Period: Identifiable {
+    let from:Date,to:Date
+    var id:Date {from}
+    var total=0.0, requests=0, unknown=0, inputTotal=0.0, cache=0.0
+    var active=Set<Date>(), models=[String:Double]()
+    var available:Bool {requests>0}
+    mutating func add(_ event:Event, calendar:Calendar) {
+        guard event.date >= from && event.date < to else{return}
+        guard let cost=event.counts.estimate(event.model) else {unknown+=1;return}
+        active.insert(calendar.startOfDay(for:event.date))
+        total+=cost;requests+=1;models[event.model,default:0]+=cost
+        inputTotal+=Double(event.counts.input_tokens);cache+=Double(event.counts.cached_input_tokens ?? 0)
+    }
+}
+struct Snapshot {
+    var events=[Event](), issues=0, files=0
+    var date=Date()
+    var weekly:WeeklyUsage?
+    func windows(_ day:Int, calendar cal:Calendar = .billing) -> [Period] {
+        let today=cal.startOfDay(for:date)
+        let month=cal.dateInterval(of:.month,for:today)!.start
+        func boundary(_ offset:Int)->Date {
+            let m=cal.date(byAdding:.month,value:offset,to:month)!
+            let d=min(max(1,day),cal.range(of:.day,in:.month,for:m)!.count)
+            return cal.date(byAdding:.day,value:d-1,to:m)!
+        }
+        let offset=boundary(0)>today ? -1:0
+        var result=(0...3).map{ Period(from:boundary(offset-$0),to:boundary(offset-$0+1)) }
+        let tomorrow=cal.date(byAdding:.day,value:1,to:today)!
+        result.append(Period(from:cal.date(byAdding:.day,value:-29,to:today)!,to:tomorrow))
+        result.append(Period(from:today,to:tomorrow))
+        for event in events where event.date<=date {
+            for j in result.indices {result[j].add(event,calendar:cal)}
+        }
+        return result
+    }
+}
+
+// Accessed only on the serial scan queue. The in-memory index is discarded on quit.
+final class Scanner: @unchecked Sendable {
+    private let lock = NSLock()
+    private struct Entry {
+        let mtime:Date, size:Int, events:[Event], issue:Bool, weekly:WeeklyUsage?
+    }
+    private var cache=[URL:Entry]()
+    func scan(root:URL=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")) -> Snapshot {
+        lock.lock(); defer {lock.unlock()}
+        let fm=FileManager.default, now=Date()
+        let floor=now.addingTimeInterval(-135*86400)
+        var files=[String:URL](), errors=0
+        let keys:Set<URLResourceKey>=[.isSymbolicLinkKey,.isRegularFileKey,.fileSizeKey,.contentModificationDateKey]
+        guard (try? root.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink)==false else{return Snapshot(issues:1)}
+        for name in ["sessions","archived_sessions"] {
+            let folder=root.appendingPathComponent(name)
+            if !fm.fileExists(atPath:folder.path) && name=="archived_sessions" {continue}
+            guard (try? folder.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink)==false,
+                  let e=fm.enumerator(at:folder,includingPropertiesForKeys:Array(keys),options:[.skipsHiddenFiles],
+                                      errorHandler:{ _,_ in errors+=1; return true }) else {errors+=1;continue}
+            for case let f as URL in e {
+                let n=f.lastPathComponent
+                guard n.hasPrefix("rollout-"), n.hasSuffix(".jsonl") || n.hasSuffix(".jsonl.zst") else{continue}
+                guard let attrs=try? f.resourceValues(forKeys:keys),attrs.isRegularFile==true,attrs.isSymbolicLink==false,
+                      let modified=attrs.contentModificationDate else {errors+=1;continue}
+                if modified<floor {continue}
+                let id=n.hasSuffix(".zst") ? String(n.dropLast(4)):n
+                if files[id]==nil || n==id {files[id]=f}
+            }
+        }
+        var used=[URL:Entry](), all=Set<Event>()
+        var weekly:WeeklyUsage?
+        for f in files.values {
+            guard let attrs=try? f.resourceValues(forKeys:keys),let mtime=attrs.contentModificationDate,
+                  let size=attrs.fileSize else {errors+=1;continue}
+            let record:Entry
+            if let prior=cache[f],prior.mtime==mtime && prior.size==size {record=prior}
+            else {
+                let reader=Reader(floor)
+                reader.read(f)
+                record=Entry(mtime:mtime,size:size,events:reader.events,issue:reader.issue,weekly:reader.latest)
+            }
+            if let reading=record.weekly,reading.valid(at:now),
+               reading.recorded>(weekly?.recorded ?? .distantPast) {weekly=reading}
+            used[f]=record
+            if record.issue {errors+=1}
+            all.formUnion(record.events)
+        }
+        cache=used
+        let ordered=all.sorted {
+            if $0.date != $1.date {return $0.date < $1.date}
+            if $0.model != $1.model {return $0.model < $1.model}
+            if $0.cumulative != $1.cumulative {return $0.cumulative < $1.cumulative}
+            let a=$0.counts, b=$1.counts
+            return [a.input_tokens,a.cached_input_tokens ?? -1,a.cache_write_input_tokens ?? -1,a.output_tokens,a.total_tokens ?? -1]
+                .lexicographicallyPrecedes([b.input_tokens,b.cached_input_tokens ?? -1,b.cache_write_input_tokens ?? -1,b.output_tokens,b.total_tokens ?? -1])
+        }
+        return Snapshot(events:ordered,issues:errors,files:files.count,date:Date(),weekly:weekly)
+    }
+}
