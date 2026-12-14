@@ -14,6 +14,7 @@ func testSyncData(_ directory: URL) throws {
     let stamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-5))
     let owner = syncScope("sample-person", "sample-workspace")!
     assert(syncScope("", "sample-workspace") == nil && syncScope("sample-person", nil) == nil)
+    assert(syncScope(" ", "sample-workspace") == nil && syncScope("user", "bad\0id") == nil)
     let host = UUID(), peer = UUID()
     func fixture(_ turn: String) -> String {
         """
@@ -58,12 +59,22 @@ func testSyncData(_ directory: URL) throws {
 
     // Different people, workspaces and unverified sessions are excluded. A separate
     // turn with the very same timestamp and token counts is still a separate call.
+    func legacy(_ id: String) -> String {
+        fixture(id).replacingOccurrences(of: #","account_scoped":true"#, with: "")
+    }
     let fixtures = [
         fixture("turn-second"),
         fixture("other-person").replacingOccurrences(of: "sample-person", with: "another-person"),
         fixture("other-workspace").replacingOccurrences(of: "sample-workspace", with: "another-workspace"),
         fixture("unscoped").replacingOccurrences(of: "true", with: "false"),
-        fixture("legacy").replacingOccurrences(of: #","account_scoped":true"#, with: ""),
+        legacy("legacy"),
+        legacy("legacy-other-person").replacingOccurrences(of: "sample-person", with: "another-person"),
+        legacy("legacy-other-workspace").replacingOccurrences(of: "sample-workspace", with: "other-workspace"),
+        legacy("legacy-blank").replacingOccurrences(of: "sample-workspace", with: ""),
+        legacy("legacy-no-owner").replacingOccurrences(of: #""creator_user_id":"sample-person","#, with: ""),
+        legacy("legacy-provider").replacingOccurrences(of: "openai", with: "other"),
+        fixture("invalid-flag").replacingOccurrences(of: "true", with: "null"),
+        fixture("bad-type").replacingOccurrences(of: "true", with: "1"),
         fixture("other-provider").replacingOccurrences(of: "openai", with: "other")
     ]
     for (i, text) in fixtures.enumerated() {
@@ -72,10 +83,11 @@ func testSyncData(_ directory: URL) throws {
     let local = Scanner().scan(root: mixed.deletingLastPathComponent())
     assert(local.events.count == fixtures.count)
     let updated = try SyncBatch(local, device: peer, scope: owner, includeHermes: false)
-    assert(updated.partial && updated.bytes?.count == SyncBatch.width && updated.version != copy.version)
+    assert(updated.partial && updated.bytes?.count == 2 * SyncBatch.width && updated.version != copy.version)
+    assert(local.events.filter { $0.owner == owner }.count == 2)
     let merged = try SyncBatch.combined([first, updated], now: now, weekly: nil)
-    assert(merged.events.count == 2 && merged.issues == 1)
-    assert(merged.windows(1)[4].total == 2 * replay.windows(1)[4].total)
+    assert(merged.events.count == 3 && merged.issues == 1)
+    assert(abs(merged.windows(1)[4].total - 3 * replay.windows(1)[4].total) < 1e-10)
     let skipped = updated.sending(ifNewTo: updated.version)
     assert(skipped.bytes == nil && updated.sending(ifNewTo: copy.version).bytes != nil)
     let restored = try skipped.restored(from: updated)

@@ -92,7 +92,7 @@ import SwiftUI
 
     @ViewBuilder private var connection: some View {
         if !meter.online {
-            Text("Turn on the weekly check so Cost Lens can match your ChatGPT account and workspace.")
+            Text("Turn on the weekly check to match your ChatGPT account and workspace and read limits, resets and daily token totals.")
             Button("Enable weekly check") { meter.configure(nil,live:true) }.buttonStyle(.borderedProminent)
         } else if !sync.available {
             if meter.checking || meter.loading {

@@ -7,7 +7,9 @@ func digest(_ value: String) -> String {
 }
 
 func syncScope(_ owner: String?, _ workspace: String?) -> String? {
-    guard let owner, !owner.isEmpty, let workspace, !workspace.isEmpty else { return nil }
+    guard let owner, let workspace, [owner, workspace].allSatisfy({
+        !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !$0.contains("\0")
+    }) else { return nil }
     return digest(owner + "\0" + workspace)
 }
 
@@ -91,7 +93,49 @@ enum AccountReader {
         "/usr/local/bin/codex"
     ]
 
+    private struct Identity: Decodable {
+        struct Account: Decodable { let type: String }
+        let account: Account?
+        let userId: String?
+        struct Routing: Decodable { let chatgptAccountId: String }
+        let workspaceRouting: Routing?
+
+        var user: String? { account?.type == "chatgpt" ? userId : nil }
+        var scope: String? { syncScope(user, workspaceRouting?.chatgptAccountId) }
+    }
+
     static func read() throws -> AccountStatus {
+        try withClient { request in
+            let limits = try request(2, "account/rateLimits/read", ["excludeResetCreditDetails": false])
+            // Older clients may still show limits without a verifiable identity.
+            let identity = try? JSONDecoder().decode(Identity.self,
+                from: request(3, "account/read", ["refreshToken": false]))
+            var status = try AccountStatus.parse(limits, user: identity?.user)
+            if let routed = identity?.workspaceRouting?.chatgptAccountId, let scope = status.scope {
+                if digest(routed) != scope { throw ReadFailure.noData }
+            } else { status.syncID = nil }
+            return status
+        }
+    }
+
+    // Keep optional history independent of the live quota. The daily report has
+    // no account field, so check the signed-in identity on both sides of the read.
+    static func readActivity(for scope: String) throws -> AccountActivity {
+        try withClient { request in
+            func verify(_ id: Int) throws {
+                let data = try request(id, "account/read", ["refreshToken": false])
+                guard try JSONDecoder().decode(Identity.self, from: data).scope == scope else {
+                    throw ReadFailure.noData
+                }
+            }
+            try verify(2)
+            let data = try request(3, "account/usage/read", [:])
+            try verify(4)
+            return try AccountActivity(data, scope: scope)
+        }
+    }
+
+    private static func withClient<T>(_ operation: ((Int, String, [String: Any]) throws -> Data) throws -> T) throws -> T {
         guard let path = paths.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
             throw ReadFailure.noCLI
         }
@@ -136,30 +180,14 @@ enum AccountReader {
             }
         }
         try send(["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [
-            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.5.3"]
+            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.6.0"]
         ]])
         _ = try response(1)
         try send(["jsonrpc": "2.0", "method": "initialized"])
-        try send(["jsonrpc": "2.0", "id": 2, "method": "account/rateLimits/read",
-                  "params": ["excludeResetCreditDetails": false]])
-        let limits = try response(2)
-        // The subscription must match the person AND workspace on both Macs.
-        // A legacy CLI lacking identity information can still show its limits.
-        struct Identity: Decodable {
-            struct Account: Decodable { let type: String }
-            let account: Account?
-            let userId: String?
-            struct Routing: Decodable { let chatgptAccountId: String }
-            let workspaceRouting: Routing?
+        return try operation { id, method, params in
+            try send(["jsonrpc": "2.0", "id": id, "method": method, "params": params])
+            return try response(id)
         }
-        try send(["jsonrpc": "2.0", "id": 3, "method": "account/read", "params": ["refreshToken": false]])
-        let identity = try? JSONDecoder().decode(Identity.self, from: response(3))
-        let id = identity?.account?.type == "chatgpt" ? identity?.userId : nil
-        var status = try AccountStatus.parse(limits, user: id)
-        if let routed = identity?.workspaceRouting?.chatgptAccountId, let scope = status.scope {
-            if digest(routed) != scope { throw ReadFailure.noData }
-        } else { status.syncID = nil }
-        return status
     }
 }
 

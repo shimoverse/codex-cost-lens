@@ -97,17 +97,27 @@ import AppKit
         let counts = Counts(input_tokens: 180000, cached_input_tokens: 72500, cache_write_input_tokens: 0,
                             output_tokens: 600, total_tokens: 180600)
         let events = (0...102).map { j in
-            Event(date: calendar.date(byAdding: .day, value: -j, to: now)!, model: "gpt-6.3-astra", counts: counts, cumulative: j*180600)
+            Event(date: calendar.date(byAdding: .day, value: -j, to: now)!, model: "gpt-6.3-astra",
+                  counts: counts, cumulative: j*180600, owner: "example")
         }
         meter.snapshot = Snapshot(events: events, files: 1, date: now)
         meter.rebuild()
         meter.plan = Plan(day: 18, price: 20)
         meter.online = true
         meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 35, recorded: now, resets: now.addingTimeInterval(259200)),
-                                      available: 2, nextExpiry: now.addingTimeInterval(864000), scope: nil)
+                                      available: 2, nextExpiry: now.addingTimeInterval(864000), scope: nil, syncID: "example")
+        let buckets = (0...18).map { offset -> [String: Any] in
+            let date = calendar.date(byAdding: .day, value: -offset-2, to: now)!
+            let parts = calendar.dateComponents([.year, .month, .day], from: date)
+            let label = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+            return ["startDate": label, "tokens": 213500]
+        }
+        let accountData = try JSONSerialization.data(withJSONObject: ["dailyUsageBuckets": buckets])
+        meter.activity = try AccountActivity(accountData, scope: "example")
         meter.resetDates = [now]
         meter.rebuild()
         try render(Panel(meter:meter, showSetup:{}), "panel")
+        try render(Panel(meter:meter, showSetup:{}, showingActivity: true), "activity")
         let quota = meter.quota(at: now)
         let label = MenuQuotaLabel(quota: quota).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 30)
         try render(HStack(spacing: 0) {

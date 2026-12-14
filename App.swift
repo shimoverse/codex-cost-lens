@@ -25,6 +25,10 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
     @Published var loading = false
     @Published var checking = false
     @Published var account: AccountStatus?
+    @Published var activity: AccountActivity?
+    @Published private(set) var checkingActivity = false
+    private var lastActivityCheck = Date.distantPast
+    private var activityRequest = 0
     @Published var resetDates: [Date] = []
     @Published var readFailed = false
     @Published var online: Bool
@@ -59,6 +63,7 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
         UserDefaults.standard.set(live, forKey: "online")
         UserDefaults.standard.set(true, forKey: "seenSetup")
         generation += 1
+        clearActivity()
         checking = false
         readFailed = false
         if !live { account = nil; log = nil; resetDates = []; atReset?.invalidate() }
@@ -97,7 +102,31 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
         resetDates = log.recent()
     }
 
-    func refreshAccount(force: Bool) {
+    private func clearActivity() {
+        activityRequest += 1
+        lastActivityCheck = .distantPast
+        checkingActivity = false
+        activity = nil
+    }
+
+    private func refreshActivity(_ scope: String, force: Bool) {
+        guard !checkingActivity, force || Date().timeIntervalSince(lastActivityCheck) >= 900 else { return }
+        checkingActivity = true
+        lastActivityCheck = Date()
+        activityRequest += 1
+        let request = activityRequest
+        DispatchQueue.global(qos: .utility).async {
+            let report = try? AccountReader.readActivity(for: scope)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, request == self.activityRequest, self.online,
+                      self.account?.syncID == scope else { return }
+                self.checkingActivity = false
+                self.activity = report
+            }
+        }
+    }
+
+    func refreshAccount(force: Bool, refreshHistory: Bool = false) {
         guard online && !checking else { return }
         if !force, let record = account, Date().timeIntervalSince(record.checked) < 110,
            record.weekly?.valid(at: Date()) != false { return }
@@ -109,7 +138,9 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
                 guard let self, request == self.generation else { return }
                 self.checking = false
                 self.readFailed = status == nil
+                if self.account?.syncID != status?.syncID { self.clearActivity() }
                 self.account = status
+                if let scope = status?.syncID { self.refreshActivity(scope, force: refreshHistory) }
                 self.atReset?.invalidate()
                 if let deadline = status?.weekly?.resets {
                     self.atReset = Timer.scheduledTimer(withTimeInterval: max(0.5, deadline.timeIntervalSinceNow + 0.5),
@@ -125,7 +156,7 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
     }
 
     func reload(force: Bool = true) {
-        refreshAccount(force: force)
+        refreshAccount(force: force, refreshHistory: force)
         guard !loading else { return }
         loading = true
         queue.async { [scanner] in
@@ -251,7 +282,7 @@ struct Setup: View {
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
             Toggle("Show weekly allowance left in the menu bar", isOn: $live)
-            Text("Uses your Codex sign-in for limits and resets. Click the percentage to see estimated API costs. Off shows a dash.")
+            Text("Uses your Codex sign-in for limits, resets and daily token totals. Click the percentage to see API estimates. Off shows a dash.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
@@ -382,11 +413,84 @@ struct Allowance: View {
     }
 }
 
+struct ActivityDetails: View {
+    @ObservedObject var meter: Meter
+    let snapshot: Snapshot
+    let period: Period
+    let now: Date
+
+    private func line(_ name: String, _ value: Int64) -> some View {
+        HStack {
+            Text(name)
+            Spacer()
+            Text(value.formatted()).monospacedDigit()
+        }
+    }
+
+    private func result(_ report: AccountActivity.Comparison) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Reported through " + stamp(report.latest, calendar: period.calendar) +
+                 " · \(report.days) " + (report.days == 1 ? "day" : "days") + " with data")
+                .font(.callout).foregroundStyle(.secondary)
+            line("Account tokens", report.reported)
+            line("Matched tokens", report.recorded)
+            Divider()
+            if report.difference > 0 {
+                line("Difference", report.difference).fontWeight(.semibold)
+                if let value = report.scenario {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Rough estimate for the difference").font(.callout.weight(.medium))
+                        Text("≈ " + usd(value)).font(.system(size: 25, weight: .semibold, design: .rounded))
+                        Text("Assumes the same mix of models, input, cache and output as your matched records. Kept separate from the API estimate.")
+                            .font(.callout)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                } else {
+                    Text("Too little verified pricing data to estimate the difference.")
+                }
+            } else if report.difference < 0 {
+                Text("Recorded tokens exceed the account report. Reporting delays or different day boundaries can cause this.")
+            } else {
+                Text("The token counts match for the reported dates.")
+            }
+            if snapshot.issues > 0 || report.incomplete {
+                Text("Some usage records were skipped. Missing records can increase the difference.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Text("Only dates OpenAI reported are compared. Totals may lag or use different day boundaries. They don’t identify individual chats or devices.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Account activity").font(.title3.weight(.semibold))
+            Text(range(period)).foregroundStyle(.secondary)
+            if !meter.online {
+                Text("Enable weekly checks to see account activity.")
+            } else if let account = meter.account, account.fresh(now), let scope = account.syncID,
+                      let activity = meter.activity, activity.scope == scope {
+                if let comparison = activity.compare(snapshot, period: period, activeScope: scope,
+                                                     paired: meter.linked?.owner == scope) {
+                    result(comparison)
+                } else {
+                    Text("No account totals reported for these dates yet. Daily reports can lag. Try Last 30 days.")
+                }
+            } else if meter.checking || meter.checkingActivity {
+                Text("Checking account activity…")
+            } else {
+                Text("Daily activity unavailable. Check your Codex sign-in and refresh. Some accounts or clients only report limits.")
+            }
+        }.fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct Panel: View {
     @ObservedObject var meter: Meter
     var showSync: () -> Void = {}
     var showSetup: () -> Void
     @State private var history = false
+    @State var showingActivity = false
     @State private var details = false
     @State private var selected: Int?
     var index: Int { selected ?? (meter.plan == nil ? 4 : 0) }
@@ -462,18 +566,28 @@ struct Panel: View {
                 Text("Standard rates from December 2026. Includes cache and long requests. Excludes speed upgrades and extra tool charges.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            if meter.online {
+                Button { showingActivity = true } label: {
+                    HStack {
+                        Text("Account activity").fontWeight(.medium)
+                        Spacer()
+                        Text("Compare tokens").font(.callout)
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
+            }
             if let state = meter.linked {
                 let late = state.sources.contains { Date().timeIntervalSince($0.captured) > 240 }
                 Text(late ? "A Mac hasn’t updated recently. Includes its last known usage." :
-                        "Combined activity · \(state.zone) · Regular ChatGPT chats excluded.")
+                        "Combined records · \(state.zone) · Chats without usage records are excluded.")
                     .font(.caption).foregroundStyle(late ? Color.orange : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if meter.sync.state != nil {
                 Text("Sync paused or updating. Showing this Mac only.").font(.caption).foregroundStyle(.orange)
             } else {
                 Text(snap.events.contains(where: { $0.hermes }) ?
-                    "Includes local Hermes records. Regular ChatGPT chats are excluded." :
-                    "Work and Codex on this Mac. Regular ChatGPT chats are excluded. Connect other Macs or Hermes in Sync Macs.")
+                    "Includes local Hermes records. Chats without usage records are excluded." :
+                    "Work and Codex on this Mac. Chats without usage records are excluded.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Divider()
@@ -492,7 +606,7 @@ struct Panel: View {
             HStack {
                 Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent)
                 Spacer()
-                if history { Button("Done") { history = false } }
+                if history || showingActivity { Button("Done") { history = false; showingActivity = false } }
                 else {
                     Button(meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action:showSync)
                         .controlSize(.small)
@@ -503,14 +617,22 @@ struct Panel: View {
             }
             if history { ResetHistory(meter: meter) }
             else if let snap = meter.snapshot, meter.periods.count == 6 {
-                if details {
+                if showingActivity {
+                    #if RENDER
+                    ActivityDetails(meter: meter, snapshot: snap, period: meter.periods[index], now: snap.date)
+                    #else
+                    TimelineView(.periodic(from: .now, by: 60)) { _ in
+                        ActivityDetails(meter: meter, snapshot: snap, period: meter.periods[index], now: Date())
+                    }
+                    #endif
+                } else if details {
                     ScrollView { summary(snap, meter.periods) }.frame(height: 490)
                 } else { summary(snap, meter.periods) }
             } else { Text("Checking local usage…").padding(.vertical, 12) }
             Divider()
             HStack {
                 Button { meter.reload() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.plain).disabled(meter.loading || meter.checking).accessibilityLabel("Refresh now")
+                    .buttonStyle(.plain).disabled(meter.loading || meter.checking || (showingActivity && meter.checkingActivity)).accessibilityLabel("Refresh now")
                 if let snap = meter.snapshot {
                     Text(meter.loading ? "Scanning…" : "Local scan " + time(snap.date)).foregroundStyle(.secondary)
                 }

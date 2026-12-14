@@ -58,6 +58,8 @@ Click the bubble. Look for **Weekly allowance** and the **Codex at** timestamp. 
 
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, subscription comparison, weekly reading, saved resets, refresh arrow and Quit button"></p>
 
+Select **Last 30 days**, then **Account activity** to [compare reported and recorded tokens](coverage.md#account-activity). Daily totals can be several days behind. Select **Done** to return to your subscription comparison.
+
 ## Troubleshooting
 
 | What you see | What to try |
@@ -67,6 +69,7 @@ Click the bubble. Look for **Weekly allowance** and the **Codex at** timestamp. 
 | A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and check **Codex at**. **Last local record** is historical. |
 | No priced records or a partial estimate | Try **Last 30 days**. Ordinary chats won’t add dollars. After a supported local task finishes, refresh. [Check coverage and missing records](coverage.md#api-estimates). |
 | **Save plan** is unavailable | Choose a renewal day and enter a positive USD amount with up to two decimal places. For a linked Mac, edit the plan on the primary Mac. |
+| No account activity for today | Leave weekly checks on, switch to **Last 30 days** and click the refresh arrow. OpenAI can omit dates or the entire daily report. The live balance works independently. |
 | A second Mac or Hermes is missing | [Check both Macs](sync.md#troubleshooting) or [verify a new Hermes request](../hermes/README.md#check-it-worked). |
 
 <details>

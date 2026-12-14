@@ -67,7 +67,22 @@ private struct Record: Decodable {
 private struct Metadata: Decodable {
     struct Source: Decodable {
         let creator_user_id, creator_account_id, model_provider, id, session_id, turn_id: String?
-        let account_scoped: Bool?
+        // Older rollouts omit this flag. An explicit false, null or malformed
+        // flag must never fall back to the legacy path.
+        let eligible: Bool
+        enum Keys: String, CodingKey {
+            case creator_user_id, creator_account_id, model_provider, id, session_id, turn_id, account_scoped
+        }
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Keys.self)
+            creator_user_id = try fields.decodeIfPresent(String.self, forKey: .creator_user_id)
+            creator_account_id = try fields.decodeIfPresent(String.self, forKey: .creator_account_id)
+            model_provider = try fields.decodeIfPresent(String.self, forKey: .model_provider)
+            id = try fields.decodeIfPresent(String.self, forKey: .id)
+            session_id = try fields.decodeIfPresent(String.self, forKey: .session_id)
+            turn_id = try fields.decodeIfPresent(String.self, forKey: .turn_id)
+            eligible = fields.contains(.account_scoped) ? try fields.decode(Bool.self, forKey: .account_scoped) : true
+        }
     }
     let payload: Source
 }
@@ -92,7 +107,7 @@ private final class Reader {
         if r.type=="session_meta" {
             let source = try? json.decode(Metadata.self, from:data).payload
             session = source?.id ?? source?.session_id ?? ""
-            if source?.model_provider == "openai", source?.account_scoped == true {
+            if source?.model_provider == "openai", source?.eligible == true {
                 owner = syncScope(source?.creator_user_id, source?.creator_account_id)
             } else { owner = nil }
             return
