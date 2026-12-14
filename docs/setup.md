@@ -54,7 +54,7 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 <p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with a chat bubble and 65% left"></p>
 
-Click the bubble. Look for **Weekly allowance** and the **Codex at** timestamp. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both. Choose a row such as **Today** or **Last 30 days** to change the estimate. Expand **Models and pricing** for a breakdown.
+Click the bubble. Look for **Weekly allowance** and the **Codex at** timestamp. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both. Choose a row such as **Today** or **Last 30 days** to change the estimate. Open **Models and pricing** for the [token counts, rates and calculation](methodology.md).
 
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, subscription comparison, weekly reading, saved resets, refresh arrow and Quit button"></p>
 

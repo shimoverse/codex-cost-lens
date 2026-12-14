@@ -17,7 +17,6 @@ typedef struct {
     void (*receive)(void *, const unsigned char *, size_t);
 } Filter;
 static int relevant(const unsigned char *p, size_t n) {
-    n = n>224 ? 224:n;
     return memmem(p,n,"\"session_meta\"",14) || memmem(p,n,"\"turn_context\"",14) ||
            (memmem(p,n,"\"event_msg\"",11) && memmem(p,n,"\"token_count\"",13));
 }
@@ -29,8 +28,12 @@ static void feed(Filter *f, const unsigned char *data, size_t n) {
             size_t take=count>LIMIT-f->size ? LIMIT-f->size:count;
             memcpy(f->line+f->size,data,take);
             f->size+=take;
-            if (f->size>=224 && !relevant(f->line,f->size)) f->skip=1;
-            if (!f->skip && take<count) { f->failed=1; f->skip=1; }
+            // JSON keys can appear in any order. Search the entire bounded
+            // record instead of dropping counters after a long metadata prefix.
+            if (take<count) {
+                if (relevant(f->line,f->size)) f->failed=1;
+                f->skip=1;
+            }
             if (end && !f->skip && relevant(f->line,f->size))
                 f->receive(f->ctx,f->line,f->size);
         }

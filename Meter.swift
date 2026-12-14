@@ -1,6 +1,6 @@
 import Foundation
 
-// USD per million input, cached input and output tokens, Standard, 2026-12-11.
+// USD per million input, cached input and output tokens, Standard, 2026-12-14.
 // Source: https://developers.openai.com/api/docs/models/{model-id}
 let prices: [String: (Double, Double, Double)] = [
     "gpt-5.6-luna": (0.20,0.02,1.2), "gpt-5.6-terra": (2,0.2,12), "gpt-5.6-sol": (5,0.5,30),
@@ -8,21 +8,51 @@ let prices: [String: (Double, Double, Double)] = [
     "gpt-6.1-sol": (2,0.10,10), "gpt-6.1-terra": (1,0.05,5),
     "gpt-6.2-sol": (2,0.10,10), "gpt-6.2-astra": (8,0.40,40), "gpt-6.3-astra": (8,0.40,40)
 ]
+// One line of the receipt per model and context tier. The same calculation
+// powers both the detailed breakdown and the period total.
+struct TokenBill {
+    struct Line {
+        let rate: Double
+        var tokens = 0.0
+        var cost: Double { tokens * rate / 1e6 }
+    }
+    let model: String
+    let long: Bool
+    var input, reads, writes, output: Line
+    var requests = 1
+    var total: Double { input.cost + reads.cost + writes.cost + output.cost }
+    var key: String { model + (long ? " · Long" : "") }
+
+    mutating func merge(_ other: Self) {
+        input.tokens += other.input.tokens
+        reads.tokens += other.reads.tokens
+        writes.tokens += other.writes.tokens
+        output.tokens += other.output.tokens
+        requests += other.requests
+    }
+}
+
 struct Counts: Codable, Hashable {
     let input_tokens: Int
     let cached_input_tokens: Int?
     let cache_write_input_tokens: Int?
     let output_tokens: Int
     let total_tokens: Int?
-    func estimate(_ model: String) -> Double? {
-        let input=Double(input_tokens), cached=Double(cached_input_tokens ?? 0)
-        let written=Double(cache_write_input_tokens ?? 0), output=Double(output_tokens)
-        guard let (i,c,o)=prices[model], cached_input_tokens != nil,
-              cached>=0, written>=0, input>=cached+written, output>=0 else {return nil}
-        let prefix = (input-cached) * i + written * 0.25 * i + cached * c
-        let long = input > 272_000
-        // Reasoning is included in output. Reported writes are a subset of input.
-        return (prefix * (long ? 2:1) + output * o * (long ? 1.5:1)) / 1e6
+    func estimate(_ model: String) -> Double? { bill(model)?.total }
+    func bill(_ model: String) -> TokenBill? {
+        let writes = cache_write_input_tokens ?? 0
+        let (sum, overflow) = input_tokens.addingReportingOverflow(output_tokens)
+        guard let (i,c,o) = prices[model], let cached = cached_input_tokens,
+              cached >= 0, writes >= 0, cached <= input_tokens, writes <= input_tokens - cached,
+              output_tokens >= 0, !overflow, total_tokens == nil || total_tokens == sum else { return nil }
+        let long = input_tokens > 272_000
+        let factor = long ? 2.0 : 1.0
+        // Output includes reasoning. Cache writes assume 30-minute retention.
+        return TokenBill(model: model, long: long,
+            input: .init(rate: i * factor, tokens: Double(input_tokens - cached - writes)),
+            reads: .init(rate: c * factor, tokens: Double(cached)),
+            writes: .init(rate: i * factor * 1.25, tokens: Double(writes)),
+            output: .init(rate: o * (long ? 1.5 : 1), tokens: Double(output_tokens)))
     }
 }
 struct WeeklyUsage: Equatable {
@@ -100,6 +130,8 @@ private final class Reader {
     var latest:WeeklyUsage?
     var owner: String?
     var session = "", turn = ""
+    private struct Counter: Hashable { let turn: String, value: Counts }
+    private var seen = Set<Counter>()
     init(_ cutoff:Date) {floor=cutoff; frac.formatOptions=[.withInternetDateTime,.withFractionalSeconds]}
     func parse(_ bytes:UnsafePointer<UInt8>,_ n:Int) {
         let data=Data(bytesNoCopy:UnsafeMutableRawPointer(mutating:bytes), count:n, deallocator:.none)
@@ -123,7 +155,13 @@ private final class Reader {
            reading.recorded >= (latest?.recorded ?? .distantPast) { latest=reading }
         guard let info=r.payload.info else{return}
         guard let total=info.total_token_usage, let last=info.last_token_usage else {issue=true;return}
-        guard total != previous else{return}
+        guard total != previous, seen.insert(Counter(turn: turn, value: total)).inserted else {return}
+        if let before = previous?.total_tokens, let after = total.total_tokens,
+           let increment = last.total_tokens, before >= 0, after >= 0, after - before != increment {
+            // Lost events and counter resets are indistinguishable. Price only
+            // the reported request, never a fabricated cumulative delta.
+            issue = true
+        }
         previous=total
         let name=r.payload.model ?? model
         guard date>=floor, name != "codex-auto-review", last.input_tokens>0 || last.output_tokens>0 else{return}
@@ -146,15 +184,18 @@ struct Period: Identifiable {
     let from:Date,to:Date
     var calendar: Calendar = .billing
     var id:Date {from}
-    var total=0.0, requests=0, unknown=0, inputTotal=0.0, cache=0.0
+    var total=0.0, requests=0, unknown=0
+    var bills = [String:TokenBill]()
     var active=Set<Date>(), models=[String:Double]()
     var available:Bool {requests>0}
     mutating func add(_ event:Event, calendar:Calendar) {
         guard event.date >= from && event.date < to else{return}
-        guard let cost=event.counts.estimate(event.model) else {unknown+=1;return}
+        guard let bill=event.counts.bill(event.model) else {unknown+=1;return}
         active.insert(calendar.startOfDay(for:event.date))
-        total+=cost;requests+=1;models[event.model,default:0]+=cost
-        inputTotal+=Double(event.counts.input_tokens);cache+=Double(event.counts.cached_input_tokens ?? 0)
+        total+=bill.total;requests+=1;models[event.model,default:0]+=bill.total
+        let key = bill.key
+        if bills[key] == nil { bills[key] = bill }
+        else { bills[key]?.merge(bill) }
     }
 }
 struct Snapshot {

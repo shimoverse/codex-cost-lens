@@ -1,0 +1,28 @@
+name: Verify OpenAI Standard prices
+on:
+  schedule:
+    - cron: '17 15 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Meter.swift'
+      - 'tests/check_prices.py'
+      - '.github/workflows/prices.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Check current published rates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test missing and changed prices
+        run: python3 tests/check_prices.py --self-test
+      - name: Compare every supported model with OpenAI
+        run: python3 tests/check_prices.py

@@ -35,6 +35,11 @@ func testActivity() throws {
     assert(valid.reported == 200_000 && valid.recorded == 100_000 && valid.days == 2)
     assert(valid.latest == calendar.startOfDay(for: date(10)))
     assert(abs(valid.scenario! - 0.322) < 0.000001)
+    let thin = try report(#"[{"startDate":"2026-03-08","tokens":100001}]"#)
+    assert(thin.compare(snapshot, period: cycle, activeScope: scope, paired: false)?.scenario == nil)
+    var partial = snapshot
+    partial.issues = 1
+    assert(compare(partial)?.scenario == nil)
     assert(cycle.total == snapshot.windows(8,calendar:calendar)[0].total && cycle.requests == 4)
     assert(data.compare(snapshot, period: cycle, activeScope: "other", paired: true) == nil)
     let today = snapshot.windows(8, calendar: calendar)[5]

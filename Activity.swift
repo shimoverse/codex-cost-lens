@@ -14,8 +14,10 @@ struct AccountActivity {
         // A scenario using the observed mix of input, cache, output and models.
         // It never enters the ledger, plan comparison or sync payload.
         var difference: Int64 { reported - recorded }
+        var matchedFraction: Double { reported == 0 ? 0 : Double(recorded) / Double(reported) }
         var scenario: Double? {
-            guard !incomplete, difference > 0, recorded > 0, recordedCost > 0 else { return nil }
+            // Never project more tokens than we actually priced.
+            guard !incomplete, difference > 0, difference <= recorded, recordedCost > 0 else { return nil }
             return Double(difference) * (recordedCost / Double(recorded))
         }
     }
@@ -74,7 +76,7 @@ struct AccountActivity {
         guard let latest = labels.max() else { return nil }
         var recorded: Int64 = 0
         var cost = 0.0
-        var incomplete = false
+        var incomplete = snapshot.issues > 0
         for event in snapshot.events where event.date >= period.from && event.date < period.to && event.date <= snapshot.date {
             guard labels.contains(calendar.startOfDay(for: event.date)) else { continue }
             // Linked snapshots already passed the account filter and deduplication.

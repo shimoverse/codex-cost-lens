@@ -434,6 +434,14 @@ struct ActivityDetails: View {
                 .font(.callout).foregroundStyle(.secondary)
             line("Account tokens", report.reported)
             line("Matched tokens", report.recorded)
+            if report.reported > 0, report.matchedFraction <= 1 {
+                HStack {
+                    Text("Matched share")
+                    Spacer()
+                    Text(report.matchedFraction.formatted(.percent.precision(.fractionLength(0...1))))
+                }
+                ProgressView(value: report.matchedFraction).tint(accent)
+            }
             Divider()
             if report.difference > 0 {
                 line("Difference", report.difference).fontWeight(.semibold)
@@ -446,7 +454,9 @@ struct ActivityDetails: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
                         .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
                 } else {
-                    Text("Too little verified pricing data to estimate the difference.")
+                    Text(report.difference > report.recorded
+                         ? "No dollar estimate. Less than half of the reported tokens have matching records."
+                         : "No dollar estimate. Some records are missing or unverified.")
                 }
             } else if report.difference < 0 {
                 Text("Recorded tokens exceed the account report. Reporting delays or different day boundaries can cause this.")
@@ -485,13 +495,72 @@ struct ActivityDetails: View {
     }
 }
 
+struct PricingDetails: View {
+    let period: Period
+    let partial: Bool
+
+    private func amount(_ value: Double) -> String {
+        value.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US"))
+            .precision(.fractionLength(2...8)))
+    }
+
+    private func line(_ title: String, _ item: TokenBill.Line) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(amount(item.cost)).monospacedDigit()
+            }
+            Text(item.tokens.formatted() + " × " + amount(item.rate) + " / 1M tokens")
+                .font(.caption).foregroundStyle(.secondary)
+        }.font(.callout)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("Models and pricing").font(.headline)
+                Spacer()
+                Text(period.available ? usd(period.total) : "—").font(.headline)
+            }
+            Text(range(period) + " · " + String(period.requests) + (period.requests == 1 ? " priced request" : " priced requests"))
+                .font(.callout).foregroundStyle(.secondary)
+            if partial || period.unknown > 0 {
+                Text("Partial estimate. Some records were skipped.").font(.callout).foregroundStyle(.orange)
+            }
+            ForEach(period.bills.keys.sorted(), id: \.self) { key in
+                if let bill = period.bills[key] {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(key).fontWeight(.semibold)
+                            Spacer()
+                            Text(amount(bill.total)).fontWeight(.medium)
+                        }.foregroundStyle(accent)
+                        line("Regular input", bill.input)
+                        line("Cache reads", bill.reads)
+                        line("Cache writes · 30 min", bill.writes)
+                        line("Output incl. reasoning", bill.output)
+                    }.padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+            Text("Standard API prices · Dec 14, 2026. Long rates apply above 272,000 input tokens. Reasoning counts once. Extra tools and speed upgrades are excluded.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Link("How it’s calculated ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/methodology.md")!)
+                Spacer()
+                Link("OpenAI prices ↗", destination: URL(string: "https://developers.openai.com/api/docs/pricing")!)
+            }.font(.callout)
+        }
+    }
+}
+
 struct Panel: View {
     @ObservedObject var meter: Meter
     var showSync: () -> Void = {}
     var showSetup: () -> Void
     @State private var history = false
     @State var showingActivity = false
-    @State private var details = false
+    @State var details = false
     @State private var selected: Int?
     var index: Int { selected ?? (meter.plan == nil ? 4 : 0) }
 
@@ -556,16 +625,10 @@ struct Panel: View {
                 HStack {
                     Text("Models and pricing").fontWeight(.medium)
                     Spacer()
-                    Image(systemName: details ? "chevron.up" : "chevron.down").font(.caption)
+                    Text(String(p.requests) + (p.requests == 1 ? " request" : " requests")).font(.callout).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.caption)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
-            if details {
-                ForEach(p.models.keys.sorted(), id: \.self) { name in
-                    HStack { Text(name); Spacer(); Text(usd(p.models[name] ?? 0)) }.font(.caption)
-                }
-                Text("Standard rates from December 2026. Includes cache and long requests. Excludes speed upgrades and extra tool charges.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
             if meter.online {
                 Button { showingActivity = true } label: {
                     HStack {
@@ -606,7 +669,9 @@ struct Panel: View {
             HStack {
                 Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent)
                 Spacer()
-                if history || showingActivity { Button("Done") { history = false; showingActivity = false } }
+                if history || showingActivity || details {
+                    Button("Done") { history = false; showingActivity = false; details = false }
+                }
                 else {
                     Button(meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action:showSync)
                         .controlSize(.small)
@@ -626,7 +691,10 @@ struct Panel: View {
                     }
                     #endif
                 } else if details {
-                    ScrollView { summary(snap, meter.periods) }.frame(height: 490)
+                    let pricing = PricingDetails(period: meter.periods[index], partial: snap.issues > 0)
+                    if meter.periods[index].bills.count > 1 {
+                        ScrollView { pricing }.frame(height: 475)
+                    } else { pricing }
                 } else { summary(snap, meter.periods) }
             } else { Text("Checking local usage…").padding(.vertical, 12) }
             Divider()

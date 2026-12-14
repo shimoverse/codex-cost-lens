@@ -29,7 +29,8 @@ With online checks enabled, select a period in the panel, then click **Account a
 - **Account tokens** come from the [Codex account activity report](https://learn.chatgpt.com/docs/app-server). Cost Lens checks about every 15 minutes while running and on manual refresh. Some plans or clients may omit the report. A missing day stays unknown.
 - **Matched tokens** are input plus output from priced records on those same dates. On a standalone Mac the comparison requires the matching user and workspace. A paired setup uses its combined, deduplicated records, including Hermes if you enabled sharing.
 - **Difference** compares the totals across the reported dates. OpenAI doesn’t identify individual chats or devices in this report. It may cover different activity or use different day boundaries. Delays, offline Macs, missing files or unsupported models can all affect the difference.
-- **Rough estimate** asks what a positive difference would cost at the average API price per token of your matched records. For example, if a million matched tokens cost $5, another 200,000 at that mix would cost about $1. The app skips this calculation without a usable pricing sample. The amount stays out of the main estimate, subscription comparison and sync records.
+- **Matched share** divides matched tokens by account tokens when the two totals are comparable. A high ratio alone cannot prove that the same requests were counted.
+- **Rough estimate** asks what a positive difference would cost at the average API price per token of your matched records. For example, if a million matched tokens cost $5, another 200,000 at that mix would cost about $1. The app skips this calculation when the scan is flagged as partial, matching data is incomplete or less than half the tokens match. The amount stays out of the main estimate, subscription comparison and sync records.
 
 ## API estimates
 
@@ -49,7 +50,7 @@ Cost Lens reads recent `rollout-*.jsonl` and `rollout-*.jsonl.zst` files in `~/.
 
 ### How pricing works
 
-The [rate table](../Meter.swift) uses a December 2026 snapshot of [OpenAI Standard pricing](https://developers.openai.com/api/docs/pricing). The same rates apply to earlier records. A different API client might send more context or reuse fewer cached tokens. Your actual charges depend on your billing arrangement.
+The [rate table](../Meter.swift) uses a December 14, 2026 snapshot of [OpenAI Standard pricing](https://developers.openai.com/api/docs/pricing). The same rates apply to earlier records. A different API client might send more context or reuse fewer cached tokens. [See the calculation, a worked example and the weekly rate check](methodology.md).
 
 The estimate prices uncached input, cached input and output separately. Reported cache writes carry a 25% input premium. Output includes reasoning. For requests over 272,000 input tokens the calculation doubles input and cache rates and multiplies output rates by 1.5. It excludes unsupported models, built-in auto-review, extra tools, speed premiums and taxes.
 

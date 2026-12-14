@@ -118,6 +118,7 @@ import AppKit
         meter.rebuild()
         try render(Panel(meter:meter, showSetup:{}), "panel")
         try render(Panel(meter:meter, showSetup:{}, showingActivity: true), "activity")
+        try render(Panel(meter:meter, showSetup:{}, details: true), "pricing")
         let quota = meter.quota(at: now)
         let label = MenuQuotaLabel(quota: quota).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 30)
         try render(HStack(spacing: 0) {

@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 python3 tests/check_docs.py
+python3 tests/check_prices.py --self-test
 ZSTD="${ZSTD_ROOT:-/opt/homebrew/opt/zstd}"
 OUT="${1:-.build}"
 mkdir -p "$OUT/cache"
@@ -35,5 +36,5 @@ pack(a/'rollout-archive.jsonl.zst',r+line('response_item',{'ignored':'a'*2100000
 PY
 TARGET=test
 source ./compile.sh
-swiftc "${FLAGS[@]}" "${CORE[@]}" Tests.swift ActivityTests.swift PairingTests.swift QuotaTests.swift HermesTests.swift SyncDataTests.swift LinkTests.swift "${OBJECTS[@]}" -o "$OUT/tests"
+swiftc "${FLAGS[@]}" "${CORE[@]}" Tests.swift PricingTests.swift ActivityTests.swift PairingTests.swift QuotaTests.swift HermesTests.swift SyncDataTests.swift LinkTests.swift "${OBJECTS[@]}" -o "$OUT/tests"
 "$OUT/tests" "$FIXTURE"

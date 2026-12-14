@@ -34,6 +34,12 @@ If you only use a browser or phone and want your balance, open [ChatGPT → Sett
 
 **Wondering about other activity?** Choose **Last 30 days → Account activity**. The daily report can lag. A difference can come from missing records or different day boundaries. It can’t tell you what a particular desktop, phone or browser chat cost.
 
+## Can I check the math?
+
+Open **Models and pricing** to see the recorded requests, token counts, rates and charges by model. A single prompt can make several requests. Reasoning is already part of output. For a worked example, see [how Cost Lens calculates the estimate](docs/methodology.md).
+
+[Weekly price checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) compare the bundled rates with OpenAI’s published Standard prices. The Mac uses the table shipped with your version. Missing activity can limit the estimate even when every rate matches.
+
 ## Ask an agent to install it
 
 Copy this into ChatGPT, Cowork, Hermes or another agent with permission to operate your Mac. A browser-only assistant can guide you through the steps.

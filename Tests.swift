@@ -59,6 +59,7 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         let dir=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
         try await testLinks(dir)
         try testQuota()
+        try testPricing()
         try testActivity()
         try testPairing()
         try testHermes(dir)
