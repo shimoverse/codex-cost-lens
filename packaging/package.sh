@@ -30,7 +30,6 @@ app="$stage/Cost Lens.app"
 image="$stage/$name"
 if [[ "$mode" == release ]]; then
     signing=(--force --sign "$SIGN_ID" --timestamp)
-    if [[ -n "${SIGN_KEYCHAIN:-}" ]]; then signing+=(--keychain "$SIGN_KEYCHAIN"); fi
     codesign "${signing[@]}" --options runtime "$app"
     codesign --verify --strict --deep "$app"
     codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"

@@ -10,9 +10,16 @@ for var in DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD APPLE_KEY_BASE64 AP
 done
 umask 077
 work="$(mktemp -d "$RUNNER_TEMP/signing.XXXXXXXX")"
-export SIGN_KEYCHAIN="$work/release.keychain-db"
+SIGN_KEYCHAIN="$work/release.keychain-db"
 export APPLE_KEY_PATH="$work/notary.p8"
+original_default="$(security default-keychain -d user | cut -d '"' -f 2)"
+original_list=()
+while IFS= read -r keychain; do
+    original_list+=("$keychain")
+done < <(security list-keychains -d user | cut -d '"' -f 2)
 cleanup() {
+    security default-keychain -d user -s "$original_default" >/dev/null 2>&1 || true
+    security list-keychains -d user -s "${original_list[@]}" >/dev/null 2>&1 || true
     security delete-keychain "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
     rm -rf "$work"
 }
@@ -24,12 +31,16 @@ pass="$(openssl rand -hex 32)"
 security create-keychain -p "$pass" "$SIGN_KEYCHAIN"
 security set-keychain-settings -lut 3600 "$SIGN_KEYCHAIN"
 security unlock-keychain -p "$pass" "$SIGN_KEYCHAIN"
-security import "$work/identity.p12" -P "$DEVELOPER_ID_P12_PASSWORD" -k "$SIGN_KEYCHAIN" -T /usr/bin/codesign >/dev/null
+security import "$work/identity.p12" -f pkcs12 -P "$DEVELOPER_ID_P12_PASSWORD" -k "$SIGN_KEYCHAIN" -T /usr/bin/codesign >/dev/null
 unset DEVELOPER_ID_P12_PASSWORD
+# codesign resolves fingerprints and the certificate chain via the user search list.
+security list-keychains -d user -s "$SIGN_KEYCHAIN"
+security default-keychain -d user -s "$SIGN_KEYCHAIN"
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$SIGN_KEYCHAIN" >/dev/null
 unset pass
-SIGN_ID="$(security find-identity -v -p codesigning "$SIGN_KEYCHAIN" | awk '/"Developer ID Application:/{print $2}')"
+SIGN_ID="$(security find-identity -v -p codesigning | awk '/"Developer ID Application:/{print $2}')"
 [[ "$SIGN_ID" =~ ^[0-9A-Fa-f]{40}$ ]] || { echo 'Expected one Developer ID Application identity.' >&2; exit 1; }
+echo "::add-mask::$SIGN_ID"
 export SIGN_ID
 umask 022
 bash packaging/package.sh release

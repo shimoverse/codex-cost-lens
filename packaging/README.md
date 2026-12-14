@@ -21,7 +21,7 @@ On a trusted Mac, `base64 -i /path/to/file | pbcopy` copies the encoded contents
 ## Publish
 
 1. Set the version and increment the build number in `Info.plist`. Merge to `main` and check that [Mac build and release](https://github.com/shimoverse/codex-cost-lens/actions/workflows/mac-release.yml) passed for the intended commit.
-2. Push a matching tag, for example `git tag v0.5.1 <tested-commit>` and `git push origin v0.5.1`. The tag must point to a commit on the history of `main`.
+2. Push a matching tag, for example `git tag v0.5.2 <tested-commit>` and `git push origin v0.5.2`. The tag must point to a commit on the history of `main`.
 3. The workflow signs the app and disk image, waits for Apple to accept the submission, attaches the ticket, then checks the mounted app and the disk image with Gatekeeper. It publishes `Cost-Lens.dmg` and its SHA-256 checksum. After checking both public downloads it enables the [latest release link](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) in the main README.
 
 If signing fails, correct the configuration and choose **Run workflow** on `main` with the existing version tag. Leave the tag blank for a test with no release. If publishing alone failed, retry just the failed job while the verified files are available. Published files are never overwritten. Use a new version for changed code.
