@@ -22,7 +22,7 @@ struct ComparisonView: View {
     }
 
     private func price(_ title: String, _ value: Double?) -> some View {
-        let detail = value.map { exactUSD($0, detailed: true) } ?? "No estimate"
+        let detail = value.map { estimateHelp(exactUSD($0, detailed: true)) } ?? "No estimate"
         return VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.callout.weight(.medium))
             Text(value.map(amount) ?? "—")
@@ -115,7 +115,7 @@ struct ComparisonView: View {
         VStack(alignment: .leading, spacing: 8) {
             if period.available {
                 if quote?.needsRecordedTotal(period) ?? true {
-                    let exact = exactUSD(period.total, detailed: true)
+                    let exact = estimateHelp(exactUSD(period.total, detailed: true))
                     HStack {
                         Text("Recorded model estimate").font(.headline)
                         Spacer()

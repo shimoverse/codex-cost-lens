@@ -228,6 +228,10 @@ private func testHistoryPeriods(_ f: HistoryFixture) throws {
     expectHistory(rolling, 500_000, days: 3)
     precondition(cycle.requests == rolling.requests && cycle.total == rolling.total)
     precondition(past.requests == 0 && !past.available && past.hasEstimate && past.total == 0)
+    for period in [cycle, past, rolling] {
+        precondition(period.estimateDescription.contains("from account history."))
+        precondition(period.estimateDescription.hasSuffix("Best-effort estimate for informational purposes only."))
+    }
     precondition(past.bills.isEmpty && past.efforts.isEmpty && past.models.isEmpty && past.active.isEmpty)
     precondition(past.standardTotal == 0 && past.fastTotal == 0 && past.confirmedFast == 0)
     precondition(abs(rolling.estimateTotal - cycle.estimateTotal - past.estimateTotal) < 1e-8)

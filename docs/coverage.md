@@ -80,6 +80,8 @@ For recorded requests, Cost Lens prices uncached input, cached input and output 
 
 ## Privacy
 
+**How Cost Lens uses your data.** Cost Lens uses available usage records and published API rates to calculate best-effort estimates for informational purposes only. It calculates these estimates on your Mac. For actual charges, check your provider’s billing statement. [How the estimates work](methodology.md).
+
 - **Local use** — The session index lives in memory. Plan settings stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
 - **Online checks** — The installed Codex client handles authentication and requests limits, identity and daily token totals from OpenAI. Local preferences hold the check time, a hashed account and workspace identifier and daily totals for one identity. Switching to another verified identity replaces that history. Turning off checks clears it and pauses Mac sync. Cost Lens needs no API key.
 - **Optional chat comparison** — The app reads only an export you select. It processes conversation text on this Mac, without extracting archive files to disk, saving the chat text or sending it to another device. The original file remains wherever you saved it.

@@ -113,6 +113,8 @@ private func testMeasuredDates() {
     rounded.total = 1400.16
     other.total = 1400
     precondition(rounded.estimateLabel == "$1,400.16" && other.estimateLabel == "$1,400.00")
+    precondition(rounded.estimateDescription == "$1,400.16\nBest-effort estimate for informational purposes only.")
+    precondition(Period(from: cycle.from, to: cycle.to).estimateDescription == "No estimate")
     precondition(rollingDetail(rounded, comparedTo: other)?.contains("$0.16") == true)
     other.requests = rounded.requests
     precondition(rollingDetail(rounded, comparedTo: other) == "Same priced requests as this cycle")

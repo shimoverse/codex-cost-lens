@@ -34,6 +34,10 @@ func estimateUSD(_ amount: Double, modeled: Bool) -> String {
     (modeled ? "≈" : "") + usd(amount)
 }
 
+func estimateHelp(_ detail: String) -> String {
+    detail + "\nBest-effort estimate for informational purposes only."
+}
+
 extension Period {
     var estimateLabel: String {
         hasEstimate ? estimateUSD(estimateTotal, modeled: history != nil) : "—"
@@ -41,8 +45,8 @@ extension Period {
 
     var estimateDescription: String {
         guard hasEstimate else { return "No estimate" }
-        guard let history else { return exactUSD(total, detailed: true) }
-        return "About " + exactUSD(estimateTotal) + " including about " + exactUSD(history.cost) + " from account history"
+        guard let history else { return estimateHelp(exactUSD(total, detailed: true)) }
+        return estimateHelp("About " + exactUSD(estimateTotal) + " including about " + exactUSD(history.cost) + " from account history.")
     }
 }
 

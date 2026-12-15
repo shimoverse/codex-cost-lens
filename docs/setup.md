@@ -71,6 +71,8 @@ Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan
 
 **What does ≈ mean?** Cost Lens estimated part of the total from daily account tokens for past days. Open **Models and pricing** to see how much came from recorded requests and how much came from [account history](methodology.md#account-history). **Today** always uses recorded requests only.
 
+Cost Lens provides best-effort estimates for informational purposes only. In version 0.10.6 or later, hover over the estimated cost to see this reminder.
+
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, weekly reading, saved resets, refresh arrow and Quit button"></p>
 
 Select **Last 30 days**, then **ChatGPT account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Back** to return to your selected period.

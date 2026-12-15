@@ -6,7 +6,9 @@
 
 **Apple silicon · macOS 26 or newer** · [Setup with screenshots](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
 
-This guide covers **0.10.5**. Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
+**Cost Lens provides best-effort estimates for informational purposes only.** It uses available usage records and published API rates. For actual charges, check your provider’s billing statement. [How estimates work](docs/methodology.md) · [Privacy](docs/coverage.md#privacy)
+
+Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
 
 ## Will it count my usage?
 

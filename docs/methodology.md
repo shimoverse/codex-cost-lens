@@ -1,6 +1,8 @@
 # How Cost Lens estimates API cost
 
-**Cost Lens estimates what your usage might cost at API rates.** It prices recorded requests at Fast when confirmed and Standard otherwise. **≈** marks a total that also includes estimated account history. This comparison cannot predict your invoice or measure the full value of a ChatGPT subscription.
+**Cost Lens provides best-effort estimates for informational purposes only.** It uses the available usage records and published rates to estimate what the same work might cost through the API. For actual charges, check your provider’s billing statement.
+
+Cost Lens prices recorded requests at Fast when confirmed and Standard otherwise. **≈** marks a total that also includes estimated account history.
 
 [OpenAI rates](https://developers.openai.com/api/docs/pricing) · [Latest rate checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) · [Recorded pricing](../Meter.swift) · [History calculation](../HistoryEstimate.swift)
 
