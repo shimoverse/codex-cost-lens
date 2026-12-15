@@ -36,8 +36,11 @@ extension Calendar {
 }
 
 extension Period {
-    var dayCount: Int { calendar.dateComponents([.day], from: from, to: to).day ?? 0 }
-    var lastDay: Date { calendar.date(byAdding: .day, value: -1, to: to)! }
+    var dayCount: Int {
+        // Count calendar dates even when the local day began at 01:00.
+        calendar.ordinality(of: .day, in: .era, for: to)! - calendar.ordinality(of: .day, in: .era, for: from)!
+    }
+    var lastDay: Date { calendar.startOfDay(for: to.addingTimeInterval(-1)) }
 }
 
 // Indices match Snapshot.windows. A rolling month and a billing cycle can

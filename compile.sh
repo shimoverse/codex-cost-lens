@@ -3,7 +3,7 @@ ZSTD="${ZSTD_ROOT:-/opt/homebrew/opt/zstd}"
 OPENSSL="${OPENSSL_ROOT:-/opt/homebrew/opt/openssl@3}"
 CACHE="${LENS_MODULE_CACHE:-$OUT/cache}"
 mkdir -p "$OUT" "$CACHE"
-CORE=(Meter.swift ChatExport.swift ComparisonModel.swift DisplayNumbers.swift Account.swift Activity.swift Plan.swift Invoice.swift Quota.swift Hermes.swift Pairing.swift Channel.swift SyncData.swift LocalSync.swift CloudStore.swift CloudAuth.swift CloudSync.swift ProductAnalytics.swift)
+CORE=(Meter.swift ChatExport.swift ComparisonModel.swift DisplayNumbers.swift Account.swift Activity.swift Plan.swift Navigation.swift Invoice.swift Quota.swift Hermes.swift Pairing.swift Channel.swift SyncData.swift LocalSync.swift CloudStore.swift CloudAuth.swift CloudSync.swift ProductAnalytics.swift)
 FLAGS=(-swift-version 5 -module-cache-path "$CACHE" -import-objc-header Read.h -parse-as-library)
 OBJECTS=("$OUT/$TARGET-Read.o" "$OUT/$TARGET-Pairing.o" "$ZSTD/lib/libzstd.a" "$OPENSSL/lib/libcrypto.a")
 clang -Wall -Wextra -Werror -O2 -I"$ZSTD/include" -c Read.c -o "${OBJECTS[0]}"

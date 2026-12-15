@@ -130,18 +130,15 @@ import SwiftUI
     var body: some View {
         VStack(alignment:.leading, spacing:15) {
             HStack {
+                BackButton {
+                    if sync.pending { sync.cancel() }
+                    if entering { entering = false; digits = "" }
+                    else if let back, sync.state == nil { back() }
+                    else { close() }
+                }
+                Spacer()
                 Label(sync.state == nil ? "Connect with a code" : "Paired Macs", systemImage: "number.square")
                     .foregroundStyle(accent).font(.headline)
-                Spacer()
-                if let back, sync.state == nil {
-                    Button {
-                        if sync.pending { sync.cancel() }
-                        back()
-                    } label: { Text("Back") }
-                    .keyboardShortcut(.cancelAction)
-                } else {
-                    Button("Done", action: close).keyboardShortcut(.cancelAction)
-                }
             }
             if sync.state == nil {
                 Text("Use the same ChatGPT account and workspace on both Macs. Connect them to the same Wi-Fi or Ethernet network.")
@@ -182,7 +179,7 @@ import SwiftUI
             }
         }
         .fixedSize(horizontal:false,vertical:true)
-        .padding(22).frame(width:430)
+        .padding(22).frame(width:panelWidth)
         .onChange(of:sync.state?.primary) { _,_ in entering = false; digits = "" }
         .alert("Disconnect this Mac?", isPresented:Binding(get:{ removal != nil },set:{ if !$0 {removal = nil} })) {
             Button("Disconnect",role:.destructive) { if let removal { sync.forget(removal) } }

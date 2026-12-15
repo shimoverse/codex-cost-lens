@@ -36,7 +36,7 @@ If you share [Hermes usage](../hermes/README.md), enable it again on the Mac run
 1. Choose a **primary Mac** that’s often awake. It supplies the billing plan and time zone. Keep both Macs awake with Cost Lens running on the same Wi-Fi or Ethernet network. Allow **Local Network** access if macOS asks.
 2. On each Mac, choose **Connect with a code** during setup or under **Sync Macs**. On the primary, click **Show code**. Keep the code private.
 
-<p align="center"><img src="sync.png" width="430" alt="Code pairing window with Show code for the primary and Enter code for a second Mac"></p>
+<p align="center"><img src="sync.png" width="430" alt="Code pairing screen with Show code for the primary and Enter code for a second Mac"></p>
 
 3. On the second Mac, choose **Enter code**. Type the six digits shown on the primary and click **Connect**. The zeros below mark the empty field. A code works once and expires after five minutes or five failed attempts.
 

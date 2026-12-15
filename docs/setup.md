@@ -63,21 +63,23 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 <p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with a chat bubble and 65% left"></p>
 
+**One panel, one screen at a time.** Setup, sync, comparisons and usage details open in place. Choose **Back** or press **Esc** to return. Your selected period stays in place. Back leaves an unfinished plan unchanged. Click the menu bar icon again to close the panel.
+
 Click the bubble to see **Weekly allowance**, the next reset and available saved resets. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
 
 Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Select one to see its details. Open **Models and pricing** for [active days, token counts and rates](methodology.md).
 
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, subscription comparison, weekly reading, saved resets, refresh arrow and Quit button"></p>
 
-Select **Last 30 days**, then **Account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Done** to return to your subscription comparison.
+Select **Last 30 days**, then **Account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Back** to return to your selected period.
 
-In version 0.9.0, choose **Compare API costs** to [try Fast, web search, voice, image output or a ChatGPT export](coverage.md#compare-api-costs). You can use the comparison on a Mac without any phone software.
+Choose **Compare API costs** to [try Fast, web search, voice, image output or a ChatGPT export](coverage.md#compare-api-costs). You can use the comparison on a Mac without any phone software.
 
 ## Troubleshooting
 
 | What you see | What to try |
 | --- | --- |
-| No window or Dock icon | Look for the menu bar bubble, including behind any menu bar manager. Reopen Cost Lens from Applications after restarting your Mac. |
+| No window or Dock icon | Open Cost Lens from Applications. If it’s already running, this opens its panel. For a crowded menu bar, hold Command and drag the bubble closer to the clock. |
 | `…` or `—` beside the bubble | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
 | A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and hover over the percentage to check the time. **Last local record** is historical. |
 | No estimate for these dates | Check the dates and refresh. With weekly checks on, verify the Codex sign-in and workspace. An unavailable account can temporarily hide local Codex records even when Hermes records appear. [Check coverage and missing records](coverage.md#api-estimates). |

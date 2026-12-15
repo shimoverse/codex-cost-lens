@@ -32,7 +32,7 @@ With online checks enabled, select a period and open **Account activity**. **Thr
 
 ## Compare API costs
 
-In 0.9.0, choose **This cycle**, **Today** or another period, then **Compare API costs**. Keep the comparison window open to try different quantities. Your changes stay out of the tracked estimate. **Reset** restores the selected tab. Closing the window discards your inputs.
+Choose **This cycle**, **Today** or another period, then **Compare API costs**. Try different quantities in the comparison panel. Your changes stay out of the tracked estimate. **Reset** restores the selected tab. Choosing **Back** or closing the panel discards your inputs.
 
 - **Recorded work** compares the same token counts at Standard and Fast. The tracked total uses Fast only for confirmed deliveries. The search field starts with unique completed hosted searches in supported records. Page opens, in-page finds and links are excluded. Edit the count to model a different number of calls.
 - **Extras** adds the same optional fees to either speed. Enter active GPT-Live-1.1 minutes for the connection cost. A task launched by voice can use additional tokens. Image output uses billable GPT-Image-2.6 tokens. The app can show completed generation counts but a count alone cannot establish output tokens. Photo uploads and images found on the web are different. See [rates and assumptions](methodology.md#speed-and-extras).
@@ -50,8 +50,8 @@ Cost Lens follows the selected conversation branch and counts dated user and ass
 
 Cost Lens scans supported session files about once a minute while running. It can include existing local history. Select **Models and pricing** to see which models contributed to a period.
 
-- **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day). It compares usage so far against the full monthly fee. **Past cycles** lists the previous three cycles. Each comparison uses your currently saved fee.
-- **Last 30 days** means today plus the previous 29 calendar days. It moves daily even if the subscription renews mid-month. **Today** starts at midnight. These two views omit the monthly fee comparison. Paired Macs use the primary’s billing time zone.
+- **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day). The estimate shows the dates from renewal through the latest scan and compares that usage against the full monthly fee. **Edit plan** shows the full cycle and next renewal. **Past cycles** lists the previous three cycles. Each comparison uses your currently saved fee.
+- **Last 30 days** means today plus the previous 29 calendar days. It moves daily even if the subscription renews mid-month. With a saved plan, the line below the estimate shows how much comes from before renewal. On the 31st day of a cycle it shows what dropped out instead. Similar amounts can mean that few priced requests fall outside the shared dates. Account token totals alone cannot supply missing request prices. **Today** starts at midnight. These two views omit the monthly fee comparison. Paired Macs use the primary’s billing time zone.
 - **No estimate for these dates** or a dash beside a past cycle means Cost Lens found no priced requests in that period.
 
 <p align="center"><img src="rolling.png" width="368" alt="Cost Lens without a saved plan, showing the weekly balance and the last 30 days of estimated costs"></p>

@@ -445,18 +445,28 @@ struct Snapshot {
         view.tools.removeAll { $0.owner == nil || $0.owner != scope }
         return view
     }
-    func windows(_ day:Int, calendar cal:Calendar = .billing) -> [Period] {
+    func windows(_ day:Int, calendar cal:Calendar = .billing, throughToday: Bool = false) -> [Period] {
         let today=cal.startOfDay(for:date)
+        // A DST transition can make the first instant of a day 01:00. Do
+        // not carry that time into the boundaries of other calendar days.
+        func start(_ day: Date, offset: Int) -> Date {
+            cal.startOfDay(for: cal.date(byAdding: .day, value: offset, to: day)!)
+        }
         let month=cal.dateInterval(of:.month,for:today)!.start
         func boundary(_ offset:Int)->Date {
             let m=cal.date(byAdding:.month,value:offset,to:month)!
             let d=min(max(1,day),cal.range(of:.day,in:.month,for:m)!.count)
-            return cal.date(byAdding:.day,value:d-1,to:m)!
+            return start(m, offset: d-1)
         }
         let offset=boundary(0)>today ? -1:0
-        var result=(0...3).map{ Period(from:boundary(offset-$0),to:boundary(offset-$0+1),calendar:cal) }
-        let tomorrow=cal.date(byAdding:.day,value:1,to:today)!
-        result.append(Period(from:cal.date(byAdding:.day,value:-29,to:today)!,to:tomorrow,calendar:cal))
+        let tomorrow = start(today, offset: 1)
+        // Setup previews the full contract month. All usage screens share
+        // the elapsed part only, including the selected export dates.
+        var result = (0...3).map { index in
+            let end = throughToday && index == 0 ? tomorrow : boundary(offset-index+1)
+            return Period(from:boundary(offset-index),to:end,calendar:cal)
+        }
+        result.append(Period(from:start(today, offset: -29),to:tomorrow,calendar:cal))
         result.append(Period(from:today,to:tomorrow,calendar:cal))
         for event in events where event.date<=date {
             for j in result.indices {result[j].add(event,calendar:cal)}

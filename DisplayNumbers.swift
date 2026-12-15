@@ -16,6 +16,20 @@ func range(_ p: Period) -> String {
     return start + " – " + stamp(p.lastDay, calendar: p.calendar)
 }
 
+// Both summaries come from one snapshot and end today. Show what the
+// non-overlapping days contributed before rounding the two headline prices.
+func rollingDetail(_ rolling: Period, comparedTo cycle: Period) -> String? {
+    guard rolling.available, rolling.to == cycle.to else { return nil }
+    if rolling.from == cycle.from { return "Same dates as this cycle" }
+    if rolling.requests == cycle.requests { return "Same priced requests as this cycle" }
+    let difference = usd(abs(rolling.total - cycle.total))
+    if rolling.from < cycle.from {
+        return "Includes " + difference + " before " + stamp(cycle.from, calendar: cycle.calendar)
+    }
+    // On day 31 the rolling range excludes the first day of the cycle.
+    return "Excludes " + difference + " from " + stamp(cycle.from, calendar: cycle.calendar)
+}
+
 func compactCount(_ value: Double) -> String {
     value.formatted(.number.locale(english).notation(.compactName).precision(.fractionLength(0...2)))
 }

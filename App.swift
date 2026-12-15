@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -150,7 +151,7 @@ let accent = Color(nsColor: NSColor(name: nil) { appearance in
 
     func rebuild() {
         // With no saved plan only the two rolling windows are displayed.
-        periods = snapshot?.windows(plan?.day ?? 1, calendar:billingCalendar) ?? []
+        periods = snapshot?.windows(plan?.day ?? 1, calendar: billingCalendar, throughToday: true) ?? []
     }
 
     private func clearActivity() {
@@ -246,8 +247,23 @@ let accent = Color(nsColor: NSColor(name: nil) { appearance in
     }
 }
 
+let panelWidth: CGFloat = 404
+
+struct BackButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Back", systemImage: "chevron.left").font(.callout.weight(.medium))
+                .padding(.vertical, 3).contentShape(Rectangle())
+        }.buttonStyle(.plain).foregroundStyle(accent)
+            .keyboardShortcut(.cancelAction)
+    }
+}
+
 struct Setup: View {
     @ObservedObject var meter: Meter
+    var back: () -> Void
     var close: () -> Void
     @State private var fee: String
     @State private var day: Int
@@ -255,8 +271,9 @@ struct Setup: View {
     @State private var reading = false
     @State private var invoiceMessage: String?
 
-    init(meter: Meter, close: @escaping () -> Void) {
+    init(meter: Meter, back: @escaping () -> Void = {}, close: @escaping () -> Void) {
         self.meter = meter
+        self.back = back
         self.close = close
         _fee = State(initialValue: meter.plan.map { String(format: "%.2f", $0.price) } ?? "")
         _day = State(initialValue: meter.plan?.day ?? 0)
@@ -290,7 +307,7 @@ struct Setup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Cost Lens", systemImage: "chart.bar.fill").foregroundStyle(accent).font(.headline)
+                BackButton(action: back)
                 Spacer()
                 Link(destination: URL(string: "https://chatgpt.com/#settings/Billing")!) {
                     Label("Open ChatGPT billing", systemImage: "arrow.up.right.square")
@@ -363,7 +380,7 @@ struct Setup: View {
                     close()
                 }.disabled(valid == nil || !meter.canEditPlan).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
             }
-        }.disabled(reading).padding(22).frame(width: 422)
+        }.disabled(reading).padding(20).frame(width: panelWidth)
     }
 }
 
@@ -621,14 +638,20 @@ struct Panel: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @ObservedObject var meter: Meter
-    var showSync: () -> Void = {}
-    var showComparison: (MenuPeriod) -> Void = { _ in }
-    var showSetup: () -> Void
-    @State var showingActivity = false
-    @State var details = false
+    @ObservedObject var navigation: PanelRouter
     @State var byEffort = false
-    @State private var privacy = false
-    @State var selected: MenuPeriod?
+
+    init(meter: Meter, navigation: PanelRouter, byEffort: Bool = false) {
+        self.meter = meter
+        self.navigation = navigation
+        _byEffort = State(initialValue: byEffort)
+    }
+
+    private var selected: MenuPeriod? {
+        get { navigation.path.selected }
+        nonmutating set { navigation.path.selected = newValue }
+    }
+    private var showingActivity: Bool { navigation.path.page == .activity }
     private var selection: MenuPeriod { .selection(selected, plan: meter.plan) }
     private var index: Int { selection.rawValue }
 
@@ -729,9 +752,12 @@ struct Panel: View {
             }
             if p.available, selection.isCycle, let fee = meter.plan?.price {
                 feeComparison(p.total, fee: fee)
+            } else if selection == .rolling, meter.plan != nil,
+                      let detail = rollingDetail(p, comparedTo: periods[MenuPeriod.current.rawValue]) {
+                Text(detail).font(.callout.weight(.medium)).foregroundStyle(accent)
             }
             Divider()
-            Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .pricing); details.toggle() } label: {
+            Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .pricing); navigation.path.open(.pricing) } label: {
                 HStack {
                     Text("Models and pricing").fontWeight(.medium)
                     Spacer()
@@ -741,16 +767,16 @@ struct Panel: View {
                     Image(systemName: "chevron.right").font(.caption)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
-            Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .comparison); showComparison(selection) } label: {
+            Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .comparison); navigation.path.open(.comparison) } label: {
                 HStack {
                     Text("Compare API costs").fontWeight(.medium)
                     Spacer()
                     Text("Fast, chat & extras").font(.callout).foregroundStyle(.secondary)
-                    Image(systemName: "arrow.up.right.square").font(.caption)
+                    Image(systemName: "chevron.right").font(.caption)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
             if meter.online {
-                Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .accountActivity); showingActivity = true } label: {
+                Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .accountActivity); navigation.path.open(.activity) } label: {
                     HStack {
                         Text("Account activity").fontWeight(.medium)
                         Spacer()
@@ -762,45 +788,85 @@ struct Panel: View {
         }
     }
 
+    private func openPlan() {
+        guard meter.canEditPlan, !meter.cloud.authorizing else { return }
+        ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .plan)
+        navigation.path.open(.plan)
+    }
+
+    private func openSync() {
+        ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .sync)
+        navigation.path.open(.sync)
+        #if !RENDER
+        if meter.online { meter.refreshAccount(force: true) }
+        #endif
+    }
+
+    private func leaveSync() {
+        if meter.sync.pending { meter.sync.cancel() }
+        meter.cancelGoogle()
+        UserDefaults.standard.set(true, forKey: "seenSetup")
+        navigation.path.back()
+    }
+
     var body: some View {
-        #if RENDER
-        content(at: meter.snapshot?.date ?? Date())
-        #else
-        VStack(spacing: 0) {
+        page
+            .frame(width: panelWidth)
+            .fixedSize(horizontal: false, vertical: true)
+            .onChange(of: meter.plan) { selected = nil }
+            .onChange(of: byEffort) { if byEffort { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .effort) } }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch navigation.path.page {
+        case .plan:
+            Setup(meter: meter, back: { navigation.path.back() },
+                  close: { navigation.path.finishPlan() })
+        case .welcome, .sync:
+            SyncChoices(meter: meter, sync: meter.sync, cloud: meter.cloud,
+                        firstRun: navigation.path.page == .welcome, showPlan: openPlan, close: leaveSync)
+        case .comparison:
+            ComparisonScreen(meter: meter, selection: selection, back: { navigation.path.back() })
+        case .privacy:
+            VStack(alignment: .leading, spacing: 14) {
+                BackButton { navigation.path.back() }
+                Text("Privacy on this Mac").font(.headline)
+                AnalyticsConsent()
+                Text("You can sync Macs without sharing analytics.").font(.callout)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+        case .overview, .pricing, .activity:
+            #if RENDER
+            content(at: meter.snapshot?.date ?? Date())
+            #else
             if showingActivity {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    content(at: context.date)
-                }
+                TimelineView(.periodic(from: .now, by: 1)) { context in content(at: context.date) }
             } else {
                 content(at: Date())
             }
-        }.onChange(of: meter.plan) { selected = nil }
-            .onChange(of: byEffort) { if byEffort { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .effort) } }
-            .onAppear { ProductAnalytics.shared.track(.engagement, mode: meter.mode, entry: .menu, feature: .menu) }
-            .onAppear { if meter.online { meter.refreshAccount(force: true) } }
-        #endif
+            #endif
+        }
     }
 
     private func content(at now: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent)
-                Spacer()
-                if showingActivity || details {
-                    Button("Done") { showingActivity = false; details = false }
-                }
-                else {
-                    Button(meter.cloud.committed ? "Google sync" : meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action:showSync)
+                if showingActivity || navigation.path.page == .pricing {
+                    BackButton { navigation.path.back() }
+                    Spacer()
+                } else {
+                    Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent)
+                    Spacer()
+                    Button(meter.cloud.committed ? "Google sync" : meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action: openSync)
                         .controlSize(.small)
                     if meter.canEditPlan {
-                        Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: showSetup).controlSize(.small)
+                        Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: openPlan).controlSize(.small)
                     }
                 }
             }
             if let snap = meter.snapshot, meter.periods.count == 6 {
                 if showingActivity {
                     ActivityDetails(meter: meter, period: meter.periods[index], now: now)
-                } else if details {
+                } else if navigation.path.page == .pricing {
                     PricingDetails(period: meter.periods[index], byEffort: $byEffort)
                 } else { summary(snap, meter.periods) }
             } else { Text("Checking local usage…").padding(.vertical, 12) }
@@ -819,23 +885,14 @@ struct Panel: View {
                 }
                 Spacer()
                 #if FIREBASE_ANALYTICS
-                Button("Privacy") { privacy = true }.buttonStyle(.plain)
-                    .popover(isPresented: $privacy) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Text("Privacy on this Mac").font(.headline)
-                                Spacer()
-                                Button("Done") { privacy = false }
-                            }
-                            AnalyticsConsent()
-                            Text("You can sync Macs without sharing analytics.").font(.callout)
-                        }.frame(width: 294).padding(16)
-                    }
-                Divider().frame(height: 12)
+                if navigation.path.page == .overview {
+                    Button("Privacy") { navigation.path.open(.privacy) }.buttonStyle(.plain)
+                    Divider().frame(height: 12)
+                }
                 #endif
                 Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
             }.font(.callout)
-        }.padding(18).frame(width: 368)
+        }.padding(18).frame(width: panelWidth)
     }
 }
 
@@ -843,7 +900,7 @@ struct MenuQuotaLabel: View {
     let quota: QuotaDisplay
 
     // A terminal prompt cut out of a chat bubble. The menu bar supplies the tint.
-    private static let icon: NSImage = {
+    static let icon: NSImage = {
         let image = NSImage(size: NSSize(width: 19, height: 18), flipped: true) { _ in
             let bubble = NSBezierPath()
             bubble.move(to: NSPoint(x: 9.5, y: 1))
@@ -893,9 +950,11 @@ struct MenuQuotaLabel: View {
 struct ComparisonScreen: View {
     @ObservedObject var meter: Meter
     let selection: MenuPeriod
+    var back: () -> Void = {}
     var body: some View {
         let index = MenuPeriod.selection(selection, plan: meter.plan).rawValue
         VStack(alignment: .leading, spacing: 12) {
+            BackButton(action: back)
             if meter.periods.indices.contains(index) {
                 let period = meter.periods[index]
                 ComparisonView(period: period, mode: meter.mode)
@@ -903,110 +962,185 @@ struct ComparisonScreen: View {
             } else {
                 Text("Checking local usage…")
             }
-        }.padding(18).frame(width: 368)
+        }.padding(18).frame(width: panelWidth)
+    }
+}
+
+@MainActor final class PanelRouter: ObservableObject {
+    @Published var path: PanelNavigation
+    init(_ initial: PanelNavigation.Page = .overview, selected: MenuPeriod? = nil) {
+        path = PanelNavigation(initial, selected: selected)
+    }
+}
+
+// A single key-capable menu panel owns the entire route. File pickers and
+// browser authorization use this window as their presentation context.
+@MainActor final class LensWindow: NSPanel, NSWindowDelegate {
+    private let meter: Meter
+    let router: PanelRouter
+    private let area: NSRect
+    private let anchor: NSRect?
+    var closed: (() -> Void)?
+    override var canBecomeKey: Bool { true }
+
+    init(meter: Meter, router: PanelRouter, area: NSRect, anchor: NSRect?) {
+        self.meter = meter
+        self.router = router
+        self.area = area
+        self.anchor = anchor
+        super.init(contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: 400),
+                   styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        title = "Cost Lens"
+        titlebarAppearsTransparent = true
+        titleVisibility = .hidden
+        isMovable = false
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        level = .floating
+        collectionBehavior = [.transient, .moveToActiveSpace, .fullScreenAuxiliary]
+        delegate = self
+
+        let page = Panel(meter: meter, navigation: router)
+        let body = page
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] height in
+                DispatchQueue.main.async { self?.resize(to: height) }
+            }
+        let host = NSHostingView(rootView: ScrollView(.vertical) { body }
+            .scrollBounceBehavior(.basedOnSize).frame(width: panelWidth))
+        // The title bar is hidden. Reserve no title inset above the first
+        // row, or macOS will clip the bottom controls by that same amount.
+        host.safeAreaRegions = []
+        host.sizingOptions = []
+        contentView = host
+        host.layoutSubtreeIfNeeded()
+        // Compute the initial height before ordering the panel on screen.
+        resize(to: NSHostingView(rootView: page).fittingSize.height)
+    }
+
+    private func resize(to height: CGFloat) {
+        guard height.isFinite, height > 0 else { return }
+        let next = PanelNavigation.frame(height: ceil(height), width: panelWidth, area: area, anchor: anchor)
+        if next != frame { setFrame(next, display: true, animate: false) }
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if meter.cloud.authorizing { meter.cancelGoogle() }
+        else if router.path.page == .overview || router.path.page == .welcome { close() }
+        else {
+            if meter.sync.pending { meter.sync.cancel() }
+            router.path.back()
+        }
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // This accessory has no main menu to dispatch the standard editing shortcuts.
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           firstResponder is NSTextView, let key = event.charactersIgnoringModifiers,
+           let action = ["x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)),
+                         "v": #selector(NSText.paste(_:)), "a": #selector(NSText.selectAll(_:))][key] {
+            return NSApp.sendAction(action, to: firstResponder, from: self)
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        // A status-button click is handled by toggle(). A system dialog can
+        // temporarily take focus without discarding an invoice or login flow.
+        if anchor?.contains(NSEvent.mouseLocation) == true { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isVisible, !self.isKeyWindow, self.attachedSheet == nil,
+                  NSApp.modalWindow == nil, !self.meter.cloud.authorizing else { return }
+            if self.meter.sync.pending { return }
+            if self.router.path.page == .plan || self.router.path.page == .comparison {
+                // Users can follow the billing/export links and come back
+                // without losing their draft or covering the browser.
+                self.orderOut(nil)
+            } else {
+                self.close()
+            }
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        meter.cancelGoogle()
+        if meter.sync.pending { meter.sync.cancel() }
+        meter.syncWindow = nil
+        closed?()
     }
 }
 
 #if !RENDER
-@MainActor final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    let meter = Meter()
-    private var window: NSWindow?
+@MainActor final class Controller: NSObject, NSApplicationDelegate {
+    private let meter = Meter()
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private var window: LensWindow?
+    private var updates: AnyCancellable?
+    private var selected: MenuPeriod?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ProductAnalytics.shared.start()
+        if let button = item.button {
+            button.image = MenuQuotaLabel.icon
+            button.imagePosition = .imageLeading
+            button.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+            button.target = self
+            button.action = #selector(toggle)
+        }
+        updates = meter.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in self?.updateLabel() }
+        updateLabel()
         if meter.plan == nil && meter.sync.state == nil && !meter.cloud.committed &&
-            !UserDefaults.standard.bool(forKey: "seenSetup") { showSync(firstRun: true) }
+            !UserDefaults.standard.bool(forKey: "seenSetup") { present(.welcome) }
     }
 
-    private var syncWindow: NSWindow?
-    private var comparisonWindow: NSWindow?
-    private var comparisonSelection: MenuPeriod?
-
-    func compare(_ selection: MenuPeriod) {
-        if let comparisonWindow, comparisonSelection == selection {
-            NSApp.activate(ignoringOtherApps: true)
-            comparisonWindow.makeKeyAndOrderFront(nil)
-            return
-        }
-        comparisonWindow?.close()
-        let view = ComparisonScreen(meter: meter, selection: selection)
-        comparisonSelection = selection
-        comparisonWindow = present(view)
-        comparisonWindow?.delegate = self
+    private func updateLabel() {
+        let quota = meter.quota(at: Date())
+        item.button?.title = quota.title
+        item.button?.setAccessibilityLabel(quota.accessibility)
+        item.button?.toolTip = window == nil ? quota.accessibility : nil
     }
 
-    func showSetup() {
-        if let window, window.isVisible {
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
-            return
-        }
-        guard !meter.cloud.authorizing && meter.canEditPlan else { return }
-        syncWindow?.close()
-        ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .plan)
-        let form = Setup(meter: meter) { [weak self] in self?.window?.close() }
-        window = present(form)
+    @objc private func toggle() {
+        if let window {
+            guard window.attachedSheet == nil, NSApp.modalWindow == nil else { return }
+            if window.isVisible { window.close() }
+            else { window.makeKeyAndOrderFront(nil) }
+        } else { present(.overview) }
     }
 
-    func showSync(firstRun: Bool = false) {
-        if let syncWindow, syncWindow.isVisible {
-            NSApp.activate(ignoringOtherApps:true)
-            syncWindow.makeKeyAndOrderFront(nil)
-            return
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let window { window.makeKeyAndOrderFront(nil) }
+        else { present(.overview) }
+        return false
+    }
+
+    private func present(_ page: PanelNavigation.Page) {
+        guard window == nil, let screen = item.button?.window?.screen ?? NSScreen.main else { return }
+        let rect = item.button?.window?.frame
+        let anchor = rect.flatMap { $0.intersects(screen.frame) ? $0 : nil }
+        let router = PanelRouter(page, selected: selected)
+        let panel = LensWindow(meter: meter, router: router, area: screen.visibleFrame, anchor: anchor)
+        window = panel
+        meter.syncWindow = panel
+        panel.closed = { [weak self] in
+            self?.selected = router.path.selected
+            self?.window = nil
+            self?.updateLabel()
         }
-        if !firstRun { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .sync) }
-        window?.close()
-        let page = SyncChoices(meter: meter, sync: meter.sync, cloud: meter.cloud, firstRun: firstRun,
-                               showPlan: { [weak self] in
-            UserDefaults.standard.set(true, forKey: "seenSetup")
-            self?.showSetup()
-        }, close: { [weak self] in
-            UserDefaults.standard.set(true, forKey: "seenSetup")
-            self?.syncWindow?.close()
-        })
-        syncWindow = present(page)
-        meter.syncWindow = syncWindow
-        syncWindow?.delegate = self
+        updateLabel()
+        panel.makeKeyAndOrderFront(nil)
+        ProductAnalytics.shared.track(.engagement, mode: meter.mode, entry: .menu)
         if meter.online { meter.refreshAccount(force: true) }
     }
-
-    func windowWillClose(_ notification: Notification) {
-        if (notification.object as? NSWindow) === comparisonWindow {
-            comparisonWindow = nil
-            comparisonSelection = nil
-            return
-        }
-        meter.cancelGoogle()
-        if meter.sync.pending { meter.sync.cancel() }
-        syncWindow = nil
-    }
-
-    private func present<V: View>(_ view: V) -> NSWindow {
-        let host = NSHostingController(rootView: view)
-        let sheet = NSWindow(contentViewController: host)
-        sheet.styleMask = [.titled, .closable]
-        sheet.title = "Cost Lens"
-        sheet.isReleasedWhenClosed = false
-        sheet.center()
-        NSApp.activate(ignoringOtherApps: true)
-        sheet.makeKeyAndOrderFront(nil)
-        return sheet
-    }
 }
-@main struct CostLens: App {
-    @NSApplicationDelegateAdaptor(Controller.self) var controller
-    var body: some Scene {
-        MenuBarExtra {
-            Panel(meter: controller.meter, showSync: { controller.showSync() },
-                  showComparison: { controller.compare($0) },
-                  showSetup: { controller.showSetup() })
-        } label: { BarTitle(meter: controller.meter) }.menuBarExtraStyle(.window)
-    }
-}
-struct BarTitle: View {
-    @ObservedObject var meter: Meter
-    var body: some View {
-        MenuQuotaLabel(quota: meter.quota(at: Date()))
+
+@main struct CostLens {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let controller = Controller()
+        app.setActivationPolicy(.accessory)
+        app.delegate = controller
+        withExtendedLifetime(controller) { app.run() }
     }
 }
 #endif

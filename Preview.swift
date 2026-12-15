@@ -133,19 +133,22 @@ import AppKit
         let accountData = try JSONSerialization.data(withJSONObject: ["dailyUsageBuckets": buckets])
         meter.activity = try AccountActivity(accountData, scope: "example", checked: now)
         meter.rebuild()
-        try render(Panel(meter:meter, showSetup:{}), "panel")
-        try render(Panel(meter: meter, showSetup: {}), "panel-dark", dark: true)
+        try render(Panel(meter: meter, navigation: PanelRouter()), "panel")
+        try render(Panel(meter: meter, navigation: PanelRouter()), "panel-dark", dark: true)
         try render(Setup(meter: meter, close: {}), "edit-plan")
-        try render(Panel(meter: meter, showSetup: {}, selected: .today), "today")
-        try render(Panel(meter: meter, showSetup: {}, selected: .previous), "past")
-        try render(Panel(meter: meter, showSetup: {}, selected: .rolling), "rolling-plan")
-        try render(Panel(meter: meter, showSetup: {}, showingActivity: true, selected: .today), "empty-activity")
-        try render(Panel(meter: meter, showSetup: {}, details: true, selected: .today), "today-pricing")
+        try render(Panel(meter: meter, navigation: PanelRouter(selected: .today)), "today")
+        try render(Panel(meter: meter, navigation: PanelRouter(selected: .previous)), "past")
+        try render(Panel(meter: meter, navigation: PanelRouter(selected: .rolling)), "rolling-plan")
+        try render(Panel(meter: meter, navigation: PanelRouter(.activity, selected: .today)), "empty-activity")
+        try render(Panel(meter: meter, navigation: PanelRouter(.pricing, selected: .today)), "today-pricing")
         try render(ComparisonScreen(meter: meter, selection: .current), "comparison")
-        try render(ComparisonView(period: meter.periods[0], chat: true).padding(18).frame(width: 368), "chat-text")
-        try render(Panel(meter:meter, showSetup:{}, showingActivity: true), "activity")
-        try render(Panel(meter:meter, showSetup:{}, details: true), "pricing")
-        try render(Panel(meter:meter, showSetup:{}, details: true, byEffort: true), "effort")
+        try render(VStack(alignment: .leading, spacing: 12) {
+            BackButton {}
+            ComparisonView(period: meter.periods[0], chat: true)
+        }.padding(18).frame(width: panelWidth), "chat-text")
+        try render(Panel(meter: meter, navigation: PanelRouter(.activity)), "activity")
+        try render(Panel(meter: meter, navigation: PanelRouter(.pricing)), "pricing")
+        try render(Panel(meter: meter, navigation: PanelRouter(.pricing), byEffort: true), "effort")
         let quota = meter.quota(at: now)
         let label = MenuQuotaLabel(quota: quota).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 30)
         try render(HStack(spacing: 0) {
@@ -158,13 +161,13 @@ import AppKit
         let plan = meter.plan
         meter.plan = nil
         meter.rebuild()
-        try render(Panel(meter: meter, showSetup: {}), "rolling")
+        try render(Panel(meter: meter, navigation: PanelRouter()), "rolling")
         meter.plan = plan
         meter.rebuild()
         meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 100, recorded: now,
             resets: now.addingTimeInterval(3600)), available: 0, nextExpiry: nil, scope: nil, syncID: "example")
         precondition(meter.quota(at: now).title == "0%")
-        try render(Panel(meter: meter, showSetup: {}), "exhausted")
+        try render(Panel(meter: meter, navigation: PanelRouter()), "exhausted")
         // An account update from another device must never become local spending.
         let estimate = meter.periods[0].total
         precondition(estimate > 0 && quota.title == "65%")
@@ -176,13 +179,13 @@ import AppKit
         meter.snapshot = Snapshot(date: now)
         meter.rebuild()
         precondition(meter.quota(at: now).title == "50%" && !meter.periods[0].available)
-        try render(Panel(meter: meter, showSetup: {}), "no-estimate")
+        try render(Panel(meter: meter, navigation: PanelRouter()), "no-estimate")
         meter.account = nil
         meter.readFailed = true
-        try render(Panel(meter: meter, showSetup: {}), "unavailable")
+        try render(Panel(meter: meter, navigation: PanelRouter()), "unavailable")
         meter.online = false
         meter.snapshot?.weekly = WeeklyUsage(used: 70, recorded: now, resets: now.addingTimeInterval(3600))
-        try render(Panel(meter: meter, showSetup: {}), "offline")
+        try render(Panel(meter: meter, navigation: PanelRouter()), "offline")
         print("PASS • sample screens and independent account balance and local estimates")
     }
 }

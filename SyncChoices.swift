@@ -52,9 +52,9 @@ import SwiftUI
     private var options: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent)
+                if !firstRun { BackButton(action: close) }
+                else { Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent) }
                 Spacer()
-                if !firstRun { Button("Done", action: close).keyboardShortcut(.cancelAction) }
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(firstRun ? "One Mac or several?" : "Sync Macs").font(.title.bold())
@@ -79,7 +79,7 @@ import SwiftUI
                 }
             }
             if firstRun && cloud.available { AnalyticsConsent() }
-        }.fixedSize(horizontal: false, vertical: true).padding(22).frame(width: 430)
+        }.fixedSize(horizontal: false, vertical: true).padding(22).frame(width: panelWidth)
     }
 
     private func choice(_ title: String, _ detail: String, icon: String,
@@ -139,13 +139,11 @@ import SwiftUI
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("Google sync", systemImage: "globe").font(.headline).foregroundStyle(accent)
-                Spacer()
-                if cloud.committed {
-                    Button("Done", action: close).keyboardShortcut(.cancelAction)
-                } else if !cloud.busy {
-                    Button("Back", action: back).keyboardShortcut(.cancelAction)
+                if cloud.committed || !cloud.busy {
+                    BackButton(action: cloud.committed ? close : back)
                 }
+                Spacer()
+                Label("Google sync", systemImage: "globe").font(.headline).foregroundStyle(accent)
             }
             if connected {
                 account
@@ -156,7 +154,7 @@ import SwiftUI
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(22).frame(width: 430)
+        .padding(22).frame(width: panelWidth)
         .alert("Delete synced data?", isPresented: $deleting) {
             Button("Delete synced data", role: .destructive) { meter.deleteGoogle() }
             Button("Cancel", role: .cancel) {}

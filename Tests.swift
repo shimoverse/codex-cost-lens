@@ -15,6 +15,45 @@ private func testDisplayNumbers() {
     print("PASS • K, M and B labels, boundary rounding and exact prices")
 }
 
+private func testSinglePanelNavigation() {
+    var path = PanelNavigation(selected: .today)
+    for page in [PanelNavigation.Page.plan, .sync, .activity, .pricing, .comparison, .privacy] {
+        path.open(page)
+        path.open(page)
+        precondition(path.page == page)
+        path.back()
+        precondition(path.page == .overview && path.selected == .today)
+    }
+    path.open(.sync)
+    path.open(.plan)
+    path.back()
+    precondition(path.page == .sync)
+    path.open(.plan)
+    path.finishPlan()
+    precondition(path.page == .sync)
+    path.back()
+    precondition(path.page == .overview && path.selected == .today)
+
+    var welcome = PanelNavigation(.welcome)
+    welcome.open(.plan)
+    welcome.back()
+    precondition(welcome.page == .welcome)
+    welcome.open(.plan)
+    welcome.finishPlan()
+    precondition(welcome.page == .overview)
+    for left in [-1512.0, 0, 1512] {
+        let area = CGRect(x: left, y: 42, width: 1512, height: 700)
+        for x in [left + 10, left + 600, left + 1460] {
+            let item = CGRect(x: x, y: area.maxY, width: 70, height: 33)
+            let small = PanelNavigation.frame(height: 320, width: 404, area: area, anchor: item)
+            let tall = PanelNavigation.frame(height: 1100, width: 404, area: area, anchor: item)
+            precondition(area.contains(small) && area.contains(tall))
+            precondition(small.maxY == tall.maxY && small.minX == tall.minX)
+        }
+    }
+    print("PASS • single panel navigation, Back, first run, nested sync, date selection and display bounds")
+}
+
 private func testMenuPeriods() {
     let plan = Plan(day: 1, price: 20)!
     precondition(MenuPeriod.choices(plan: nil) == [.today, .rolling])
@@ -41,6 +80,46 @@ private func testMenuPeriods() {
     let short = Snapshot(date: current.from).windows(31, calendar: calendar)[MenuPeriod.threeBack.rawValue]
     precondition(short.dayCount == 31 && calendar.component(.day, from: short.from) == 28)
     print("PASS • menu defaults, previous cycles, single-day labels and fee comparison boundaries")
+}
+
+private func testMeasuredDates() {
+    var cal = Calendar.billing
+    cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+    func date(_ month: Int, _ day: Int, _ hour: Int = 0) -> Date {
+        cal.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
+    }
+    func event(_ date: Date, _ input: Int) -> Event {
+        let counts = Counts(input_tokens: input, cached_input_tokens: 0, cache_write_input_tokens: 0,
+                            output_tokens: 0, total_tokens: input)
+        return Event(date: date, model: "gpt-6.2-sol", counts: counts, cumulative: input)
+    }
+    let now = date(6, 7, 12)
+    let snapshot = Snapshot(events: [event(date(5, 8, 23), 50000), event(date(5, 9), 125000),
+                                     event(date(5, 18), 100000), event(now, 100000),
+                                     event(date(6, 7, 13), 50000)], date: now)
+    let measured = snapshot.windows(18, calendar: cal, throughToday: true)
+    let cycle = measured[0], rolling = measured[4]
+    precondition(cycle.from == date(5, 18) && cycle.lastDay == date(6, 7) && cycle.dayCount == 21)
+    precondition(snapshot.windows(18, calendar: cal)[0].to == date(6, 18))
+    precondition(rolling.from == date(5, 9) && rolling.dayCount == 30 && rolling.to == cycle.to)
+    precondition(cycle.requests == 2 && rolling.requests == 3 && measured[1].requests == 2)
+    precondition(rollingDetail(rolling, comparedTo: cycle) == "Includes $0.25 before " + stamp(cycle.from, calendar: cal))
+    precondition(rollingDetail(rolling, comparedTo: rolling) == "Same dates as this cycle")
+    var rounded = rolling, other = cycle
+    rounded.total = 1400.16
+    other.total = 1400
+    precondition(usd(rounded.total) == usd(other.total))
+    precondition(rollingDetail(rounded, comparedTo: other)?.contains("$0.16") == true)
+    other.requests = rounded.requests
+    precondition(rollingDetail(rounded, comparedTo: other) == "Same priced requests as this cycle")
+    let longer = Snapshot(events: [event(date(12, 1), 100000), event(date(12, 2), 50000)],
+                          date: date(12, 31)).windows(1, calendar: cal, throughToday: true)
+    precondition(rollingDetail(longer[4], comparedTo: longer[0])?.hasPrefix("Excludes $0.20") == true)
+    cal.timeZone = TimeZone(identifier: "America/Santiago")!
+    let dst = Snapshot(date: date(9, 6, 12)).windows(6, calendar: cal, throughToday: true)
+    precondition(dst[0].dayCount == 1 && dst[0].lastDay == dst[0].from)
+    precondition(dst[4].from == date(8, 8) && dst[4].to == date(9, 7) && dst[4].dayCount == 30)
+    print("PASS • elapsed dates, sparse records, compact price differences, 31-day cycles and midnight DST")
 }
 
 private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
@@ -105,7 +184,9 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         try await cloudSyncTests()
         productAnalyticsTests()
         testDisplayNumbers()
+        testSinglePanelNavigation()
         testMenuPeriods()
+        testMeasuredDates()
         try testPricing()
         try usageCoreTests(dir)
         try comparisonTests()
