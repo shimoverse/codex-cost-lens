@@ -55,7 +55,7 @@ plutil -extract CFBundleShortVersionString raw "Cost Lens.app/Contents/Info.plis
 
 ### Check the menu bar
 
-On first launch choose **Use this Mac only** unless the owner requested sync. Leave **Share app usage** off unless requested. Preserve existing analytics preferences when updating. For local setup, select **Show weekly allowance left in the menu bar** for online checks. Choose **Use last 30 days** or **Save plan** with a confirmed renewal day and monthly USD fee.
+On first launch choose **Use this Mac only** unless the owner requested sync. If available, leave **Share app usage** off unless requested. Preserve existing analytics preferences when updating. For local setup, select **Show weekly allowance left in the menu bar** for online checks. Choose **Use last 30 days** or **Save plan** with a confirmed renewal day and monthly USD fee.
 
 Click the `>_` bubble and check the weekly reading. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
 

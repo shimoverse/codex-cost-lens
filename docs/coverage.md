@@ -90,7 +90,7 @@ Both methods share the plan (renewal day and monthly fee), billing time zone, de
 
 ### Optional analytics
 
-In the official download, **Share app usage** starts off. You can change it at setup or under **Privacy** at the bottom of the menu. This choice is separate on each Mac. All sync options work with analytics off.
+If your build has no **Privacy** button, it contains no Analytics SDK and sends no product analytics. In releases that include analytics, **Share app usage** starts off. You can change it at setup or under **Privacy** at the bottom of the menu. This choice is separate on each Mac. All sync options work with analytics off.
 
 If enabled, Google Analytics receives feature use, sync choices, connection outcomes, broad error categories and activity signals. These help us see how often people connect a second Mac and where setup fails. The SDK also processes device details, approximate region and a random app instance identifier. Cost Lens excludes chat content, costs, token counts, email addresses, account identifiers, pairing codes and raw errors from its analytics events.
 

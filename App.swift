@@ -818,7 +818,7 @@ struct Panel: View {
                     Text(meter.loading ? "Scanning…" : "Local scan " + time(snap.date)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                #if FIREBASE_ANALYTICS || RENDER
+                #if FIREBASE_ANALYTICS
                 Button("Privacy") { privacy = true }.buttonStyle(.plain)
                     .popover(isPresented: $privacy) {
                         VStack(alignment: .leading, spacing: 12) {

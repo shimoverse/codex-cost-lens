@@ -29,7 +29,7 @@ Each Mac uploads its **own** qualifying history. Copies from other Macs don’t 
 
 If a connection drops during setup, a copy may already be in Firebase. Retry with the same account on that Mac. Cost Lens reuses its device ID to prevent duplicate registrations.
 
-If you share [Hermes usage](../hermes/README.md), enable it again on the Mac running Hermes after switching. Analytics is a separate choice under **Privacy** on each Mac.
+If you share [Hermes usage](../hermes/README.md), enable it again on the Mac running Hermes after switching. If available, analytics is a separate choice under **Privacy** on each Mac.
 
 ## Pair two Macs
 

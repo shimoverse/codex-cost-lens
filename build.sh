@@ -10,7 +10,12 @@ cp Info.plist "$APP/Contents/"
 if [[ -n "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
     python3 packaging/client.py "$APP" install
     cp packaging/google/SignIn{Light,Dark}.png "$APP/Contents/Resources/"
-    source packaging/analytics.sh
+    if [[ "${COST_LENS_ANALYTICS:-false}" == true ]]; then
+        source packaging/analytics.sh
+    elif [[ -e "$APP/Contents/Resources/Firebase-NOTICES.txt" ]]; then
+        echo "Use a clean output folder to build without Analytics." >&2
+        exit 1
+    fi
 elif [[ -f "$APP/Contents/Resources/GoogleService-Info.plist" ]]; then
     echo "Use a clean output folder to build without Firebase." >&2
     exit 1

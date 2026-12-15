@@ -6,7 +6,7 @@
 
 **Apple silicon · macOS 26 or newer** · [Setup with screenshots](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
 
-This guide covers **0.9.0**. Google sync and optional analytics require the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
+This guide covers **0.9.0**. Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
 
 ## Will it count my usage?
 
@@ -49,7 +49,7 @@ For example, generating an image on your iPhone can lower a shared allowance whi
 | **Connect with a code** | Keep sync on your local network. Your primary Mac needs to be awake for updates. |
 | **Continue with Google** | Sync over the internet, even when your Macs are online at different times. The official download uses Firebase to store your shared plan and usage records. |
 
-**Google sync is a one-way switch on each Mac** after its first successful sync. You can pause it, sign out or delete the shared data. [Optional analytics](docs/coverage.md#optional-analytics) is off by default on each Mac. Sync works either way.
+**Google sync is a one-way switch on each Mac** after its first successful sync. You can pause it, sign out or delete the shared data. [Product analytics](docs/coverage.md#optional-analytics) is off by default in builds that include it. Sync works either way.
 
 ## Can I check the math?
 

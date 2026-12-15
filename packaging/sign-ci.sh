@@ -2,7 +2,9 @@
 # For disposable GitHub-hosted macOS runners only. Never touch a user's login keychain.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${LENS_RUNNER:-}" == github-hosted ]] || exit 2
-for var in COST_LENS_PROFILE_BASE64 COST_LENS_FIREBASE_PLIST_BASE64 DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD APPLE_KEY_BASE64 APPLE_KEY_ID APPLE_ISSUER_ID; do
+required=(COST_LENS_FIREBASE_PLIST_BASE64 DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD APPLE_KEY_BASE64 APPLE_KEY_ID APPLE_ISSUER_ID)
+if [[ "${COST_LENS_ANALYTICS:-false}" == true ]]; then required+=(COST_LENS_PROFILE_BASE64); fi
+for var in "${required[@]}"; do
     if [[ -z "${!var:-}" ]]; then
         echo "::error::Missing $var. No release will be published." >&2
         exit 1
@@ -28,8 +30,10 @@ printf '%s' "$DEVELOPER_ID_P12_BASE64" | base64 -D > "$work/identity.p12"
 printf '%s' "$APPLE_KEY_BASE64" | base64 -D > "$APPLE_KEY_PATH"
 export COST_LENS_FIREBASE_PLIST="$work/GoogleService-Info.plist"
 printf '%s' "$COST_LENS_FIREBASE_PLIST_BASE64" | base64 -D > "$COST_LENS_FIREBASE_PLIST"
-export COST_LENS_PROFILE="$work/CostLens.provisionprofile"
-printf '%s' "$COST_LENS_PROFILE_BASE64" | base64 -D > "$COST_LENS_PROFILE"
+if [[ "${COST_LENS_ANALYTICS:-false}" == true ]]; then
+    export COST_LENS_PROFILE="$work/CostLens.provisionprofile"
+    printf '%s' "$COST_LENS_PROFILE_BASE64" | base64 -D > "$COST_LENS_PROFILE"
+fi
 unset COST_LENS_PROFILE_BASE64 DEVELOPER_ID_P12_BASE64 APPLE_KEY_BASE64 COST_LENS_FIREBASE_PLIST_BASE64
 pass="$(openssl rand -hex 32)"
 security create-keychain -p "$pass" "$SIGN_KEYCHAIN"

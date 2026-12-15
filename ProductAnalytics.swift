@@ -122,7 +122,7 @@ import FirebaseCore
     @ObservedObject private var analytics = ProductAnalytics.shared
 
     var body: some View {
-        #if FIREBASE_ANALYTICS || RENDER
+        #if FIREBASE_ANALYTICS
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Share app usage", isOn: Binding(get: { analytics.enabled }, set: { analytics.setConsent($0) }))
             Text("Google Analytics receives feature use, sync results, device details, approximate region and a random app ID. Chats, costs and account names stay out of analytics.")

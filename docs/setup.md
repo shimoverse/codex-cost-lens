@@ -26,13 +26,13 @@ If macOS says it cannot verify the app or reports damage, stop and download the 
 
 ## 2. Choose where to use Cost Lens
 
-<p align="center"><img src="onboarding.png" width="430" alt="One Mac or several? Continue with Google, connect with a code or use this Mac only. Share app usage is optional."></p>
+<p align="center"><img src="onboarding.png" width="430" alt="One Mac or several? Continue with Google, connect with a code or use this Mac only."></p>
 
 - **Use this Mac only** keeps your estimate on this Mac. You can connect other Macs later from **Sync Macs**.
 - **Connect with a code** lets you [pair nearby Macs](sync.md#pair-two-macs) on the same Wi-Fi or Ethernet network.
 - **Continue with Google** lets you [sync across networks](sync.md#google-sync) through Firebase. After the first successful sync, this Mac can only use Google sync. You can still pause, sign out or delete shared data.
 
-Both sync options require weekly checks and the same ChatGPT account and workspace in Codex. The [default source build](../README.md#build-from-source) offers local use and code pairing. In the official download, **Share app usage** is optional and off by default. Change it anytime under **Privacy** at the bottom of the menu. [What’s shared](coverage.md#privacy).
+Both sync options require weekly checks and the same ChatGPT account and workspace in Codex. The [default source build](../README.md#build-from-source) offers local use and code pairing. Analytics is optional. If your release includes **Share app usage**, it starts off and you can change it under **Privacy** at the bottom of the menu. [What’s shared](coverage.md#privacy).
 
 ## 3. Choose what to show
 

@@ -22,7 +22,16 @@ test -x "$app/Contents/MacOS/CostLens"
 test -s "$app/Contents/Resources/CostLens.icns"
 if [[ "$mode" == release || -n "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
     python3 packaging/client.py "$app" check
-    test -s "$app/Contents/Resources/Firebase-NOTICES.txt"
+    if [[ "${COST_LENS_ANALYTICS:-false}" == true ]]; then
+        test -s "$app/Contents/Resources/Firebase-NOTICES.txt"
+    else
+        test ! -e "$app/Contents/Resources/Firebase-NOTICES.txt"
+        test ! -e "$app/Contents/embedded.provisionprofile"
+        if strings "$app/Contents/MacOS/CostLens" | grep 'FIRAnalytics' >/dev/null; then
+            echo "Unexpected analytics library" >&2
+            exit 1
+        fi
+    fi
     for style in Light Dark; do
         cmp "packaging/google/SignIn$style.png" "$app/Contents/Resources/SignIn$style.png"
     done
@@ -52,14 +61,16 @@ if otool -L "$app/Contents/MacOS/CostLens" | tail -n +2 | grep -Ev '^[[:space:]]
 fi
 codesign --verify --strict --deep --verbose=2 "$app"
 if [[ "$mode" == release ]]; then
-    test -s "$app/Contents/embedded.provisionprofile"
-    codesign -d --entitlements :- "$app" 2>/dev/null | python3 -c '
+    if [[ "${COST_LENS_ANALYTICS:-false}" == true ]]; then
+        test -s "$app/Contents/embedded.provisionprofile"
+        codesign -d --entitlements :- "$app" 2>/dev/null | python3 -c '
 import plistlib, sys
 fields = plistlib.loads(sys.stdin.buffer.read())
 app_id = fields["com.apple.application-identifier"]
 assert app_id.split(".", 1)[1] == "local.costlens.CodexMeter"
 assert fields["keychain-access-groups"] == [app_id]
 assert set(fields) == {"com.apple.application-identifier", "com.apple.developer.team-identifier", "keychain-access-groups"}'
+    fi
     codesign --verify --strict --verbose=2 "$image"
     codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"
     xcrun stapler validate "$image"
