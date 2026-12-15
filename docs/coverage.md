@@ -1,6 +1,6 @@
 # What Cost Lens counts
 
-**Weekly allowance** tells you how much of a limit your account has left. **API estimate** prices detailed records and can estimate additional tokens from **Account activity** for past days. There’s no fixed conversion from the weekly percentage to dollars.
+**Weekly Codex allowance** tells you how much of a limit your account has left. **API estimate** prices detailed records and can estimate additional tokens from **ChatGPT account activity** for past days. There’s no fixed conversion from the weekly percentage to dollars.
 
 ## Phone and browser
 
@@ -22,7 +22,7 @@ The app displays the weekly Codex window only. A five-hour or feature-specific l
 
 ## Account activity
 
-With online checks enabled, select a period and open **Account activity**. **Through** shows the latest day with reported usage. **Account checked** shows when Cost Lens last received the report. A longer bar means more tokens that day.
+With online checks enabled, select a period and open **ChatGPT account activity**. **Through** shows the latest day with reported usage. **Account checked** shows when Cost Lens last received the report. A longer bar means more tokens that day.
 
 <p align="center"><img src="activity.png" width="368" alt="Example OpenAI account token total and daily token counts, with a bar for each reported day"></p>
 

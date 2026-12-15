@@ -32,16 +32,16 @@ func icon() {
     shadow.shadowOffset = NSSize(width:0, height:-21)
     shadow.shadowColor = NSColor.black.withAlphaComponent(0.28)
     shadow.set()
-    color(0x084544).setFill()
+    color(0x112347).setFill()
     tile.fill()
     NSGraphicsContext.restoreGraphicsState()
-    NSGradient(starting:color(0x005357),ending:color(0x0BBDA5))!.draw(in:tile, angle:110)
+    NSGradient(starting:color(0x10224A),ending:color(0x387BFA))!.draw(in:tile, angle:110)
     NSColor.white.withAlphaComponent(0.27).setStroke()
     tile.lineWidth = 5
     tile.stroke()
 
     let lens = NSBezierPath(ovalIn:NSRect(x:244, y:340, width:477, height:477))
-    color(0x046665).withAlphaComponent(0.46).setFill()
+    color(0x0B2869).withAlphaComponent(0.46).setFill()
     lens.fill()
     NSColor.white.setStroke()
     let handle = NSBezierPath()
@@ -53,7 +53,7 @@ func icon() {
     lens.lineWidth = 60
     lens.stroke()
     for (index, height) in [105,185,148].enumerated() {
-        (index == 1 ? color(0xACFCE3) : NSColor.white).setFill()
+        (index == 1 ? color(0x96DAFF) : NSColor.white).setFill()
         NSBezierPath(roundedRect:NSRect(x:356 + 93 * index, y:478, width:66, height:height),
                      xRadius:29,yRadius:29).fill()
     }
@@ -69,7 +69,7 @@ for points in [16,32,128,256,512] {
 
 func background() {
     let bounds = NSRect(x:0,y:0,width:620,height:350)
-    NSGradient(starting:color(0xE8F6F2),ending:color(0xFAFDFC))!.draw(in:bounds, angle:90)
+    NSGradient(starting:color(0xEDF3FF),ending:color(0xFFFFFF))!.draw(in:bounds, angle:90)
     func label(_ text: String, y:CGFloat, size:CGFloat, weight:NSFont.Weight, ink:Int) {
         let attributes: [NSAttributedString.Key:Any] = [
             .font:NSFont.systemFont(ofSize:size, weight:weight), .foregroundColor:color(ink)
@@ -77,9 +77,9 @@ func background() {
         let str = NSAttributedString(string:text, attributes:attributes)
         str.draw(at:NSPoint(x:round((620-str.size().width)/2),y:y))
     }
-    label("Install Cost Lens", y:277, size:28, weight:.bold, ink:0x103E3E)
+    label("Install Cost Lens", y:277, size:28, weight:.bold, ink:0x15171B)
     label("Drag Cost Lens into Applications, then open it from there.", y:246,
-          size:15, weight:.regular, ink:0x375D5A)
+          size:15, weight:.regular, ink:0x454C5B)
     let arrow = NSBezierPath()
     arrow.move(to:NSPoint(x:277,y:164))
     arrow.line(to:NSPoint(x:343,y:164))
@@ -89,9 +89,9 @@ func background() {
     arrow.lineWidth = 5
     arrow.lineCapStyle = .round
     arrow.lineJoinStyle = .round
-    color(0x07877B).setStroke()
+    color(0x1257C7).setStroke()
     arrow.stroke()
-    label("Look for Cost Lens in your Mac’s menu bar.",y:29,size:13,weight:.medium,ink:0x386462)
+    label("Look for Cost Lens in your Mac’s menu bar.",y:29,size:13,weight:.medium,ink:0x454C5B)
 }
 if CommandLine.arguments.contains("--dmg") {
     for scale in [1,2] {

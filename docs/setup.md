@@ -65,7 +65,7 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 **One panel, one screen at a time.** Setup, sync, comparisons and usage details open in place. Choose **Back** or press **Esc** to return. Your selected period stays in place. Back leaves an unfinished plan unchanged. Click the menu bar icon again to close the panel.
 
-Click the bubble to see **Weekly allowance**, the next reset and available saved resets. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
+Click the bubble to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to check the usage page for your plan. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
 
 Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Open **Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
 
@@ -73,7 +73,7 @@ Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan
 
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, weekly reading, saved resets, refresh arrow and Quit button"></p>
 
-Select **Last 30 days**, then **Account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Back** to return to your selected period.
+Select **Last 30 days**, then **ChatGPT account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Back** to return to your selected period.
 
 Choose **Compare API costs** to [try Fast, web search, voice, image output or a ChatGPT export](coverage.md#compare-api-costs). You can use the comparison on a Mac without any phone software.
 
@@ -85,7 +85,7 @@ Choose **Compare API costs** to [try Fast, web search, voice, image output or a 
 | `…` or `—` beside the bubble | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
 | A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and hover over the percentage to check the time. **Last local record** is historical. |
 | No estimate for these dates | Check the dates and refresh. With weekly checks on, verify the Codex sign-in and workspace. An unavailable account can temporarily hide local Codex records even when Hermes records appear. [Check coverage and missing records](coverage.md#api-estimates). |
-| **This cycle** and **Last 30 days** look similar | Compare the start dates. Only the extra days change the difference. Check **Account activity** for those dates and **Models and pricing** for any estimated history. |
+| **This cycle** and **Last 30 days** look similar | Compare the start dates. Only the extra days change the difference. Check **ChatGPT account activity** for those dates and **Models and pricing** for any estimated history. |
 | **Save plan** is unavailable | Choose a renewal day and enter a positive USD amount with up to two decimal places. For a linked Mac, edit the plan on the primary Mac. |
 | No account activity for today | Leave weekly checks on, switch to **Last 30 days** and click the refresh arrow. OpenAI can omit dates or the entire daily report. The live balance works independently. |
 | A second Mac or Hermes is missing | [Check both Macs](sync.md#troubleshooting) or [verify a new Hermes request](../hermes/README.md#check-it-worked). |

@@ -83,7 +83,7 @@ In the example above, Fast costs $0.1328 instead of $0.0664. Add two comparable 
 | --- | --- | --- |
 | Published rates | The weekly check compares 8 rates per model for each speed against [OpenAI’s tables](https://developers.openai.com/api/docs/pricing.md), plus search, live voice and image output. | A release keeps its bundled prices until updated. Historical periods use the same table. |
 | Calculation | Tests cover independent examples, all supported effort settings, missing details, repeat counters, cache arithmetic, long requests and rounding. | An API client might send different context, get different cache hits or make more calls. |
-| Coverage | **Account activity** shows the reported daily totals. **Models and pricing** identifies the amount estimated from that history. | OpenAI can omit days, use different day boundaries or count different products. |
+| Coverage | **ChatGPT account activity** shows the reported daily totals. **Models and pricing** identifies the amount estimated from that history. | OpenAI can omit days, use different day boundaries or count different products. |
 
 **Assumptions.** The calculation assumes 30-minute retention for reported cache writes. Missing write counts are treated as zero. Different retention, unreported speeds, other service tiers, tools, media charges, automatic reviews and taxes can change actual costs.
 

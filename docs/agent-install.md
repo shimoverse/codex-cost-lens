@@ -5,7 +5,7 @@ Use ChatGPT, Cowork, Hermes or another agent with permission to operate your Mac
 ## Copy this request
 
 ```text
-Install or update Codex Cost Lens on this Mac using
+Install or update Cost Lens on this Mac using
 https://github.com/shimoverse/codex-cost-lens/blob/main/docs/agent-install.md
 Verify the signed release and preserve my settings. On first launch, use this Mac only,
 enable weekly checks and use the last 30 days. Leave sign-in and system prompts to me.

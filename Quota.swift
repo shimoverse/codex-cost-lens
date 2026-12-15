@@ -12,7 +12,7 @@ struct QuotaDisplay {
             percentage = nil
             title = online && checking ? "…" : "—"
             let status = !online ? "online check off" : checking ? "checking" : "unavailable"
-            accessibility = "Cost Lens, weekly Codex allowance " + status
+            accessibility = "Cost Lens, weekly Codex allowance on your ChatGPT plan, " + status
             return
         }
         let value = weekly.remaining
@@ -22,6 +22,6 @@ struct QuotaDisplay {
         else { number = value.formatted(.number.precision(.fractionLength(0...1))) }
         title = number + "%"
         percentage = title
-        accessibility = "Cost Lens, " + number + " percent of weekly Codex allowance remaining"
+        accessibility = "Cost Lens, " + number + " percent of weekly Codex allowance remaining on your ChatGPT plan"
     }
 }

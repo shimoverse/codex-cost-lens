@@ -1,12 +1,12 @@
-# Codex Cost Lens
+# Cost Lens
 
-**See how much of your weekly allowance is left.** Click the percentage in your Mac’s menu bar to see when it resets and compare your ChatGPT subscription with an estimate at API rates.
+**See how much of your weekly Codex allowance is left.** Cost Lens is an independent Mac menu bar app. Click the percentage to check when your allowance resets and compare your ChatGPT plan with estimated costs at OpenAI API rates.
 
 [![Download Cost Lens for Mac](docs/download.svg)](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg)
 
 **Apple silicon · macOS 26 or newer** · [Setup with screenshots](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
 
-This guide covers **0.10.4**. Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
+This guide covers **0.10.5**. Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
 
 ## Will it count my usage?
 
@@ -16,7 +16,7 @@ Cost Lens runs on a Mac. You can keep using ChatGPT on your phone or in a browse
 | --- | --- |
 | **Weekly % left** | The balance your signed-in Codex account reports. On plans with [shared limits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits), eligible phone, web and other device activity can lower it. |
 | **API estimate in USD** | Recorded Codex and ChatGPT Work requests on this Mac, [connected Macs](docs/sync.md) and optionally [Hermes](hermes/README.md). **≈** means the estimate also includes [account history](docs/methodology.md#account-history) for past days. |
-| **[Account activity](docs/coverage.md#account-activity)** | See the total tokens OpenAI reported for your account and a breakdown by day. |
+| **[ChatGPT account activity](docs/coverage.md#account-activity)** | See the total tokens OpenAI reported for your account and a breakdown by day. |
 | **[Compare API costs](docs/coverage.md#compare-api-costs)** | Compare Standard with Fast and try search, voice and image costs. Estimate visible chat text separately from a ChatGPT export. |
 
 For example, generating an image on your iPhone can lower a shared allowance while the estimate stays the same. Cost Lens checks the balance while it runs. Opening ChatGPT on the web doesn’t import earlier chats or trigger a refresh.
@@ -31,7 +31,7 @@ For example, generating an image on your iPhone can lower a shared allowance whi
 4. Click the `>_` bubble in the menu bar to see your weekly balance and estimated API cost. Open **Models and pricing** for the breakdown.
 
 <p align="center"><img src="docs/menu-bar.png" width="150" alt="Cost Lens chat bubble with 65% remaining in light and dark menu bars"></p>
-<p align="center"><img src="docs/menu.png" width="368" alt="Weekly allowance and saved resets above the period selector, dates and API estimate"></p>
+<p align="center"><img src="docs/menu.png" width="346" alt="Light mode with the weekly Codex allowance, ChatGPT usage link and estimate at OpenAI API rates"> <img src="docs/menu-dark.png" width="346" alt="Cost Lens menu in dark mode showing the same sample allowance and API estimate"></p>
 
 *Screenshots use sample data.* A dash means a reading is missing or switched off. A separate five-hour limit can still apply when weekly allowance remains. [Troubleshoot a missing or different balance](docs/setup.md#troubleshooting).
 
@@ -39,7 +39,7 @@ For example, generating an image on your iPhone can lower a shared allowance whi
 
 **Does refreshing use AI tokens?** No. Cost Lens scans existing records about once a minute and calculates prices on your Mac. Online checks read your account balance and usage history without starting an AI request. [How often each number updates](docs/coverage.md#api-estimates).
 
-**Which days were busiest?** Choose **Last 30 days → Account activity**. Token and request counts use **K** for thousands, **M** for millions and **B** for billions. Hover over a count to see the full value. Dollar totals show the full amount, including cents.
+**Which days were busiest?** Choose **Last 30 days → ChatGPT account activity**. Token and request counts use **K** for thousands, **M** for millions and **B** for billions. Hover over a count to see the full value. Dollar totals show the full amount, including cents.
 
 ## Using more than one Mac?
 
@@ -72,7 +72,7 @@ Choose **Compare API costs** for a side-by-side estimate. Try service speeds, ch
 Copy this into ChatGPT, Cowork, Hermes or another agent with permission to operate your Mac. A browser-only assistant can guide you through the steps.
 
 ```text
-Install or update Codex Cost Lens on this Mac using
+Install or update Cost Lens on this Mac using
 https://github.com/shimoverse/codex-cost-lens/blob/main/docs/agent-install.md
 Verify the signed release and preserve my settings. On first launch, use this Mac only,
 enable weekly checks and use the last 30 days. Leave sign-in and system prompts to me.

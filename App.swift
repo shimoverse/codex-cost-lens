@@ -13,10 +13,20 @@ func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shorte
 func days(_ n: Int) -> String { "\(n) active " + (n == 1 ? "day" : "days") }
 let accent = Color(nsColor: NSColor(name: nil) { appearance in
     if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
-        return NSColor(srgbRed: 0.29, green: 0.83, blue: 0.79, alpha: 1)
+        return NSColor(srgbRed: 0.50, green: 0.73, blue: 1.00, alpha: 1)
     }
-    return NSColor(srgbRed: 0.02, green: 0.43, blue: 0.41, alpha: 1)
+    return NSColor(srgbRed: 0.07, green: 0.34, blue: 0.78, alpha: 1)
 })
+
+struct CostLensTitle: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(nsImage: MenuQuotaLabel.icon).renderingMode(.template)
+                .foregroundStyle(accent).accessibilityHidden(true)
+            Text("Cost Lens").font(.system(size: 15, weight: .semibold))
+        }
+    }
+}
 
 @MainActor final class Meter: ObservableObject {
     @Published var snapshot: Snapshot?
@@ -392,8 +402,8 @@ struct Allowance: View {
     @ObservedObject var meter: Meter
     let now: Date
     private var usageLink: some View {
-        Link("ChatGPT usage ↗", destination: URL(string: "https://chatgpt.com/settings/usage")!)
-            .font(.callout).accessibilityLabel("Open ChatGPT usage")
+        Link("View in ChatGPT ↗", destination: URL(string: "https://chatgpt.com/settings/usage")!)
+            .font(.callout.weight(.medium)).foregroundStyle(accent).accessibilityLabel("Open ChatGPT usage")
     }
 
     var body: some View {
@@ -402,11 +412,11 @@ struct Allowance: View {
             let quota = meter.quota(at: now)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Weekly allowance").font(.headline)
+                    Text("Weekly Codex allowance").font(.headline)
                     Spacer()
                     if let left = quota.percentage, let weekly = live?.weekly {
                         let checked = "Codex checked " + stamp(weekly.recorded) + " at " + time(weekly.recorded)
-                        Text(left + " left").font(.system(size: 20, weight: .semibold, design: .rounded))
+                        Text(left + " left").font(.system(size: 20, weight: .semibold))
                             .monospacedDigit().foregroundStyle(accent)
                             .help(checked).accessibilityLabel(quota.accessibility + ". " + checked)
                     } else {
@@ -416,7 +426,7 @@ struct Allowance: View {
                 if quota.percentage != nil, let weekly = live?.weekly {
                     GeometryReader { box in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(accent.opacity(0.13))
+                            Capsule().fill(Color.secondary.opacity(0.19))
                             Capsule().fill(accent).frame(width: box.size.width * min(1, max(0, weekly.remaining / 100)))
                         }
                     }.frame(height: 6).accessibilityHidden(true)
@@ -444,11 +454,11 @@ struct Allowance: View {
                     Text("Next expiry " + stamp(expiry) + " at " + time(expiry)).font(.caption).foregroundStyle(.secondary)
                 }
             }.fixedSize(horizontal: false, vertical: true)
-                .padding(12).background(accent.opacity(0.065), in: RoundedRectangle(cornerRadius: 10))
+                .padding(13).background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 14))
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Weekly checks off").foregroundStyle(.secondary)
+                    Text("Weekly Codex checks off").foregroundStyle(.secondary)
                     Spacer()
                     usageLink
                 }.font(.callout)
@@ -506,7 +516,7 @@ struct ActivityDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Account activity").font(.headline)
+                Text("ChatGPT account activity").font(.headline)
                 Spacer()
                 Text(range(period)).font(.callout).foregroundStyle(.secondary)
             }
@@ -696,23 +706,20 @@ struct Panel: View {
     private var index: Int { selection.rawValue }
 
     private var periodSelector: some View {
-        let fill = colorScheme == .dark ? Color.white.opacity(0.2) : Color.white
+        let selectedText = colorScheme == .dark ? Color.black : Color.white
         return HStack(spacing: 2) {
             ForEach(MenuPeriod.choices(plan: meter.plan), id: \.self) { option in
                 let chosen = selection == option
                 Button { selected = option } label: {
                     Text(option.label).font(.callout.weight(chosen ? .semibold : .regular))
-                        .frame(maxWidth: .infinity, minHeight: 24)
-                        .background(chosen ? fill : Color.clear, in: RoundedRectangle(cornerRadius: 5))
-                        .overlay {
-                            if chosen && contrast == .increased {
-                                RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary)
-                            }
-                        }
+                        .foregroundStyle(chosen ? selectedText : Color.primary)
+                        .frame(maxWidth: .infinity, minHeight: 26)
+                        .background(chosen ? Color.primary : Color.clear, in: Capsule())
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityAddTraits(chosen ? [.isSelected] : [])
             }
-        }.padding(3).background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+        }.padding(3).background(Color.secondary.opacity(0.12), in: Capsule())
+            .overlay { if contrast == .increased { Capsule().strokeBorder(Color.primary) } }
             .accessibilityElement(children: .contain).accessibilityLabel("Estimate period")
     }
 
@@ -745,14 +752,14 @@ struct Panel: View {
             periodSelector
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(selection == .current ? "API estimate so far" : past ? "Past cycle API estimate" : "API estimate")
+                    Text(past ? "Past cycle API estimate" : "Estimate at OpenAI API rates")
                         .font(.headline)
                     Spacer()
                     Text(range(p)).foregroundStyle(.secondary).font(.callout)
                 }
                 HStack(alignment: .firstTextBaseline) {
                     if p.hasEstimate {
-                        Text(p.estimateLabel).font(.system(size: 31, weight: .semibold, design: .rounded))
+                        Text(p.estimateLabel).font(.system(size: 31, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.6)
                             .fullValue(p.estimateDescription)
                     } else {
@@ -792,7 +799,7 @@ struct Panel: View {
             if meter.online {
                 Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .accountActivity); navigation.path.open(.activity) } label: {
                     HStack {
-                        Text("Account activity").fontWeight(.medium)
+                        Text("ChatGPT account activity").fontWeight(.medium)
                         Spacer()
                         Text("Daily tokens").font(.callout).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.caption)
@@ -868,7 +875,7 @@ struct Panel: View {
                     BackButton { navigation.path.back() }
                     Spacer()
                 } else {
-                    Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent)
+                    CostLensTitle()
                     Spacer()
                     Button(meter.cloud.committed ? "Google sync" : meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action: openSync)
                         .controlSize(.small)

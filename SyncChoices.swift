@@ -53,12 +53,12 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 if !firstRun { BackButton(action: close) }
-                else { Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent) }
+                else { CostLensTitle() }
                 Spacer()
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(firstRun ? "One Mac or several?" : "Sync Macs").font(.title.bold())
-                Text(firstRun ? "Check your weekly allowance and estimated API cost."
+                Text(firstRun ? "Track your ChatGPT plan’s weekly Codex allowance and estimate costs at OpenAI API rates."
                      : "Use the same ChatGPT account and workspace on each Mac.")
                     .foregroundStyle(.secondary)
             }
