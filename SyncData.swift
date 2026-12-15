@@ -130,8 +130,11 @@ struct SyncBatch: Codable {
         else { throw SyncFailure.invalid }
         if let extra = copy.details, data.count + extra.count > Self.limit ||
             extra.count != data.count / Self.width * Self.detailWidth { copy.details = nil }
-        guard data.count + (copy.details?.count ?? 0) + (copy.speeds?.count ?? 0)
-                + (copy.actions?.count ?? 0) <= Self.limit else { throw SyncFailure.oversized }
+        var payloadBytes = data.count
+        payloadBytes += copy.details?.count ?? 0
+        payloadBytes += copy.speeds?.count ?? 0
+        payloadBytes += copy.actions?.count ?? 0
+        guard payloadBytes <= Self.limit else { throw SyncFailure.oversized }
         if let tiers = copy.speeds {
             guard tiers.count == data.count / Self.width,
                   tiers.allSatisfy({ ServedSpeed(rawValue: $0) != nil }) else { throw SyncFailure.invalid }
