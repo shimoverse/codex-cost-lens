@@ -203,7 +203,9 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         if let reading=base.weekly {assert(!reading.valid(at:reading.resets))}
         let w=base.windows(1)
         assert(w[0].requests==2 && w[0].unknown==1)
-        assert(abs(w[0].total-((700*8.0+300*0.40+100*40)+(700*2.0+300*0.10+100*10))/1e6)<1e-9,"Cached input or output double counted")
+        let astra = (700.0 * 8 + 300.0 * 0.40 + 100.0 * 40) / 1e6
+        let sol = (700.0 * 2 + 300.0 * 0.10 + 100.0 * 10) / 1e6
+        assert(abs(w[0].total - (astra + sol)) < 1e-9, "Cached input or output double counted")
         assert(s.scan(root:dir).events==base.events)
         let nextFile=dir.appendingPathComponent("next")
         try FileManager.default.copyItem(at:nextFile,to:dir.appendingPathComponent("sessions/rollout-new.jsonl"))
