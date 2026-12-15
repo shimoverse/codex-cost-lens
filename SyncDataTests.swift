@@ -57,6 +57,33 @@ func testSyncData(_ directory: URL) throws {
     assert(replay.events.count == 1 && replay.windows(1)[4].total == a.windows(1)[4].total)
     assert(replay.events[0].counts.cache_write_input_tokens == 10)
 
+    // Old and new clients keep the same baseline bytes, price and request ID.
+    var priced = event
+    priced.effort = .xhigh
+    priced.reasoningTokens = 55
+    let enriched = try SyncBatch(Snapshot(events:[priced], date:now), device:peer, scope:owner, includeHermes:false)
+    assert(enriched.version == copy.version && enriched.cacheVersion != copy.cacheVersion)
+    assert(enriched.details?.count == 5 && enriched.bytes == copy.bytes)
+    let upgrade = enriched.sending(ifNewTo: copy.cacheVersion)
+    assert(upgrade.bytes == nil && upgrade.details != nil)
+    let upgraded = try upgrade.restored(from: copy)
+    let unchanged = enriched.sending(ifNewTo: upgraded.cacheVersion)
+    assert(unchanged.bytes == nil && unchanged.details == nil)
+    let cached = try unchanged.restored(from: upgraded)
+    let tracked = try SyncBatch.combined([first, cached], now: now, weekly: nil).windows(1)[4]
+    assert(tracked.requests == 1 && tracked.total == replay.windows(1)[4].total)
+    assert(tracked.efforts[.xhigh]?.reasoningTokens == 55)
+    assert(replay.windows(1)[4].efforts[.unreported]?.reported == 0)
+    var broken = enriched
+    for data in [Data([1,2]), Data([255,0,0,0,81])] {
+        broken.details = data
+        let safe = try broken.restored(from: nil).events()
+        assert(safe.count == 1 && safe[0].validReasoning == nil && safe[0].effort == .unreported)
+    }
+    let serialized = try PropertyListEncoder().encode(enriched)
+    let roundTrip = try PropertyListDecoder().decode(SyncBatch.self, from: serialized)
+    assert(roundTrip.details == enriched.details && roundTrip.cacheVersion == enriched.cacheVersion)
+
     // Different people, workspaces and unverified sessions are excluded. A separate
     // turn with the very same timestamp and token counts is still a separate call.
     func legacy(_ id: String) -> String {

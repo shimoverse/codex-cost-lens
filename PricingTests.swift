@@ -71,6 +71,53 @@ func testPricing() throws {
     precondition(bill.writes.tokens == 3000 && bill.output.tokens == 2250)
     expect(bill.total, 0.1992)
     expect(period.bills.values.reduce(0) { $0 + $1.total }, period.total)
+    precondition(period.efforts.count == 2 && period.efforts[.low]?.requests == 2)
+    expect(period.efforts[.low]?.total, 0.1328)
+    expect(period.efforts[.low]?.reasoningCost, 0.044)
+    expect(period.efforts[.high]?.total, 0.083)
+    expect(period.efforts[.high]?.reasoningTokens, 1100)
+    expect(period.efforts[.high]?.reasoningCost, 0.0275) // 550 each at $40 and $10 per million
+    expect(period.efforts.values.reduce(0) { $0 + $1.total }, period.total)
+
+    // Every label, including missing and unrecognized ones, leaves the same
+    // long-context request at the same price. Reasoning uses the long output rate.
+    let labels: [(String?, ReasoningEffort)] = [("none",.off), ("minimal",.minimal), ("low",.low),
+        ("medium",.medium), ("high",.high), ("xhigh",.xhigh), ("extra-high",.xhigh),
+        ("max",.max), ("unsupported",.unreported), (nil,.unreported)]
+    for (name, level) in labels {
+        precondition(ReasoningEffort(name) == level)
+        var one = Period(from: now, to: now.addingTimeInterval(60))
+        one.add(Event(date: now, model: astra, counts: counts(272_001, 200_000, 1_000, 2_000),
+                      cumulative: 274_001, effort: level, reasoningTokens: 1000), calendar: .billing)
+        expect(one.total, 1.436016)
+        expect(one.efforts[level]?.total, one.total)
+        expect(one.efforts[level]?.reasoningCost, 0.06)
+    }
+
+    // A new turn clears the previous label. A per-request override lasts one call.
+    // Bad optional data never drops a valid bill or fabricates a zero reading.
+    func detail(_ n: Int, _ raw: String) -> String {
+        usage(n).replacingOccurrences(of: #""reasoning_output_tokens":550"#, with: raw)
+    }
+    let missing = context("b", "medium").replacingOccurrences(of: #","effort":"medium""#, with: "")
+    let partial = [context("a", "xhigh"), usage(1), detail(2, #""reasoning_output_tokens":751"#),
+        missing, detail(3, #""reasoning_output_tokens":"bad""#),
+        detail(4, #""reasoning_output_tokens":0"#).replacingOccurrences(of: #""info":"#, with: #""reasoning_effort":"max","info":"#),
+        detail(5, #""other":550"#), context("c", "unsupported"), detail(6, #""reasoning_output_tokens":-1"#)]
+    try (partial.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+    let coverage = Scanner().scan(root: root).windows(1)[4]
+    precondition(coverage.requests == 6 && coverage.efforts[.xhigh]?.reported == 1)
+    precondition(coverage.efforts[.max]?.reported == 1 && coverage.efforts[.max]?.reasoningTokens == 0)
+    precondition(coverage.efforts[.unreported]?.requests == 3 && coverage.efforts[.unreported]?.reported == 0)
+    expect(coverage.efforts[.xhigh]?.reasoningCost, 0.022)
+    expect(coverage.total, 0.3984)
+    let duplicate = sessions.appendingPathComponent("rollout-copy.jsonl")
+    let copied = [context("a", "unknown"), detail(1, #""other":550"#)]
+    try (copied.joined(separator: "\n") + "\n").write(to: duplicate, atomically: true, encoding: .utf8)
+    let deduped = Scanner().scan(root: root).windows(1)[4]
+    expect(deduped.total, coverage.total)
+    expect(deduped.efforts[.xhigh]?.reasoningCost, 0.022)
+    try fm.removeItem(at: duplicate)
 
     // A late token_count key, a replay with a new timestamp and a counter
     // jump. Only three known requests should contribute to this subtotal.

@@ -9,6 +9,10 @@ enum Hermes {
         let model: String
         let prompt, cached, writes, output: Int
     }
+    private struct Detail: Decodable {
+        let effort: String?
+        let reasoning: Int?
+    }
 
     static let directory = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Cost Lens/Hermes", isDirectory: true)
@@ -39,9 +43,11 @@ enum Hermes {
                 let counts = Counts(input_tokens: item.prompt, cached_input_tokens: item.cached,
                                     cache_write_input_tokens: item.writes, output_tokens: item.output,
                                     total_tokens: item.prompt + item.output)
+                let detail = try? decoder.decode(Detail.self, from: line)
                 events.append(Event(date: Date(timeIntervalSince1970: item.ended),
                                     model: prices[item.model] != nil ? item.model : "unknown", counts: counts,
-                                    cumulative: item.prompt + item.output, identity: item.id, hermes: true))
+                                    cumulative: item.prompt + item.output, identity: item.id, hermes: true,
+                                    effort: ReasoningEffort(detail?.effort), reasoningTokens: detail?.reasoning))
             }
         }
         return events

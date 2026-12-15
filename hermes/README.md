@@ -38,12 +38,15 @@ Look for a new or updated `usage-YYYY-MM-DD.jsonl` file. The date uses UTC. Clic
 
 ## Coverage
 
+- Plug-in 1.1 records a recognized `reasoning_effort` and a valid `usage.reasoning_tokens` count when Hermes supplies them. Older records and requests without an effort label appear under **Unreported**. They still contribute their full price when the model and counts are supported.
+- Updating the app leaves installed plug-ins alone. To update an unmodified plug-in, back up its folder outside the plug-ins directory, replace it with the bundled `Contents/Resources/cost-lens` folder, then restart Hermes and its gateway when idle. Preserve any local edits. The new fields apply to future requests.
+
 - The plug-in uses Hermes [request events](https://hermesagent.com/docs/developer-guide/observer-hooks) and [auxiliary events](https://hermesagent.com/docs/user-guide/features/hooks). It requires `openai-codex` with `codex_responses` at `https://chatgpt.com/backend-api/codex`, a request ID, an end time and a complete token breakdown.
 - If no file appears, check that the correct profile and gateway restarted, then confirm that your Hermes version provides those events. Older activity, failed requests, incomplete or combined counts, API-key providers and proxies are excluded.
 - Codex app-server work uses the regular Codex session reader. Unknown models remain unpriced and are skipped during sync. A subscription request can have a positive API estimate even when Hermes shows no charge.
 
 ## Privacy and removal
 
-[Hermes plug-ins](https://hermesagent.com/docs/user-guide/features/plugins) run inside Hermes. This one makes no network requests. It saves request time, model category, token counts and a hash of the request ID. Prompts, responses, credentials, account details and original request IDs stay out of these files. Cost Lens reads up to 135 days. Files remain until removed.
+[Hermes plug-ins](https://hermesagent.com/docs/user-guide/features/plugins) run inside Hermes. This one makes no network requests. It saves request time, model category, token counts, an optional effort level and a hash of the request ID. Prompts, responses, credentials, account details and original request IDs stay out of these files. Cost Lens reads up to 135 days. Files remain until removed.
 
 To stop sharing, turn off **Include this Mac’s Hermes usage in sync**. To stop new records, run `hermes plugins disable cost-lens` and restart Hermes and its gateway. To erase local history, delete only the usage files in the folder above. Other Macs may retain earlier copies.

@@ -6,9 +6,21 @@
 
 ## Check your own estimate
 
-Choose a period, then open **Models and pricing**. Each card groups requests by model and context tier and shows the token counts, rates per million tokens and costs. The total at the top is rounded to cents. The image uses sample data.
+Choose a period, then open **Models and pricing → By model**. Each card groups requests by model and context tier and shows the token counts, rates per million tokens and costs. The total at the top is rounded to cents. Both screenshots use sample data.
 
 <p align="center"><img src="pricing.png" width="368" alt="Sample receipt showing request count and prices for regular input, cache reads, cache writes and output"></p>
+
+## What does higher effort cost?
+
+Choose **By effort** to see where your estimate went. For each level, Cost Lens adds up the full prices of its requests and divides by the request count to show an average. Both views use the same requests and the same total.
+
+<p align="center"><img src="effort.png" width="368" alt="Sample effort groups with full cost, request count, average and included reasoning cost"></p>
+
+[OpenAI bills reasoning tokens at the output rate](https://developers.openai.com/api/docs/guides/reasoning). The [GPT-6.3 Astra model page](https://developers.openai.com/api/docs/models/gpt-6.3-astra) lists effort settings and token rates. Higher effort can change the number of tokens or requests used. Cost Lens prices those changes directly. It never adds a second fee for the effort label.
+
+**Why a fixed multiplier would mislead.** In a [community comparison of 26 GPT-5.5 coding tasks](https://www.reddit.com/r/codex/comments/1t7dqnc/gpt55_low_vs_medium_vs_high_vs_xhigh_the/), average cost per task rose from $4.49 on High to $9.77 on Extra High. The median went from $3.99 to $6.39. Even within that test, the ratio depends on which statistic you use. Those results reflect a particular model and workload. Your requests can differ in model, task, context and cache use. An average per request cannot predict the savings from switching a task to Low.
+
+**What gets counted.** An explicit request setting takes precedence over its turn’s effort. Cost Lens groups missing or unknown settings under **Unreported**. A reported setting of **None** stays separate. The reasoning line uses only valid `reasoning_output_tokens` within the recorded output, at the request’s own output rate. The app shows how many requests supplied a count when coverage is partial. Missing counts leave the full output cost intact.
 
 ## What happens after one prompt?
 
@@ -17,7 +29,7 @@ A single prompt may lead to several model requests. Each request can include ear
 1. For supported local Codex and Work sessions, the [reader](../Read.c) looks for session metadata, turn context and token-count events. It does not estimate tokens from conversation text. The [optional Hermes plug-in](../hermes/README.md) supplies normalized counts for supported direct requests.
 2. Cost Lens reads the model from the event or its turn context. It prices the latest request counts (`last_token_usage`). The cumulative counter (`total_token_usage`) helps detect repeats and gaps. Adding cumulative totals would count earlier work again.
 3. It separates regular input, cached reads, reported cache writes and output. [Reasoning tokens are included in output](https://developers.openai.com/api/docs/guides/reasoning). Higher effort may increase tokens or calls. There is no independent effort surcharge in this Standard-rate calculation.
-4. It applies the rates **to each request** before grouping by model. It sums unrounded costs for the selected dates and rounds the displayed total. [Paired Macs](sync.md) deduplicate matching request identifiers.
+4. It applies the rates **to each request** before grouping by model or effort. It sums unrounded costs for the selected dates and rounds the displayed total. [Paired Macs](sync.md) deduplicate matching request identifiers.
 
 ## A worked example
 
@@ -33,6 +45,8 @@ Consider one [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6
 
 Each line costs `tokens × rate ÷ 1,000,000`. Regular input is `10,000 − 6,000 − 1,000 = 3,000`. A cache write replaces the regular charge on that token. [OpenAI explains cache pricing](https://developers.openai.com/api/docs/guides/prompt-caching).
 
+If the request ran on High, **High** receives $0.0664. Of that amount, `550 × $40 ÷ 1,000,000 = $0.022` went to reasoning. The other 200 output tokens cost $0.008. Together they account for the $0.030 output line. See the [OpenAI Developer Community billing discussion](https://community.openai.com/t/how-are-reasoning-tokens-cached-tokens-input-tokens-and-output-tokens-counted-for-billing/1386849) for another example.
+
 At [GPT-6.2 Sol rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol), the same counts cost **$0.0166**. Both examples are tested with hand-calculated expected values.
 
 For the supported models, **more than 272,000 input tokens in one request** doubles the input and cache rates and multiplies output rates by 1.5 for the entire request. The limit is tested at both 272,000 and 272,001 tokens. A session with multiple smaller requests can exceed 272,000 total tokens without triggering that tier.
@@ -42,7 +56,7 @@ For the supported models, **more than 272,000 input tokens in one request** doub
 | Check | What it establishes | What remains uncertain |
 | --- | --- | --- |
 | Published rates | The weekly check compares 8 rates per supported model against [OpenAI’s Standard table](https://developers.openai.com/api/docs/pricing.md). | A release keeps its bundled prices until updated. Historical periods use the same table. |
-| Calculation | Tests cover independent examples, two effort settings, repeat counters, cache arithmetic, long requests and rounding. | An API client might send different context, get different cache hits or make more calls. |
+| Calculation | Tests cover independent examples, all supported effort settings, missing details, repeat counters, cache arithmetic, long requests and rounding. | An API client might send different context, get different cache hits or make more calls. |
 | Coverage | **Account activity** compares reported tokens with priced records on matching dates. | OpenAI can omit days, use different day boundaries or count different products. The matched share is a ratio of totals, never an accuracy score. |
 
 **Assumptions.** The calculation uses Standard rates and assumes 30-minute retention for reported cache writes. Missing write counts are treated as zero. Different retention, Fast or other service tiers, tools, media charges, automatic reviews and taxes can change actual costs.

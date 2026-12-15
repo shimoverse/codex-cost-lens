@@ -498,6 +498,7 @@ struct ActivityDetails: View {
 struct PricingDetails: View {
     let period: Period
     let partial: Bool
+    @Binding var byEffort: Bool
 
     private func amount(_ value: Double) -> String {
         value.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US"))
@@ -516,18 +517,37 @@ struct PricingDetails: View {
         }.font(.callout)
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+    private func effortCard(_ level: ReasoningEffort, _ usage: EffortUsage) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text("Models and pricing").font(.headline)
+                Text(level.title).fontWeight(.semibold)
                 Spacer()
-                Text(period.available ? usd(period.total) : "—").font(.headline)
+                Text(amount(usage.total)).fontWeight(.medium).monospacedDigit()
+            }.foregroundStyle(accent)
+            let count = usage.requests.formatted() + (usage.requests == 1 ? " request" : " requests")
+            let average = usage.total / Double(usage.requests)
+            Text(count + " · " + (average < 0.01 ? amount(average) : usd(average)) + " avg. per request")
+                .font(.callout)
+            if usage.reported > 0 {
+                Text(usage.reasoningTokens.formatted() + (usage.reasoningTokens == 1 ? " reasoning token" : " reasoning tokens") + " · " + amount(usage.reasoningCost) + " included")
+                    .font(.callout).foregroundStyle(.secondary)
+                if usage.reported < usage.requests {
+                    Text("Reasoning reported for \(usage.reported) of \(usage.requests) requests.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Reasoning token count unavailable").font(.callout).foregroundStyle(.secondary)
             }
-            Text(range(period) + " · " + String(period.requests) + (period.requests == 1 ? " priced request" : " priced requests"))
-                .font(.callout).foregroundStyle(.secondary)
-            if partial || period.unknown > 0 {
-                Text("Partial estimate. Some records were skipped.").font(.callout).foregroundStyle(.orange)
+        }.fixedSize(horizontal: false, vertical: true)
+            .padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    @ViewBuilder private var rows: some View {
+        if byEffort {
+            ForEach(ReasoningEffort.allCases, id: \.self) { level in
+                if let usage = period.efforts[level] { effortCard(level, usage) }
             }
+        } else {
             ForEach(period.bills.keys.sorted(), id: \.self) { key in
                 if let bill = period.bills[key] {
                     VStack(alignment: .leading, spacing: 8) {
@@ -543,8 +563,40 @@ struct PricingDetails: View {
                     }.padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
                 }
             }
-            Text("Standard API prices · Dec 14, 2026. Long rates apply above 272,000 input tokens. Reasoning counts once. Extra tools and speed upgrades are excluded.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("Models and pricing").font(.headline)
+                Spacer()
+                Text(period.available ? usd(period.total) : "—").font(.headline)
+            }
+            Text(range(period) + " · " + String(period.requests) + (period.requests == 1 ? " priced request" : " priced requests"))
+                .font(.callout).foregroundStyle(.secondary)
+            if partial || period.unknown > 0 {
+                Text("Partial estimate. Some records were skipped.").font(.callout).foregroundStyle(.orange)
+            }
+            Picker("Group costs", selection: $byEffort) {
+                Text("By model").tag(false)
+                Text("By effort").tag(true)
+            }.labelsHidden().pickerStyle(.segmented)
+            if byEffort ? period.efforts.count > 3 : period.bills.count > 1 {
+                ScrollView { VStack(spacing: 9) { rows }.padding(.trailing, 6) }
+                    .frame(height: 310).id(byEffort)
+            } else { rows }
+            if byEffort {
+                Text("Higher effort can use more tokens. Reasoning is included at the output rate. Averages also depend on the model and task.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if period.efforts[.unreported] != nil {
+                    Text("Unreported includes requests without a known effort setting.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("Standard API prices · Dec 14, 2026. Long rates apply above 272,000 input tokens. Reasoning counts once. Extra tools and speed upgrades are excluded.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Link("How it’s calculated ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/methodology.md")!)
                 Spacer()
@@ -561,6 +613,7 @@ struct Panel: View {
     @State private var history = false
     @State var showingActivity = false
     @State var details = false
+    @State var byEffort = false
     @State private var selected: Int?
     var index: Int { selected ?? (meter.plan == nil ? 4 : 0) }
 
@@ -691,10 +744,7 @@ struct Panel: View {
                     }
                     #endif
                 } else if details {
-                    let pricing = PricingDetails(period: meter.periods[index], partial: snap.issues > 0)
-                    if meter.periods[index].bills.count > 1 {
-                        ScrollView { pricing }.frame(height: 475)
-                    } else { pricing }
+                    PricingDetails(period: meter.periods[index], partial: snap.issues > 0, byEffort: $byEffort)
                 } else { summary(snap, meter.periods) }
             } else { Text("Checking local usage…").padding(.vertical, 12) }
             Divider()

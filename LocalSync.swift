@@ -377,7 +377,7 @@ private struct Reply: Codable {
         _ = try check(ticket)
         let known = state?.sources.first { $0.device == peer }
         let salt = SymmetricKey(size:.bits256).withUnsafeBytes { Data($0) }
-        try await channel.send(Welcome(challenge:salt, owner:scopeProof(owner,salt,"primary"), known:known?.version))
+        try await channel.send(Welcome(challenge:salt, owner:scopeProof(owner,salt,"primary"), known:known?.cacheVersion))
         let update = try await channel.receive(Update.self, limit:SyncBatch.limit + 8192)
         _ = try check(ticket)
         guard scopeProof(owner,salt,"secondary") == update.owner, update.source.device == peer, update.known.count <= 5,
@@ -426,7 +426,7 @@ private struct Reply: Codable {
         guard welcome.challenge.count == 32, welcome.owner == scopeProof(owner,welcome.challenge,"primary")
         else { throw SyncFailure.differentAccount }
         let old = state?.sources ?? []
-        let known = Dictionary(uniqueKeysWithValues:old.map { ($0.device,$0.version) })
+        let known = Dictionary(uniqueKeysWithValues:old.map { ($0.device,$0.cacheVersion) })
         let batch = try await localBatch()
         _ = try check(ticket)
         try await channel.send(Update(owner:scopeProof(owner,welcome.challenge,"secondary"), source:batch.sending(ifNewTo:welcome.known), known:known))

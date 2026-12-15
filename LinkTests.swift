@@ -39,7 +39,7 @@ import Network
         let counts = Counts(input_tokens: 100_000, cached_input_tokens: 0, cache_write_input_tokens: 0,
                             output_tokens: 10_000, total_tokens: 110_000)
         return Event(date: stamp, model: "gpt-6.2-sol", counts: counts, cumulative: 110_000,
-                     identity: digest(key), owner: scope)
+                     identity: digest(key), owner: scope, effort: .medium, reasoningTokens: 1200)
     }
     let first = Snapshot(events: [event("shared"), event("first")])
     let second = Snapshot(events: [event("shared"), event("second")])
@@ -51,6 +51,7 @@ import Network
             if let combined = mac.combined, combined.events.count == requests {
                 let period = combined.windows(plan.day, calendar: state.calendar)[4]
                 assert(period.requests == requests && abs(period.total - 0.30 * Double(requests)) < 0.000001)
+                assert(period.efforts[.medium]?.reasoningTokens == Double(requests * 1200))
                 return
             }
             try await Task.sleep(nanoseconds: 10_000_000)

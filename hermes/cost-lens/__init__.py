@@ -41,6 +41,14 @@ def _observe(**event):
         day = datetime.fromtimestamp(ended, timezone.utc).date()
         record = dict(id=hashlib.sha256(request.encode()).hexdigest(), ended=ended,
                       model=model, prompt=prompt, cached=cached, writes=writes, output=output)
+        # These fields are optional and vary by Hermes version and route.
+        # Never inspect request bodies or infer effort from a token count.
+        effort = event.get("reasoning_effort", usage.get("reasoning_effort"))
+        if isinstance(effort, str) and effort in ("none", "minimal", "low", "medium", "high", "xhigh", "max"):
+            record["effort"] = effort
+        reasoning = usage.get("reasoning_tokens")
+        if type(reasoning) is int and 0 <= reasoning <= output:
+            record["reasoning"] = reasoning
         data = (json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n").encode()
         _ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
         if _ROOT.is_symlink() or _ROOT.parent.is_symlink():

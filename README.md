@@ -36,7 +36,9 @@ If you only use a browser or phone and want your balance, open [ChatGPT → Sett
 
 ## Can I check the math?
 
-Open **Models and pricing** to see the recorded requests, token counts, rates and charges by model. A single prompt can make several requests. Reasoning is already part of output. For a worked example, see [how Cost Lens calculates the estimate](docs/methodology.md).
+Choose a period and open **Models and pricing**. **By model** shows the token counts and rates. **By effort** shows the total and average cost per request for each recorded effort level, plus the reasoning cost already included. One prompt can make several requests. [See a worked example and the evidence behind the calculation](docs/methodology.md#what-does-higher-effort-cost).
+
+<p align="center"><img src="docs/effort.png" width="368" alt="Sample costs by reasoning effort, with totals, averages and included reasoning tokens"></p>
 
 [Weekly price checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) compare the bundled rates with OpenAI’s published Standard prices. The Mac uses the table shipped with your version. Missing activity can limit the estimate even when every rate matches.
 

@@ -182,7 +182,7 @@ import SwiftUI
                 Toggle("Check weekly allowance and sync", isOn:Binding(
                     get:{meter.online}, set:{meter.configure(nil,live:$0)}))
             } else {
-                Text("The Mac showing the code provides the billing plan. Paired Macs share usage counts, models and dates. Chats, credentials and invoices stay on this Mac.")
+                Text("The Mac showing the code provides the billing plan. Paired Macs share token counts, models, effort levels and dates. Chats, credentials and invoices stay on this Mac.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Divider()

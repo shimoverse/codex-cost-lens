@@ -1,5 +1,49 @@
 import Foundation
 
+// The numeric values also travel between paired Macs. Keep them stable.
+enum ReasoningEffort: UInt8, CaseIterable {
+    case off = 1, minimal = 2, low = 3, medium = 4, high = 5, xhigh = 6, max = 7, unreported = 0
+
+    init(_ name: String?) {
+        switch name?.lowercased() {
+        case "none": self = .off
+        case "minimal": self = .minimal
+        case "low": self = .low
+        case "medium": self = .medium
+        case "high": self = .high
+        case "xhigh", "extra_high", "extra-high", "extra high": self = .xhigh
+        case "max": self = .max
+        default: self = .unreported
+        }
+    }
+    var title: String {
+        switch self {
+        case .off: "None"
+        case .minimal: "Minimal"
+        case .low: "Low"
+        case .medium: "Medium"
+        case .high: "High"
+        case .xhigh: "Extra High"
+        case .max: "Max"
+        case .unreported: "Unreported"
+        }
+    }
+}
+
+struct EffortUsage {
+    var requests = 0, reported = 0
+    var total = 0.0, reasoningTokens = 0.0, reasoningCost = 0.0
+    mutating func add(_ bill: TokenBill, reasoning: Int?) {
+        requests += 1
+        total += bill.total
+        guard let reasoning else { return }
+        reported += 1
+        reasoningTokens += Double(reasoning)
+        // A share of the output line, priced at this request's model and context tier.
+        reasoningCost += Double(reasoning) * bill.output.rate / 1e6
+    }
+}
+
 // USD per million input, cached input and output tokens, Standard, 2026-12-14.
 // Source: https://developers.openai.com/api/docs/models/{model-id}
 let prices: [String: (Double, Double, Double)] = [
@@ -82,17 +126,31 @@ private struct Record: Decodable {
     let timestamp:String, type:String, payload: Payload
     struct Payload: Decodable {
         let model:String?, type:String?, info: Info?, limits:RateLimits?
-        enum CodingKeys:String,CodingKey { case model,type,info,rate_limits }
+        let effort: ReasoningEffort?
+        enum CodingKeys:String,CodingKey { case model,type,info,rate_limits,effort,reasoning_effort }
         init(from decoder:Decoder) throws {
             let fields=try decoder.container(keyedBy:CodingKeys.self)
             model=try fields.decodeIfPresent(String.self,forKey:.model)
             type=try fields.decodeIfPresent(String.self,forKey:.type)
             info=try fields.decodeIfPresent(Info.self,forKey:.info)
+            let key: CodingKeys = fields.contains(.effort) ? .effort : .reasoning_effort
+            effort = fields.contains(key) ? ReasoningEffort(try? fields.decode(String.self, forKey: key)) : nil
             // A change in the quota format must never drop the underlying token counts.
             limits=try? fields.decode(RateLimits.self,forKey:.rate_limits)
         }
     }
-    struct Info: Decodable {let total_token_usage:Counts?, last_token_usage:Counts?}
+    struct Info: Decodable {
+        let total_token_usage: Counts?, last_token_usage: Counts?, reasoning: Int?
+        enum Keys: CodingKey { case total_token_usage, last_token_usage, reasoning_output_tokens }
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Keys.self)
+            total_token_usage = try fields.decodeIfPresent(Counts.self, forKey: .total_token_usage)
+            last_token_usage = try fields.decodeIfPresent(Counts.self, forKey: .last_token_usage)
+            // An optional breakdown must never invalidate an otherwise priceable request.
+            let last = try? fields.nestedContainer(keyedBy: Keys.self, forKey: .last_token_usage)
+            reasoning = try? last?.decode(Int.self, forKey: .reasoning_output_tokens)
+        }
+    }
 }
 private struct Metadata: Decodable {
     struct Source: Decodable {
@@ -121,6 +179,24 @@ struct Event: Hashable {
     var identity = ""
     var hermes = false
     var owner: String? = nil
+    var effort: ReasoningEffort = .unreported
+    var reasoningTokens: Int? = nil
+    var validReasoning: Int? {
+        guard let n = reasoningTokens, n >= 0, n <= counts.output_tokens else { return nil }
+        return n
+    }
+    // Optional details can differ between two copies of the same request.
+    var billingKey: Self {
+        var key = self
+        key.effort = .unreported
+        key.reasoningTokens = nil
+        return key
+    }
+    mutating func fillDetails(from other: Self) {
+        guard model == other.model, counts == other.counts, hermes == other.hermes else { return }
+        if effort == .unreported { effort = other.effort }
+        if validReasoning == nil { reasoningTokens = other.validReasoning }
+    }
 }
 private final class Reader {
     let json=JSONDecoder()
@@ -130,6 +206,7 @@ private final class Reader {
     var latest:WeeklyUsage?
     var owner: String?
     var session = "", turn = ""
+    var effort = ReasoningEffort.unreported
     private struct Counter: Hashable { let turn: String, value: Counts }
     private var seen = Set<Counter>()
     init(_ cutoff:Date) {floor=cutoff; frac.formatOptions=[.withInternetDateTime,.withFractionalSeconds]}
@@ -137,6 +214,7 @@ private final class Reader {
         let data=Data(bytesNoCopy:UnsafeMutableRawPointer(mutating:bytes), count:n, deallocator:.none)
         guard let r=try? json.decode(Record.self, from:data) else {issue=true;return}
         if r.type=="session_meta" {
+            effort = .unreported
             let source = try? json.decode(Metadata.self, from:data).payload
             session = source?.id ?? source?.session_id ?? ""
             if source?.model_provider == "openai", source?.eligible == true {
@@ -146,6 +224,7 @@ private final class Reader {
         }
         if r.type=="turn_context" {
             model=r.payload.model ?? "unknown"
+            effort = r.payload.effort ?? .unreported
             turn = (try? json.decode(Metadata.self, from:data).payload.turn_id) ?? ""
             return
         }
@@ -169,7 +248,8 @@ private final class Reader {
         // A copied rollout keeps the original turn. Independent, equal-size calls must survive.
         let origin = turn.isEmpty ? session : turn
         let id = origin.isEmpty ? "" : digest("\(origin)|\(r.timestamp)|\(cumulative)")
-        events.append(Event(date:date,model:name,counts:last,cumulative:cumulative,identity:id,owner:owner))
+        events.append(Event(date:date,model:name,counts:last,cumulative:cumulative,identity:id,owner:owner,
+                            effort:r.payload.effort ?? effort, reasoningTokens:info.reasoning))
     }
     func read(_ file:URL) {
         let ptr=Unmanaged.passUnretained(self).toOpaque()
@@ -186,6 +266,7 @@ struct Period: Identifiable {
     var id:Date {from}
     var total=0.0, requests=0, unknown=0
     var bills = [String:TokenBill]()
+    var efforts = [ReasoningEffort:EffortUsage]()
     var active=Set<Date>(), models=[String:Double]()
     var available:Bool {requests>0}
     mutating func add(_ event:Event, calendar:Calendar) {
@@ -193,6 +274,7 @@ struct Period: Identifiable {
         guard let bill=event.counts.bill(event.model) else {unknown+=1;return}
         active.insert(calendar.startOfDay(for:event.date))
         total+=bill.total;requests+=1;models[event.model,default:0]+=bill.total
+        efforts[event.effort, default: EffortUsage()].add(bill, reasoning:event.validReasoning)
         let key = bill.key
         if bills[key] == nil { bills[key] = bill }
         else { bills[key]?.merge(bill) }
@@ -252,7 +334,7 @@ final class Scanner: @unchecked Sendable {
                 if files[id]==nil || n==id {files[id]=f}
             }
         }
-        var used=[URL:Entry](), all=Set<Event>()
+        var used=[URL:Entry](), all=[Event:Event]()
         var weekly:WeeklyUsage?
         for f in files.values {
             guard let attrs=try? f.resourceValues(forKeys:keys),let mtime=attrs.contentModificationDate,
@@ -268,10 +350,14 @@ final class Scanner: @unchecked Sendable {
                reading.recorded>(weekly?.recorded ?? .distantPast) {weekly=reading}
             used[f]=record
             if record.issue {errors+=1}
-            all.formUnion(record.events)
+            for event in record.events {
+                let key = event.billingKey
+                if all[key] == nil { all[key] = event }
+                else { all[key]?.fillDetails(from:event) }
+            }
         }
         cache=used
-        let ordered=all.sorted {
+        let ordered=all.values.sorted {
             if $0.date != $1.date {return $0.date < $1.date}
             if $0.model != $1.model {return $0.model < $1.model}
             if $0.cumulative != $1.cumulative {return $0.cumulative < $1.cumulative}

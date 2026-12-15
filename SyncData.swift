@@ -18,9 +18,18 @@ struct SyncBatch: Codable {
     let partial: Bool
     let version: Data
     var bytes: Data?
+    // Older Macs ignore this optional field. Preserve the original records and
+    // their digest. Each extra record is an effort code and one big-endian count.
+    private static let detailWidth = 5
+    var details: Data?
+    var cacheVersion: Data {
+        guard let details else { return version }
+        return Data(SHA256.hash(data: version + details))
+    }
 
     init(_ snapshot: Snapshot, device: UUID, scope: String, includeHermes: Bool) throws {
         var buffer = Data()
+        var extra = Data(), hasDetails = false
         var partial = snapshot.issues > 0
         func append<T: FixedWidthInteger>(_ number: T) {
             withUnsafeBytes(of: number.bigEndian) { buffer.append(contentsOf: $0) }
@@ -42,31 +51,48 @@ struct SyncBatch: Codable {
             append(Int64((event.date.timeIntervalSince1970 * 1000).rounded()))
             append(input); append(cache); append(write); append(output)
             buffer.append(UInt8(model)); buffer.append(event.hermes ? 1 : 0)
+            extra.append(event.effort.rawValue)
+            let reasoning = event.validReasoning.flatMap(UInt32.init(exactly:)) ?? UInt32.max
+            withUnsafeBytes(of: reasoning.bigEndian) { extra.append(contentsOf: $0) }
+            hasDetails = hasDetails || event.effort != .unreported || reasoning != UInt32.max
         }
         self.device = device
         self.partial = partial
         captured = snapshot.date
         version = Data(SHA256.hash(data: buffer))
         bytes = buffer
+        // Preserve the full priced history even at the existing transfer limit.
+        details = hasDetails && buffer.count + extra.count <= Self.limit ? extra : nil
     }
 
     func sending(ifNewTo known: Data?) -> Self {
         var copy = self
-        if known == version { copy.bytes = nil }
+        if known == cacheVersion {
+            copy.bytes = nil
+            copy.details = nil
+        } else if known == version {
+            copy.bytes = nil
+        }
         return copy
     }
 
     func restored(from old: Self?, now: Date = Date()) throws -> Self {
         var copy = self
-        if bytes == nil, old?.device == device, old?.version == version { copy.bytes = old?.bytes }
+        if bytes == nil, old?.device == device, old?.version == version {
+            copy.bytes = old?.bytes
+            copy.details = details ?? old?.details
+        }
         guard let data = copy.bytes, data.count <= Self.limit, data.count % Self.width == 0,
               captured <= now.addingTimeInterval(300), Data(SHA256.hash(data: data)) == version
         else { throw SyncFailure.invalid }
+        if let extra = copy.details, data.count + extra.count > Self.limit ||
+            extra.count != data.count / Self.width * Self.detailWidth { copy.details = nil }
         return copy
     }
 
     func events() throws -> [Event] {
         guard let bytes, bytes.count % Self.width == 0 else { throw SyncFailure.invalid }
+        let hasDetails = details?.count == bytes.count / Self.width * Self.detailWidth
         return try bytes.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> [Event] in
             var list = [Event]()
             list.reserveCapacity(raw.count / Self.width)
@@ -87,8 +113,15 @@ struct SyncBatch: Codable {
                 guard date <= captured.addingTimeInterval(1), counts.estimate(Self.models[m]) != nil else {
                     throw SyncFailure.invalid
                 }
-                list.append(Event(date: date, model: Self.models[m], counts: counts, cumulative: 0,
-                                  identity: String(decoding: id, as: UTF8.self), hermes: kind == 1))
+                var event = Event(date: date, model: Self.models[m], counts: counts, cumulative: 0,
+                                  identity: String(decoding: id, as: UTF8.self), hermes: kind == 1)
+                if hasDetails, let details {
+                    let offset = details.startIndex + list.count * Self.detailWidth
+                    event.effort = ReasoningEffort(rawValue: details[offset]) ?? .unreported
+                    let n = details[(offset+1)..<(offset+Self.detailWidth)].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+                    if n != UInt32.max && Int(n) <= counts.output_tokens { event.reasoningTokens = Int(n) }
+                }
+                list.append(event)
             }
             return list
         }
@@ -96,13 +129,18 @@ struct SyncBatch: Codable {
 
     // Rebuild from the latest snapshot of each origin. An offline source stays visible.
     static func combined(_ batches: [Self], now: Date, weekly: WeeklyUsage?) throws -> Snapshot {
-        var seen = Set<String>()
+        var seen = [String:Int]()
         var snapshot = Snapshot(date: now, weekly: weekly)
         let floor = now.addingTimeInterval(-135 * 86400)
         for batch in batches.sorted(by: { $0.device.uuidString < $1.device.uuidString }) {
             if batch.partial { snapshot.issues += 1 }
             for event in try batch.events() where event.date >= floor && event.date <= now {
-                if seen.insert(event.identity).inserted { snapshot.events.append(event) }
+                if let i = seen[event.identity] {
+                    snapshot.events[i].fillDetails(from:event)
+                } else {
+                    seen[event.identity] = snapshot.events.count
+                    snapshot.events.append(event)
+                }
             }
         }
         return snapshot

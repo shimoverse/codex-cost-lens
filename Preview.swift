@@ -94,11 +94,14 @@ import AppKit
         let meter = Meter(start: false)
         let calendar = Calendar.billing
         let now = calendar.date(from: DateComponents(year: 2026, month: 6, day: 7, hour: 14, minute: 20))!
-        let counts = Counts(input_tokens: 180000, cached_input_tokens: 72500, cache_write_input_tokens: 0,
-                            output_tokens: 600, total_tokens: 180600)
-        let events = (0...102).map { j in
-            Event(date: calendar.date(byAdding: .day, value: -j, to: now)!, model: "gpt-6.3-astra",
-                  counts: counts, cumulative: j*180600, owner: "example")
+        let events = (0...102).map { j -> Event in
+            let input = j < 21 ? [135000,180000,180000,234000][j % 4] : 180000
+            let counts = Counts(input_tokens: input, cached_input_tokens: 72500, cache_write_input_tokens: 0,
+                                output_tokens: 600, total_tokens: input + 600)
+            return Event(date: calendar.date(byAdding: .day, value: -j, to: now)!, model: "gpt-6.3-astra",
+                  counts: counts, cumulative: j*180600, owner: "example",
+                  effort: [.medium, .high, .high, .xhigh][j % 4],
+                  reasoningTokens: [125, 275, 300, 460][j % 4])
         }
         meter.snapshot = Snapshot(events: events, files: 1, date: now)
         meter.rebuild()
@@ -119,6 +122,7 @@ import AppKit
         try render(Panel(meter:meter, showSetup:{}), "panel")
         try render(Panel(meter:meter, showSetup:{}, showingActivity: true), "activity")
         try render(Panel(meter:meter, showSetup:{}, details: true), "pricing")
+        try render(Panel(meter:meter, showSetup:{}, details: true, byEffort: true), "effort")
         let quota = meter.quota(at: now)
         let label = MenuQuotaLabel(quota: quota).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 30)
         try render(HStack(spacing: 0) {
