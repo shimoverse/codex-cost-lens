@@ -6,7 +6,7 @@
 
 **Apple silicon · macOS 26 or newer** · [Setup with screenshots](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
 
-This guide covers **0.10.2**. Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
+This guide covers **0.10.3**. Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
 
 ## Will it count my usage?
 
@@ -37,7 +37,7 @@ For example, generating an image on your iPhone can lower a shared allowance whi
 
 **What did another period cost?** Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** and **Past cycles** compare your estimate with your monthly fee. The weekly balance stays the same as you switch dates.
 
-**Which days were busiest?** Choose **Last 30 days → Account activity**. Hover over a number to see the full value. Cost Lens shortens thousands to **K**, millions to **M** and billions to **B** starting at 1,000. It calculates prices before rounding.
+**Which days were busiest?** Choose **Last 30 days → Account activity**. Token and request counts use **K** for thousands, **M** for millions and **B** for billions. Hover over a count to see the full value. Dollar totals show the full amount, including cents.
 
 ## Using more than one Mac?
 

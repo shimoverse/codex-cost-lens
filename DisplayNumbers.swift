@@ -1,7 +1,6 @@
 import Foundation
 
-// English suffixes in the menu, regardless of the system's compact notation.
-// Keep the original counts and prices for calculations and exact-value tooltips.
+// Use K/M/B only for counts. USD amounts keep their thousands separators.
 private let english = Locale(identifier: "en_US")
 
 func stamp(_ date: Date, calendar: Calendar = .billing) -> String {
@@ -32,7 +31,7 @@ func rollingDetail(_ rolling: Period, comparedTo cycle: Period) -> String? {
 }
 
 func estimateUSD(_ amount: Double, modeled: Bool) -> String {
-    modeled ? "≈" + usd(amount, whole: amount >= 10) : usd(amount)
+    (modeled ? "≈" : "") + usd(amount)
 }
 
 extension Period {
@@ -61,7 +60,6 @@ func exactUSD(_ value: Double, detailed: Bool = false) -> String {
 }
 
 func usd(_ value: Double, whole: Bool = false, detailed: Bool = false) -> String {
-    if abs(value) >= 1_000 { return "$" + compactCount(value) }
     if whole { return value.formatted(.currency(code: "USD").locale(english).precision(.fractionLength(0))) }
     if !detailed && value > 0 && value < 0.005 { return "<$0.01" }
     return exactUSD(value, detailed: detailed)

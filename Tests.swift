@@ -10,9 +10,13 @@ private func testDisplayNumbers() {
     for (value, expected) in examples {
         precondition(compactCount(value) == expected && compactCount(Double(value)) == expected)
     }
-    precondition(usd(1234.56) == "$1.23K" && exactUSD(1234.56) == "$1,234.56")
+    precondition(usd(1_000) == "$1,000.00" && usd(1_000, whole: true) == "$1,000")
+    precondition(usd(1_234.56) == "$1,234.56" && usd(1_234.5678, detailed: true) == "$1,234.5678")
+    precondition(usd(1_234_567.89) == "$1,234,567.89" && usd(1_000_000_000) == "$1,000,000,000.00")
+    precondition(estimateUSD(4_507.20, modeled: true) == "≈$4,507.20")
+    precondition(estimateUSD(10.25, modeled: true) == "≈$10.25")
     precondition(usd(2.75) == "$2.75" && usd(0.003) == "<$0.01" && usd(0.003, detailed: true) == "$0.003")
-    print("PASS • K, M and B labels, boundary rounding and exact prices")
+    print("PASS • compact counts, full dollar amounts and sub-cent prices")
 }
 
 private func testSinglePanelNavigation() {
@@ -108,7 +112,7 @@ private func testMeasuredDates() {
     var rounded = rolling, other = cycle
     rounded.total = 1400.16
     other.total = 1400
-    precondition(usd(rounded.total) == usd(other.total))
+    precondition(rounded.estimateLabel == "$1,400.16" && other.estimateLabel == "$1,400.00")
     precondition(rollingDetail(rounded, comparedTo: other)?.contains("$0.16") == true)
     other.requests = rounded.requests
     precondition(rollingDetail(rounded, comparedTo: other) == "Same priced requests as this cycle")
@@ -119,7 +123,7 @@ private func testMeasuredDates() {
     let dst = Snapshot(date: date(9, 6, 12)).windows(6, calendar: cal, throughToday: true)
     precondition(dst[0].dayCount == 1 && dst[0].lastDay == dst[0].from)
     precondition(dst[4].from == date(8, 8) && dst[4].to == date(9, 7) && dst[4].dayCount == 30)
-    print("PASS • elapsed dates, sparse records, compact price differences, 31-day cycles and midnight DST")
+    print("PASS • elapsed dates, sparse records, cent differences, 31-day cycles and midnight DST")
 }
 
 private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {

@@ -27,7 +27,7 @@ With online checks enabled, select a period and open **Account activity**. **Thr
 <p align="center"><img src="activity.png" width="368" alt="Example OpenAI account token total and daily token counts, with a bar for each reported day"></p>
 
 - **Daily tokens** come from the [Codex account activity report](https://learn.chatgpt.com/docs/app-server). The app checks about every 15 minutes when running and awake, and on manual refresh. It catches up at the next successful check without needing another device nearby. Cost Lens keeps up to 135 days of reported totals on this Mac. Corrections replace the previous value for that date, even when it changes to zero. The report can lag and some accounts omit dates. The account check time and the latest reported day can differ.
-- **Short numbers** use K for thousands, M for millions and B for billions. Hover over a daily count or total to see its full value.
+- **Counts** use K for thousands, M for millions and B for billions. Hover over a count to see its full value. Dollar totals show the full amount, such as $1,234.56.
 - **Account history** can contribute to the API estimate automatically. On completed days, Cost Lens checks for tokens beyond your recorded requests and estimates their cost using your recent average. This requires [enough matching records](methodology.md#account-history). The daily report can’t identify individual conversations or their prices.
 
 ## Compare API costs

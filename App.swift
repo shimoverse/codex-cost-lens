@@ -774,6 +774,7 @@ struct Panel: View {
                 HStack(alignment: .firstTextBaseline) {
                     if p.hasEstimate {
                         Text(p.estimateLabel).font(.system(size: 31, weight: .semibold, design: .rounded))
+                            .lineLimit(1).minimumScaleFactor(0.6)
                             .fullValue(p.estimateDescription)
                     } else {
                         Text("No estimate for these dates").foregroundStyle(.secondary)
