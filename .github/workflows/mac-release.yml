@@ -124,10 +124,11 @@ jobs:
         with:
           artifact-ids: ${{ needs.build.outputs.artifact }}
           merge-multiple: true
-      - name: Publish the DMG and verify its public download
+      - name: Publish the DMG and verify tagged and latest downloads
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          PRIVATE: ${{ github.event.repository.private }}
           TAG: ${{ needs.build.outputs.tag }}
           REVISION: ${{ needs.build.outputs.commit }}
         run: |
@@ -153,6 +154,24 @@ jobs:
             gh release create "$TAG" --verify-tag --title "Cost Lens ${TAG#v}" \
               --notes-file install.md \
               Cost-Lens.dmg Cost-Lens.dmg.sha256
+          fi
+          # Private assets require GitHub authentication. Keep anonymous link
+          # checks and download-button changes exclusive to public releases.
+          if [[ "$PRIVATE" == true ]]; then
+            verify_private() {
+              local dest="$1"
+              shift
+              gh release download "$@" --pattern 'Cost-Lens.dmg*' --dir "$dest"
+              for file in Cost-Lens.dmg Cost-Lens.dmg.sha256; do
+                cmp "$file" "$dest/$file"
+              done
+            }
+            verify_private tagged "$TAG"
+            latest_tag="$(gh release view --json tagName --jq .tagName)"
+            if [[ "$latest_tag" == "$TAG" ]]; then
+              verify_private latest
+            fi
+            exit 0
           fi
           verify_download() {
             for file in Cost-Lens.dmg Cost-Lens.dmg.sha256; do
