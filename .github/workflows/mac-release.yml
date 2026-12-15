@@ -11,6 +11,11 @@ on:
         description: 'Existing version tag to publish or retry. Leave blank for a packaging test.'
         required: false
         type: string
+      alternate_mac:
+        description: 'Use the macOS 15 Apple silicon image with Xcode 26 for this retry.'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,7 +28,7 @@ jobs:
   build:
     name: Test and package on Apple silicon
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.alternate_mac && 'macos-15' || 'macos-26' }}
     timeout-minutes: 55
     outputs:
       tag: ${{ steps.source.outputs.tag }}
@@ -52,6 +57,13 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Select Xcode 26 on the alternate Mac image
+        if: github.event_name == 'workflow_dispatch' && inputs.alternate_mac
+        run: |
+          set -euo pipefail
+          developer=/Applications/Xcode_26.3.app/Contents/Developer
+          test -d "$developer"
+          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
       - name: Prepare Mac build tools
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
