@@ -10,7 +10,7 @@ private func testDisplayNumbers() {
     for (value, expected) in examples {
         precondition(compactCount(value) == expected && compactCount(Double(value)) == expected)
     }
-    precondition(usd(1_000) == "$1,000.00" && usd(1_000, whole: true) == "$1,000")
+    precondition(usd(1_000) == "$1,000.00" && usd(100) == "$100.00")
     precondition(usd(1_234.56) == "$1,234.56" && usd(1_234.5678, detailed: true) == "$1,234.5678")
     precondition(usd(1_234_567.89) == "$1,234,567.89" && usd(1_000_000_000) == "$1,000,000,000.00")
     precondition(estimateUSD(4_507.20, modeled: true) == "≈$4,507.20")

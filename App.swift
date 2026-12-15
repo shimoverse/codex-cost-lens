@@ -529,6 +529,7 @@ struct ActivityDetails: View {
 
 struct PricingDetails: View {
     let period: Period
+    let monthlyFee: Double?
     @Binding var byEffort: Bool
 
     private func amount(_ value: Double) -> String {
@@ -629,6 +630,13 @@ struct PricingDetails: View {
                 Spacer()
                 Text(period.estimateLabel).font(.headline).fullValue(period.estimateDescription)
             }
+            if let monthlyFee, period.hasEstimate {
+                HStack {
+                    Text("Monthly fee")
+                    Spacer()
+                    Text(usd(monthlyFee)).monospacedDigit()
+                }.font(.callout).foregroundStyle(.secondary)
+            }
             if let history = period.history { historyBreakdown(history) }
             if period.available {
                 let unit = period.requests == 1 ? " priced request" : " priced requests"
@@ -723,35 +731,6 @@ struct Panel: View {
         }.menuStyle(.borderlessButton).fixedSize().font(.callout)
     }
 
-    private func source(_ snap: Snapshot) -> String {
-        if meter.cloud.committed {
-            if let stampDate = meter.cloud.lastSynced, meter.cloud.combined != nil {
-                return "Google sync · " + stamp(stampDate) + " at " + time(stampDate) + " · " + meter.billingCalendar.timeZone.identifier
-            }
-            return "Recorded requests from this Mac only"
-        }
-        if let state = meter.linked {
-            if let oldest = state.sources.map(\.captured).min(), Date().timeIntervalSince(oldest) > 240 {
-                return "Last sync " + stamp(oldest) + " at " + time(oldest) + " · " + state.zone
-            }
-            return "Combined records · " + state.zone
-        }
-        if meter.sync.state != nil { return "Recorded requests from this Mac only" }
-        return snap.events.contains(where: { $0.hermes })
-            ? "Records on this Mac · Work, Codex and Hermes" : "Records on this Mac · Work and Codex"
-    }
-
-    private func feeComparison(_ period: Period, fee: Double) -> some View {
-        let total = period.estimateTotal
-        let diff = abs(total - fee)
-        let direction = total > fee ? " above your " : " below your "
-        let planFee = usd(fee, whole: fee.rounded() == fee)
-        let label = diff < 0.005 ? "At your " + planFee : estimateUSD(diff, modeled: period.history != nil) + direction + planFee
-        let exact = diff < 0.005 ? "At your " + exactUSD(fee) : (period.history == nil ? "" : "About ") + exactUSD(diff) + direction + exactUSD(fee)
-        return Text(label + " monthly fee").font(.callout.weight(.medium)).foregroundStyle(accent)
-            .fullValue(exact + " monthly fee")
-    }
-
     private func summary(_ snap: Snapshot, _ periods: [Period]) -> some View {
         let p = periods[index]
         let past = MenuPeriod.past.contains(selection)
@@ -782,20 +761,9 @@ struct Panel: View {
                     Spacer()
                     if meter.plan != nil { pastCycles(periods) }
                 }
-                if let history = p.history {
-                    let historic = estimateUSD(history.cost, modeled: true) + " estimated from history"
-                    Text(p.available ? usd(p.total) + " recorded · " + historic : "Estimated from account history")
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
-                        .fullValue(exactUSD(p.total) + " recorded plus about " + exactUSD(history.cost) + " from account history")
-                }
-                if p.available || p.history == nil {
-                    Text(source(snap)).font(.caption).foregroundStyle(.secondary)
-                }
             }
-            if p.hasEstimate, selection.isCycle, let fee = meter.plan?.price {
-                feeComparison(p, fee: fee)
-            } else if selection == .rolling, meter.plan != nil,
-                      let detail = rollingDetail(p, comparedTo: periods[MenuPeriod.current.rawValue]) {
+            if selection == .rolling, meter.plan != nil,
+               let detail = rollingDetail(p, comparedTo: periods[MenuPeriod.current.rawValue]) {
                 Text(detail).font(.callout.weight(.medium)).foregroundStyle(accent)
             }
             Divider()
@@ -913,7 +881,9 @@ struct Panel: View {
                 if showingActivity {
                     ActivityDetails(meter: meter, period: meter.periods[index], now: now)
                 } else if navigation.path.page == .pricing {
-                    PricingDetails(period: meter.periods[index], byEffort: $byEffort)
+                    PricingDetails(period: meter.periods[index],
+                                   monthlyFee: selection.isCycle ? meter.plan?.price : nil,
+                                   byEffort: $byEffort)
                 } else { summary(snap, meter.periods) }
             } else { Text("Checking local usage…").padding(.vertical, 12) }
             Divider()

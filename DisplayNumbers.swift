@@ -59,8 +59,7 @@ func exactUSD(_ value: Double, detailed: Bool = false) -> String {
         .precision(.fractionLength(2...(detailed ? 8 : 2))))
 }
 
-func usd(_ value: Double, whole: Bool = false, detailed: Bool = false) -> String {
-    if whole { return value.formatted(.currency(code: "USD").locale(english).precision(.fractionLength(0))) }
+func usd(_ value: Double, detailed: Bool = false) -> String {
     if !detailed && value > 0 && value < 0.005 { return "<$0.01" }
     return exactUSD(value, detailed: detailed)
 }

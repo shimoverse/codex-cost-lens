@@ -48,9 +48,11 @@ Cost Lens follows the selected conversation branch and counts dated user and ass
 
 ## API estimates
 
-Cost Lens scans supported session files about once a minute while running. **≈** means the total includes an estimate from account history. Select **Models and pricing** to see the split. New records or corrections can raise or lower the estimate for a past period.
+Cost Lens scans supported session files about once a minute while the app is running and the Mac is awake. It calculates costs locally. With online checks enabled, it reads [existing Codex account data](https://learn.chatgpt.com/docs/app-server) for the weekly balance about every two minutes and daily activity about every 15 minutes. Opening the menu also checks the balance. The refresh arrow requests all three updates. Neither automatic nor manual checks send prompts or generate model tokens.
 
-- **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day). The estimate shows the dates from renewal through the latest scan and compares that usage against the full monthly fee. **Edit plan** shows the full cycle and next renewal. **Past cycles** lists the previous three cycles. Each comparison uses your currently saved fee.
+**≈** means the total includes an estimate from account history. Select **Models and pricing** to see the split. New records or corrections can raise or lower the estimate for a past period.
+
+- **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day) and shows usage through the latest scan. **Edit plan** shows the full cycle and next renewal. **Past cycles** lists the previous three cycles. For any cycle with an estimate, **Models and pricing** shows your currently saved monthly fee.
 - **Last 30 days** includes today and the previous 29 days. With a saved plan, the difference from **This cycle** comes from the dates that only one period includes. On day 31 of a cycle, the first day of that cycle drops out of the rolling window.
 - **Today** starts at midnight and uses recorded requests only. Paired Macs use the primary’s billing time zone.
 - **No estimate for these dates** or a dash beside a past cycle means there were no priced requests or eligible history estimates for those dates.

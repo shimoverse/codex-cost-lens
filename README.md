@@ -6,7 +6,7 @@
 
 **Apple silicon · macOS 26 or newer** · [Setup with screenshots](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
 
-This guide covers **0.10.3**. Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
+This guide covers **0.10.4**. Google sync requires the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
 
 ## Will it count my usage?
 
@@ -28,14 +28,16 @@ For example, generating an image on your iPhone can lower a shared allowance whi
 1. Open **Cost-Lens.dmg**, drag **Cost Lens** into **Applications**, then open it from there.
 2. Choose **Use this Mac only**. For the percentage, sign in to **Codex with ChatGPT** and leave **Show weekly allowance left in the menu bar** on. The [supported Mac apps or Codex CLI](docs/setup.md#before-you-start) can provide this connection. No API key is needed.
 3. Choose **Use last 30 days** to start immediately, **or** enter your renewal day and monthly fee in USD and choose **Save plan** for a monthly comparison.
-4. Find the `>_` bubble in the menu bar. Click it to see your weekly balance, estimated API cost and monthly comparison.
+4. Click the `>_` bubble in the menu bar to see your weekly balance and estimated API cost. Open **Models and pricing** for the breakdown.
 
 <p align="center"><img src="docs/menu-bar.png" width="150" alt="Cost Lens chat bubble with 65% remaining in light and dark menu bars"></p>
-<p align="center"><img src="docs/menu.png" width="368" alt="Weekly allowance and saved resets above the period selector, API estimate and subscription comparison"></p>
+<p align="center"><img src="docs/menu.png" width="368" alt="Weekly allowance and saved resets above the period selector, dates and API estimate"></p>
 
 *Screenshots use sample data.* A dash means a reading is missing or switched off. A separate five-hour limit can still apply when weekly allowance remains. [Troubleshoot a missing or different balance](docs/setup.md#troubleshooting).
 
-**What did another period cost?** Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** and **Past cycles** compare your estimate with your monthly fee. The weekly balance stays the same as you switch dates.
+**What did another period cost?** Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, choose **This cycle** or a past cycle and open **Models and pricing** to see your monthly fee alongside the estimate. The weekly balance stays the same as you switch dates.
+
+**Does refreshing use AI tokens?** No. Cost Lens scans existing records about once a minute and calculates prices on your Mac. Online checks read your account balance and usage history without starting an AI request. [How often each number updates](docs/coverage.md#api-estimates).
 
 **Which days were busiest?** Choose **Last 30 days → Account activity**. Token and request counts use **K** for thousands, **M** for millions and **B** for billions. Hover over a count to see the full value. Dollar totals show the full amount, including cents.
 

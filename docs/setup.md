@@ -67,11 +67,11 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 Click the bubble to see **Weekly allowance**, the next reset and available saved resets. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
 
-Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates.
+Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Open **Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
 
 **What does ≈ mean?** Cost Lens estimated part of the total from daily account tokens for past days. Open **Models and pricing** to see how much came from recorded requests and how much came from [account history](methodology.md#account-history). **Today** always uses recorded requests only.
 
-<p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, subscription comparison, weekly reading, saved resets, refresh arrow and Quit button"></p>
+<p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, weekly reading, saved resets, refresh arrow and Quit button"></p>
 
 Select **Last 30 days**, then **Account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Back** to return to your selected period.
 
