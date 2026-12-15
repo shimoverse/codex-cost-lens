@@ -1,6 +1,20 @@
 import Foundation
 import CoreText
 
+private func testDisplayNumbers() {
+    let examples: [(Int64, String)] = [
+        (0, "0"), (999, "999"), (1_000, "1K"), (1_500, "1.5K"), (100_000, "100K"),
+        (999_999, "1M"), (1_000_000, "1M"), (12_345_600, "12.35M"),
+        (1_000_000_000, "1B"), (4_812_000_000, "4.81B")
+    ]
+    for (value, expected) in examples {
+        precondition(compactCount(value) == expected && compactCount(Double(value)) == expected)
+    }
+    precondition(usd(1234.56) == "$1.23K" && exactUSD(1234.56) == "$1,234.56")
+    precondition(usd(2.75) == "$2.75" && usd(0.003) == "<$0.01" && usd(0.003, detailed: true) == "$0.003")
+    print("PASS • K, M and B labels, boundary rounding and exact prices")
+}
+
 private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
     func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
         calendar.date(from: DateComponents(year: y, month: m, day: d))!
@@ -59,6 +73,7 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         let dir=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
         try await testLinks(dir)
         try testQuota()
+        testDisplayNumbers()
         try testPricing()
         try testActivity()
         try testPairing()

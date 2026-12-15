@@ -58,7 +58,7 @@ Click the bubble. Look for **Weekly allowance** and the **Codex at** timestamp. 
 
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, subscription comparison, weekly reading, saved resets, refresh arrow and Quit button"></p>
 
-Select **Last 30 days**, then **Account activity** to [compare reported and recorded tokens](coverage.md#account-activity). Daily totals can be several days behind. Select **Done** to return to your subscription comparison.
+Select **Last 30 days**, then **Account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Done** to return to your subscription comparison.
 
 ## Troubleshooting
 
@@ -67,7 +67,7 @@ Select **Last 30 days**, then **Account activity** to [compare reported and reco
 | No window or Dock icon | Look for the menu bar bubble, including behind any menu bar manager. Reopen Cost Lens from Applications after restarting your Mac. |
 | `…` or `—` beside the bubble | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
 | A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and check **Codex at**. **Last local record** is historical. |
-| No priced records or a partial estimate | Try **Last 30 days**. Ordinary chats won’t add dollars. After a supported local task finishes, refresh. [Check coverage and missing records](coverage.md#api-estimates). |
+| No estimate for this period | Try **Last 30 days**. Ordinary chats won’t add dollars. After a supported local task finishes, refresh. [Check coverage and missing records](coverage.md#api-estimates). |
 | **Save plan** is unavailable | Choose a renewal day and enter a positive USD amount with up to two decimal places. For a linked Mac, edit the plan on the primary Mac. |
 | No account activity for today | Leave weekly checks on, switch to **Last 30 days** and click the refresh arrow. OpenAI can omit dates or the entire daily report. The live balance works independently. |
 | A second Mac or Hermes is missing | [Check both Macs](sync.md#troubleshooting) or [verify a new Hermes request](../hermes/README.md#check-it-worked). |

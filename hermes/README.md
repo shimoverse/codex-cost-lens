@@ -38,7 +38,7 @@ Look for a new or updated `usage-YYYY-MM-DD.jsonl` file. The date uses UTC. Clic
 
 ## Coverage
 
-- Plug-in 1.1 records a recognized `reasoning_effort` and a valid `usage.reasoning_tokens` count when Hermes supplies them. Older records and requests without an effort label appear under **Unreported**. They still contribute their full price when the model and counts are supported.
+- Plug-in 1.1 records a recognized `reasoning_effort` and a valid `usage.reasoning_tokens` count when Hermes supplies them. Older records and requests without an effort label appear under **Other**. They still contribute their full price when the model and counts are supported.
 - Updating the app leaves installed plug-ins alone. To update an unmodified plug-in, back up its folder outside the plug-ins directory, replace it with the bundled `Contents/Resources/cost-lens` folder, then restart Hermes and its gateway when idle. Preserve any local edits. The new fields apply to future requests.
 
 - The plug-in uses Hermes [request events](https://hermesagent.com/docs/developer-guide/observer-hooks) and [auxiliary events](https://hermesagent.com/docs/user-guide/features/hooks). It requires `openai-codex` with `codex_responses` at `https://chatgpt.com/backend-api/codex`, a request ID, an end time and a complete token breakdown.

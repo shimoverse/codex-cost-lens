@@ -32,7 +32,11 @@ func testPricing() throws {
     }
     precondition(example.estimate("unpriced-model") == nil)
     precondition(Counts(input_tokens: 100, cached_input_tokens: 0, cache_write_input_tokens: nil,
-                        output_tokens: 10, total_tokens: 99).estimate(astra) == nil)
+                        output_tokens: 10, total_tokens: 99).normalized.estimate(astra) == nil)
+    precondition(counts(100, nil, nil, 10).normalized.estimate(astra) == nil)
+    let overflow = Counts(input_tokens: Int.max, cached_input_tokens: 0, cache_write_input_tokens: nil,
+                          output_tokens: 1, total_tokens: nil).normalized
+    precondition(overflow.total_tokens == nil && overflow.estimate(astra) == nil)
 
     // Read a real JSONL fixture through the native filter. One prompt can
     // generate multiple calls. A repeated status report adds no extra call.

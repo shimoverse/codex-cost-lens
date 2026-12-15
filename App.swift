@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-func usd(_ value: Double, whole: Bool = false) -> String {
-    if value > 0 && value < 0.005 { return "<$0.01" }
-    return value.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US"))
-        .precision(.fractionLength(whole ? 0 : 2)))
+private extension View {
+    func fullValue(_ value: String) -> some View {
+        help(value).accessibilityLabel(value)
+    }
 }
 
 func stamp(_ date: Date, calendar: Calendar = .billing) -> String {
@@ -325,7 +325,7 @@ struct ResetHistory: View {
                     }.buttonStyle(.borderedProminent)
                 }
                 Divider()
-                Text(meter.resetDates.isEmpty ? "No entries yet" : "\(meter.resetDates.count) logged in the last 30 days")
+                Text(meter.resetDates.isEmpty ? "No entries yet" : "\(compactCount(meter.resetDates.count)) logged in the last 30 days")
                     .font(.headline)
                 if !meter.resetDates.isEmpty {
                     ScrollView {
@@ -390,7 +390,7 @@ struct Allowance: View {
                     Text("Saved resets")
                     Spacer()
                     if let n = live?.available {
-                        Text("\(n) available").fontWeight(.medium)
+                        Text("\(compactCount(n)) available").fontWeight(.medium).fullValue("\(n.formatted()) available")
                     } else {
                         Text("—").foregroundStyle(.secondary)
                     }
@@ -402,7 +402,7 @@ struct Allowance: View {
                     HStack {
                         Text("Used · last 30 days")
                         Spacer()
-                        Text(meter.resetDates.isEmpty ? "Log usage" : "\(meter.resetDates.count) logged")
+                        Text(meter.resetDates.isEmpty ? "Log usage" : "\(compactCount(meter.resetDates.count)) logged")
                         Image(systemName: "chevron.right").font(.caption)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
@@ -415,81 +415,66 @@ struct Allowance: View {
 
 struct ActivityDetails: View {
     @ObservedObject var meter: Meter
-    let snapshot: Snapshot
     let period: Period
     let now: Date
 
-    private func line(_ name: String, _ value: Int64) -> some View {
-        HStack {
-            Text(name)
-            Spacer()
-            Text(value.formatted()).monospacedDigit()
-        }
-    }
-
-    private func result(_ report: AccountActivity.Comparison) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Reported through " + stamp(report.latest, calendar: period.calendar) +
-                 " · \(report.days) " + (report.days == 1 ? "day" : "days") + " with data")
-                .font(.callout).foregroundStyle(.secondary)
-            line("Account tokens", report.reported)
-            line("Matched tokens", report.recorded)
-            if report.reported > 0, report.matchedFraction <= 1 {
-                HStack {
-                    Text("Matched share")
-                    Spacer()
-                    Text(report.matchedFraction.formatted(.percent.precision(.fractionLength(0...1))))
+    private func result(_ report: AccountActivity.Summary) -> some View {
+        let peak = max(1, report.days.map(\.tokens).max() ?? 0)
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Tokens reported by OpenAI").font(.callout.weight(.medium))
+                Text(compactCount(report.total))
+                    .font(.system(size: 31, weight: .semibold, design: .rounded))
+                    .foregroundStyle(accent)
+                    .fullValue(report.total.formatted() + " tokens")
+                if let latest = report.days.first {
+                    Text("Through " + stamp(latest.date, calendar: period.calendar))
+                        .font(.callout).foregroundStyle(.secondary)
                 }
-                ProgressView(value: report.matchedFraction).tint(accent)
-            }
-            Divider()
-            if report.difference > 0 {
-                line("Difference", report.difference).fontWeight(.semibold)
-                if let value = report.scenario {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Rough estimate for the difference").font(.callout.weight(.medium))
-                        Text("≈ " + usd(value)).font(.system(size: 25, weight: .semibold, design: .rounded))
-                        Text("Assumes the same mix of models, input, cache and output as your matched records. Kept separate from the API estimate.")
-                            .font(.callout)
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
-                        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-                } else {
-                    Text(report.difference > report.recorded
-                         ? "No dollar estimate. Less than half of the reported tokens have matching records."
-                         : "No dollar estimate. Some records are missing or unverified.")
-                }
-            } else if report.difference < 0 {
-                Text("Recorded tokens exceed the account report. Reporting delays or different day boundaries can cause this.")
-            } else {
-                Text("The token counts match for the reported dates.")
-            }
-            if snapshot.issues > 0 || report.incomplete {
-                Text("Some usage records were skipped. Missing records can increase the difference.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            Text("Only dates OpenAI reported are compared. Totals may lag or use different day boundaries. They don’t identify individual chats or devices.")
-                .font(.callout).foregroundStyle(.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                .background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+            Text("Daily tokens").font(.headline)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(report.days) { day in
+                        let label = stamp(day.date, calendar: period.calendar)
+                        HStack(spacing: 10) {
+                            Text(label).frame(width: 58, alignment: .leading)
+                            GeometryReader { box in
+                                Capsule().fill(Color.secondary.opacity(0.12))
+                                Capsule().fill(accent).frame(width: box.size.width * CGFloat(day.tokens) / CGFloat(peak))
+                            }.frame(height: 6).accessibilityHidden(true)
+                            Text(compactCount(day.tokens)).monospacedDigit()
+                                .frame(width: 76, alignment: .trailing)
+                        }.frame(height: 29).contentShape(Rectangle())
+                            .accessibilityElement(children: .ignore)
+                            .fullValue(label + " · " + day.tokens.formatted() + " tokens")
+                    }
+                }.padding(.trailing, 8)
+            }.frame(height: CGFloat(min(9, report.days.count)) * 29)
         }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text("Account activity").font(.title3.weight(.semibold))
-            Text(range(period)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Account activity").font(.headline)
+                Spacer()
+                Text(range(period)).font(.callout).foregroundStyle(.secondary)
+            }
             if !meter.online {
                 Text("Enable weekly checks to see account activity.")
             } else if let account = meter.account, account.fresh(now), let scope = account.syncID,
                       let activity = meter.activity, activity.scope == scope {
-                if let comparison = activity.compare(snapshot, period: period, activeScope: scope,
-                                                     paired: meter.linked?.owner == scope) {
-                    result(comparison)
+                if let report = activity.summary(period: period, through: now, activeScope: scope) {
+                    result(report)
                 } else {
-                    Text("No account totals reported for these dates yet. Daily reports can lag. Try Last 30 days.")
+                    Text("No daily totals for this period yet. Try Last 30 days.").foregroundStyle(.secondary)
                 }
             } else if meter.checking || meter.checkingActivity {
                 Text("Checking account activity…")
             } else {
-                Text("Daily activity unavailable. Check your Codex sign-in and refresh. Some accounts or clients only report limits.")
+                Text("Daily activity unavailable. Check your Codex sign-in and refresh.").foregroundStyle(.secondary)
             }
         }.fixedSize(horizontal: false, vertical: true)
     }
@@ -497,12 +482,10 @@ struct ActivityDetails: View {
 
 struct PricingDetails: View {
     let period: Period
-    let partial: Bool
     @Binding var byEffort: Bool
 
     private func amount(_ value: Double) -> String {
-        value.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US"))
-            .precision(.fractionLength(2...8)))
+        usd(value, detailed: true)
     }
 
     private func line(_ title: String, _ item: TokenBill.Line) -> some View {
@@ -510,9 +493,10 @@ struct PricingDetails: View {
             HStack {
                 Text(title)
                 Spacer()
-                Text(amount(item.cost)).monospacedDigit()
+                Text(amount(item.cost)).monospacedDigit().fullValue(exactUSD(item.cost, detailed: true))
             }
-            Text(item.tokens.formatted() + " × " + amount(item.rate) + " / 1M tokens")
+            Text(compactCount(item.tokens) + " × " + amount(item.rate) + " / 1M tokens")
+                .fullValue(item.tokens.formatted() + " tokens × " + amount(item.rate) + " per million")
                 .font(.caption).foregroundStyle(.secondary)
         }.font(.callout)
     }
@@ -523,20 +507,18 @@ struct PricingDetails: View {
                 Text(level.title).fontWeight(.semibold)
                 Spacer()
                 Text(amount(usage.total)).fontWeight(.medium).monospacedDigit()
+                    .fullValue(exactUSD(usage.total, detailed: true))
             }.foregroundStyle(accent)
-            let count = usage.requests.formatted() + (usage.requests == 1 ? " request" : " requests")
+            let unit = usage.requests == 1 ? " request" : " requests"
             let average = usage.total / Double(usage.requests)
-            Text(count + " · " + (average < 0.01 ? amount(average) : usd(average)) + " avg. per request")
+            Text(compactCount(usage.requests) + unit + " · " + usd(average, detailed: average < 0.01) + " avg. per request")
                 .font(.callout)
-            if usage.reported > 0 {
-                Text(usage.reasoningTokens.formatted() + (usage.reasoningTokens == 1 ? " reasoning token" : " reasoning tokens") + " · " + amount(usage.reasoningCost) + " included")
+                .fullValue(usage.requests.formatted() + unit + " · " + exactUSD(average, detailed: true) + " avg. per request")
+            if usage.reported == usage.requests {
+                let suffix = usage.reasoningTokens == 1 ? " reasoning token" : " reasoning tokens"
+                Text(compactCount(usage.reasoningTokens) + suffix + " · " + amount(usage.reasoningCost) + " included")
                     .font(.callout).foregroundStyle(.secondary)
-                if usage.reported < usage.requests {
-                    Text("Reasoning reported for \(usage.reported) of \(usage.requests) requests.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            } else {
-                Text("Reasoning token count unavailable").font(.callout).foregroundStyle(.secondary)
+                    .fullValue(usage.reasoningTokens.formatted() + suffix + " · " + exactUSD(usage.reasoningCost, detailed: true) + " included")
             }
         }.fixedSize(horizontal: false, vertical: true)
             .padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
@@ -555,6 +537,7 @@ struct PricingDetails: View {
                             Text(key).fontWeight(.semibold)
                             Spacer()
                             Text(amount(bill.total)).fontWeight(.medium)
+                                .fullValue(exactUSD(bill.total, detailed: true))
                         }.foregroundStyle(accent)
                         line("Regular input", bill.input)
                         line("Cache reads", bill.reads)
@@ -572,12 +555,12 @@ struct PricingDetails: View {
                 Text("Models and pricing").font(.headline)
                 Spacer()
                 Text(period.available ? usd(period.total) : "—").font(.headline)
+                    .fullValue(period.available ? exactUSD(period.total, detailed: true) : "No estimate")
             }
-            Text(range(period) + " · " + String(period.requests) + (period.requests == 1 ? " priced request" : " priced requests"))
+            let unit = period.requests == 1 ? " priced request" : " priced requests"
+            Text(range(period) + " · " + compactCount(period.requests) + unit)
                 .font(.callout).foregroundStyle(.secondary)
-            if partial || period.unknown > 0 {
-                Text("Partial estimate. Some records were skipped.").font(.callout).foregroundStyle(.orange)
-            }
+                .fullValue(range(period) + " · " + period.requests.formatted() + unit)
             Picker("Group costs", selection: $byEffort) {
                 Text("By model").tag(false)
                 Text("By effort").tag(true)
@@ -589,12 +572,8 @@ struct PricingDetails: View {
             if byEffort {
                 Text("Higher effort can use more tokens. Reasoning is included at the output rate. Averages also depend on the model and task.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if period.efforts[.unreported] != nil {
-                    Text("Unreported includes requests without a known effort setting.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
             } else {
-                Text("Standard API prices · Dec 14, 2026. Long rates apply above 272,000 input tokens. Reasoning counts once. Extra tools and speed upgrades are excluded.")
+                Text("Standard API prices · Dec 14, 2026. Long rates apply above 272K input tokens. Output includes reasoning.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -623,7 +602,8 @@ struct Panel: View {
                 Text(label).fontWeight(index == number ? .semibold : .regular)
                 Spacer()
                 if p.available && number < 5 { Text(days(p.active.count)).foregroundStyle(.secondary).font(.caption) }
-                Text(p.available ? usd(p.total) + (p.unknown > 0 ? "*" : "") : "—")
+                Text(p.available ? usd(p.total) : "—")
+                    .fullValue(p.available ? exactUSD(p.total) : "No estimate")
                     .monospacedDigit().frame(minWidth: 65, alignment: .trailing)
             }.padding(.vertical, 5).padding(.horizontal, 7)
                 .background(index == number ? accent.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 6))
@@ -643,10 +623,11 @@ struct Panel: View {
             }
             HStack(alignment: .lastTextBaseline) {
                 Text(p.available ? usd(p.total) : "—").font(.system(size: 31, weight: .semibold, design: .rounded))
+                    .fullValue(p.available ? exactUSD(p.total) : "No estimate")
                 Text(meter.linked.map { "API estimate · \($0.sources.count + 1) Macs" } ?? "API estimate on this Mac").foregroundStyle(.secondary).font(.callout)
             }
             if !p.available {
-                Text("No priced records in this period.").foregroundStyle(.secondary)
+                Text("No estimate for this period.").foregroundStyle(.secondary)
             } else if showCycle, let fee = meter.plan?.price {
                 GeometryReader { box in
                     ZStack(alignment: .leading) {
@@ -656,9 +637,12 @@ struct Panel: View {
                 }.frame(height: 6).padding(.vertical, 2)
                 HStack {
                     let diff = abs(p.total - fee)
-                    Text(diff < 0.005 ? "At the monthly fee" : usd(diff) + (p.total > fee ? " above fee" : " below fee"))
+                    let direction = p.total > fee ? " above fee" : " below fee"
+                    Text(diff < 0.005 ? "At the monthly fee" : usd(diff) + direction)
+                        .fullValue(diff < 0.005 ? "At the monthly fee" : exactUSD(diff) + direction)
                     Spacer()
                     Text(usd(fee, whole: fee.rounded() == fee) + " / month").foregroundStyle(.secondary)
+                        .fullValue(exactUSD(fee) + " / month")
                 }.font(.callout)
             }
             Divider()
@@ -670,15 +654,14 @@ struct Panel: View {
                     ForEach(1...3, id: \.self) { j in row(range(periods[j]), periods[j], j) }
                 }
             }.padding(.horizontal, -7)
-            if snap.issues > 0 || p.unknown > 0 {
-                Text("Partial estimate. Some records could not be read or priced.").font(.caption).foregroundStyle(.orange)
-            }
             Divider()
             Button { details.toggle() } label: {
                 HStack {
                     Text("Models and pricing").fontWeight(.medium)
                     Spacer()
-                    Text(String(p.requests) + (p.requests == 1 ? " request" : " requests")).font(.callout).foregroundStyle(.secondary)
+                    let unit = p.requests == 1 ? " request" : " requests"
+                    Text(compactCount(p.requests) + unit).font(.callout).foregroundStyle(.secondary)
+                        .fullValue(p.requests.formatted() + unit)
                     Image(systemName: "chevron.right").font(.caption)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
@@ -687,24 +670,23 @@ struct Panel: View {
                     HStack {
                         Text("Account activity").fontWeight(.medium)
                         Spacer()
-                        Text("Compare tokens").font(.callout)
+                        Text("Daily tokens").font(.callout)
                         Image(systemName: "chevron.right").font(.caption)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
             }
             if let state = meter.linked {
-                let late = state.sources.contains { Date().timeIntervalSince($0.captured) > 240 }
-                Text(late ? "A Mac hasn’t updated recently. Includes its last known usage." :
-                        "Combined records · \(state.zone) · Chats without usage records are excluded.")
-                    .font(.caption).foregroundStyle(late ? Color.orange : Color.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let oldest = state.sources.map(\.captured).min(), Date().timeIntervalSince(oldest) > 240 {
+                    Text("Last sync · " + stamp(oldest) + " at " + time(oldest)).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Combined records · " + state.zone).font(.caption).foregroundStyle(.secondary)
+                }
             } else if meter.sync.state != nil {
-                Text("Sync paused or updating. Showing this Mac only.").font(.caption).foregroundStyle(.orange)
+                Text("Showing this Mac only").font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(snap.events.contains(where: { $0.hermes }) ?
-                    "Includes local Hermes records. Chats without usage records are excluded." :
-                    "Work and Codex on this Mac. Chats without usage records are excluded.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    "Includes local Hermes records" : "Work and Codex on this Mac")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Divider()
             #if RENDER
@@ -737,14 +719,14 @@ struct Panel: View {
             else if let snap = meter.snapshot, meter.periods.count == 6 {
                 if showingActivity {
                     #if RENDER
-                    ActivityDetails(meter: meter, snapshot: snap, period: meter.periods[index], now: snap.date)
+                    ActivityDetails(meter: meter, period: meter.periods[index], now: snap.date)
                     #else
                     TimelineView(.periodic(from: .now, by: 60)) { _ in
-                        ActivityDetails(meter: meter, snapshot: snap, period: meter.periods[index], now: Date())
+                        ActivityDetails(meter: meter, period: meter.periods[index], now: Date())
                     }
                     #endif
                 } else if details {
-                    PricingDetails(period: meter.periods[index], partial: snap.issues > 0, byEffort: $byEffort)
+                    PricingDetails(period: meter.periods[index], byEffort: $byEffort)
                 } else { summary(snap, meter.periods) }
             } else { Text("Checking local usage…").padding(.vertical, 12) }
             Divider()

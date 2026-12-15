@@ -14,7 +14,7 @@ Cost Lens runs on a Mac. You can keep using ChatGPT on your phone or in a browse
 | --- | --- |
 | **Weekly % left** | The balance your signed-in Codex account reports. On plans with [shared limits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits), eligible phone, web and other device activity can lower it. |
 | **API estimate in USD** | Supported usage records on this Mac, [paired Macs](docs/sync.md) and optionally [Hermes](hermes/README.md). Chats without detailed usage records are excluded. |
-| **[Account activity](docs/coverage.md#account-activity)** | Compare the daily token totals OpenAI reports with matched records for the same dates. A separate rough estimate can illustrate the difference. |
+| **[Account activity](docs/coverage.md#account-activity)** | See the total tokens OpenAI reported for your account and a breakdown by day. |
 
 For example, generating an image on your iPhone can lower a shared allowance while the estimate stays the same. Cost Lens checks the balance while it runs. Opening ChatGPT on the web doesn’t import earlier chats or trigger a refresh.
 
@@ -32,7 +32,7 @@ If you only use a browser or phone and want your balance, open [ChatGPT → Sett
 
 *Screenshots use sample data.* A dash means a reading is missing or switched off. A separate five-hour limit can still apply when weekly allowance remains. [Troubleshoot a missing or different balance](docs/setup.md#troubleshooting).
 
-**Wondering about other activity?** Choose **Last 30 days → Account activity**. The daily report can lag. A difference can come from missing records or different day boundaries. It can’t tell you what a particular desktop, phone or browser chat cost.
+**Which days were busiest?** Choose **Last 30 days → Account activity**. Hover over a number to see the full value. Cost Lens shortens thousands to **K**, millions to **M** and billions to **B** starting at 1,000. It calculates prices before rounding.
 
 ## Can I check the math?
 

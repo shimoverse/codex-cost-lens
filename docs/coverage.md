@@ -1,6 +1,6 @@
 # What Cost Lens counts
 
-**Weekly allowance** tells you how much of a limit your account has left. **API estimate** prices detailed records using published token rates. **Account activity** compares separate daily totals with those records. There’s no fixed conversion from the weekly percentage to dollars.
+**Weekly allowance** tells you how much of a limit your account has left. **API estimate** prices detailed records using published token rates. **Account activity** shows the daily token totals OpenAI reports. There’s no fixed conversion from the weekly percentage to dollars.
 
 ## Phone and browser
 
@@ -22,15 +22,13 @@ The app displays the weekly Codex window only. A five-hour or feature-specific l
 
 ## Account activity
 
-With online checks enabled, select a period in the panel, then click **Account activity → Compare tokens**. Start with **Last 30 days** because the daily report often arrives after the weekly balance changes.
+With online checks enabled, select a period and choose **Account activity → Daily tokens**. Cost Lens shows the total for the reported dates and lists the most recent day first. A longer bar means more tokens that day.
 
-<p align="center"><img src="activity.png" width="368" alt="Sample account report covering 19 days with a separate rough estimate for the difference between account and recorded tokens"></p>
+<p align="center"><img src="activity.png" width="368" alt="Example OpenAI account token total and daily token counts, with a bar for each reported day"></p>
 
-- **Account tokens** come from the [Codex account activity report](https://learn.chatgpt.com/docs/app-server). Cost Lens checks about every 15 minutes while running and on manual refresh. Some plans or clients may omit the report. A missing day stays unknown.
-- **Matched tokens** are input plus output from priced records on those same dates. On a standalone Mac the comparison requires the matching user and workspace. A paired setup uses its combined, deduplicated records, including Hermes if you enabled sharing.
-- **Difference** compares the totals across the reported dates. OpenAI doesn’t identify individual chats or devices in this report. It may cover different activity or use different day boundaries. Delays, offline Macs, missing files or unsupported models can all affect the difference.
-- **Matched share** divides matched tokens by account tokens when the two totals are comparable. A high ratio alone cannot prove that the same requests were counted.
-- **Rough estimate** asks what a positive difference would cost at the average API price per token of your matched records. For example, if a million matched tokens cost $5, another 200,000 at that mix would cost about $1. The app skips this calculation when the scan is flagged as partial, matching data is incomplete or less than half the tokens match. The amount stays out of the main estimate, subscription comparison and sync records.
+- **Daily tokens** come from the [Codex account activity report](https://learn.chatgpt.com/docs/app-server). The app checks about every 15 minutes and on manual refresh. The report can lag and some accounts omit dates. Cost Lens only lists days OpenAI returned.
+- **Short numbers** use K for thousands, M for millions and B for billions. Hover over a daily count or total to see its full value.
+- **Account activity** stays separate from the API estimate. The daily report doesn’t identify individual conversations or tell you what they cost.
 
 ## API estimates
 
@@ -38,7 +36,7 @@ Cost Lens scans supported session files about once a minute while running. It ca
 
 - **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day). It compares usage so far against the full monthly fee. You can also review the previous three cycles.
 - **Last 30 days** means today plus the previous 29 calendar days. It moves daily even if the subscription renews mid-month. **Today** starts at midnight. Paired Macs use the primary’s billing time zone.
-- **No priced records** means the app found nothing it could price in that period. An asterisk or **Partial estimate** warns of missing or unreadable data. Even an estimate without a warning can exclude unrecorded activity.
+- A dash in place of an estimate means Cost Lens found no priced requests in that period. Estimates use the detailed records available to Cost Lens.
 
 ### Which records qualify?
 

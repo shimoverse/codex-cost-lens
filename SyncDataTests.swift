@@ -57,6 +57,40 @@ func testSyncData(_ directory: URL) throws {
     assert(replay.events.count == 1 && replay.windows(1)[4].total == a.windows(1)[4].total)
     assert(replay.events[0].counts.cache_write_input_tokens == 10)
 
+    // The same older request may reappear with formerly omitted zeros and
+    // totals filled in. Cover both copied files and a later status replay.
+    let replayRoot = root.appendingPathComponent("formatted")
+    let logs = replayRoot.appendingPathComponent("sessions")
+    try fm.createDirectory(at: logs, withIntermediateDirectories: true)
+    let older = original.replacingOccurrences(of: #","account_scoped":true"#, with: "")
+        .replacingOccurrences(of: #","cache_write_input_tokens":10"#, with: "")
+    let zeros = older.replacingOccurrences(of: #""output_tokens":80"#,
+        with: #""output_tokens":80,"cache_write_input_tokens":0"#)
+    let totals = zeros.replacingOccurrences(of: #""output_tokens":80"#,
+        with: #""output_tokens":80,"total_tokens":880"#)
+    let later = ISO8601DateFormatter().string(from: now.addingTimeInterval(-2))
+    let repeated = String(zeros.split(separator: "\n").last!).replacingOccurrences(of: stamp, with: later)
+    try Data((older + repeated + "\n").utf8).write(to: logs.appendingPathComponent("rollout-original.jsonl"))
+    try Data(zeros.utf8).write(to: logs.appendingPathComponent("rollout-zero.jsonl"))
+    try Data(totals.utf8).write(to: logs.appendingPathComponent("rollout-total.jsonl"))
+    let once = Scanner().scan(root: replayRoot)
+    let standalonePrice = once.windows(1)[4]
+    precondition(once.issues == 0 && standalonePrice.requests == 1 && abs(standalonePrice.total - 0.00221) < 1e-10,
+                 "One request with equivalent counter formats was priced \(standalonePrice.requests) times")
+    let duplicateBatch = try SyncBatch(once, device: host, scope: owner, includeHermes: false)
+    // A Mac still on 0.7.0 uses the cumulative input count as a fallback.
+    // Its previously synced copy must continue to match after upgrading.
+    var oldEvent = once.events[0]
+    oldEvent.identity = digest("turn-first|\(stamp)|800")
+    oldEvent.localIdentity = nil
+    let oldBatch = try SyncBatch(Snapshot(events: [oldEvent], date: now), device: peer, scope: owner, includeHermes: false)
+    precondition(duplicateBatch.version == oldBatch.version)
+    let combined = try SyncBatch.combined([duplicateBatch,oldBatch], now:now, weekly:nil)
+    for snapshot in [once,combined] {
+        let tokens = snapshot.events.reduce(0) { $0 + $1.counts.input_tokens + $1.counts.output_tokens }
+        precondition(tokens == 880 && snapshot.windows(1)[4].total == standalonePrice.total)
+    }
+
     // Old and new clients keep the same baseline bytes, price and request ID.
     var priced = event
     priced.effort = .xhigh

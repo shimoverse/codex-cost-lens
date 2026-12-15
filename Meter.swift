@@ -25,7 +25,7 @@ enum ReasoningEffort: UInt8, CaseIterable {
         case .high: "High"
         case .xhigh: "Extra High"
         case .max: "Max"
-        case .unreported: "Unreported"
+        case .unreported: "Other"
         }
     }
 }
@@ -82,6 +82,19 @@ struct Counts: Codable, Hashable {
     let cache_write_input_tokens: Int?
     let output_tokens: Int
     let total_tokens: Int?
+
+    // Archived copies and status replays can omit a zero write count or
+    // a redundant total. Normalize only for local counting and replay checks.
+    // Never invent a missing cache-read count or replace a conflicting total.
+    var normalized: Self {
+        guard cache_write_input_tokens == nil || total_tokens == nil else { return self }
+        let (sum, overflow) = input_tokens.addingReportingOverflow(output_tokens)
+        let computed = !overflow && input_tokens >= 0 && output_tokens >= 0 ? sum : nil
+        return Counts(input_tokens: input_tokens, cached_input_tokens: cached_input_tokens,
+                      cache_write_input_tokens: cache_write_input_tokens ?? 0, output_tokens: output_tokens,
+                      total_tokens: total_tokens ?? computed)
+    }
+
     func estimate(_ model: String) -> Double? { bill(model)?.total }
     func bill(_ model: String) -> TokenBill? {
         let writes = cache_write_input_tokens ?? 0
@@ -145,7 +158,7 @@ private struct Record: Decodable {
         init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
             total_token_usage = try fields.decodeIfPresent(Counts.self, forKey: .total_token_usage)
-            last_token_usage = try fields.decodeIfPresent(Counts.self, forKey: .last_token_usage)
+            last_token_usage = try fields.decodeIfPresent(Counts.self, forKey: .last_token_usage)?.normalized
             // An optional breakdown must never invalidate an otherwise priceable request.
             let last = try? fields.nestedContainer(keyedBy: Keys.self, forKey: .last_token_usage)
             reasoning = try? last?.decode(Int.self, forKey: .reasoning_output_tokens)
@@ -181,6 +194,9 @@ struct Event: Hashable {
     var owner: String? = nil
     var effort: ReasoningEffort = .unreported
     var reasoningTokens: Int? = nil
+    // For a legacy record, retain its original identity for older peers while
+    // using the reconstructed total to recognize local copies with full counts.
+    var localIdentity: String? = nil
     var validReasoning: Int? {
         guard let n = reasoningTokens, n >= 0, n <= counts.output_tokens else { return nil }
         return n
@@ -188,12 +204,18 @@ struct Event: Hashable {
     // Optional details can differ between two copies of the same request.
     var billingKey: Self {
         var key = self
+        key.identity = localIdentity ?? identity
+        key.localIdentity = nil
         key.effort = .unreported
         key.reasoningTokens = nil
         return key
     }
     mutating func fillDetails(from other: Self) {
         guard model == other.model, counts == other.counts, hermes == other.hermes else { return }
+        if localIdentity == nil, let key = other.localIdentity {
+            identity = other.identity
+            localIdentity = key
+        }
         if effort == .unreported { effort = other.effort }
         if validReasoning == nil { reasoningTokens = other.validReasoning }
     }
@@ -233,7 +255,8 @@ private final class Reader {
         if let reading=r.payload.limits?.weekly(at:date),reading.valid(at:Date()),
            reading.recorded >= (latest?.recorded ?? .distantPast) { latest=reading }
         guard let info=r.payload.info else{return}
-        guard let total=info.total_token_usage, let last=info.last_token_usage else {issue=true;return}
+        guard let raw=info.total_token_usage, let last=info.last_token_usage else {issue=true;return}
+        let total = raw.normalized
         guard total != previous, seen.insert(Counter(turn: turn, value: total)).inserted else {return}
         if let before = previous?.total_tokens, let after = total.total_tokens,
            let increment = last.total_tokens, before >= 0, after >= 0, after - before != increment {
@@ -247,9 +270,11 @@ private final class Reader {
         let cumulative = total.total_tokens ?? total.input_tokens
         // A copied rollout keeps the original turn. Independent, equal-size calls must survive.
         let origin = turn.isEmpty ? session : turn
-        let id = origin.isEmpty ? "" : digest("\(origin)|\(r.timestamp)|\(cumulative)")
+        let wireCount = raw.total_tokens ?? raw.input_tokens
+        let id = origin.isEmpty ? "" : digest("\(origin)|\(r.timestamp)|\(wireCount)")
+        let localID = origin.isEmpty || wireCount == cumulative ? nil : digest("\(origin)|\(r.timestamp)|\(cumulative)")
         events.append(Event(date:date,model:name,counts:last,cumulative:cumulative,identity:id,owner:owner,
-                            effort:r.payload.effort ?? effort, reasoningTokens:info.reasoning))
+                            effort:r.payload.effort ?? effort, reasoningTokens:info.reasoning, localIdentity:localID))
     }
     func read(_ file:URL) {
         let ptr=Unmanaged.passUnretained(self).toOpaque()

@@ -113,7 +113,8 @@ import AppKit
             let date = calendar.date(byAdding: .day, value: -offset-2, to: now)!
             let parts = calendar.dateComponents([.year, .month, .day], from: date)
             let label = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
-            return ["startDate": label, "tokens": 213500]
+            let sample = [438_500, 1_840_300, 2_516_000, 90_000, 840_700, 1_259_100, 327_000, 674_000, 1_610_000]
+            return ["startDate": label, "tokens": sample[offset % sample.count]]
         }
         let accountData = try JSONSerialization.data(withJSONObject: ["dailyUsageBuckets": buckets])
         meter.activity = try AccountActivity(accountData, scope: "example")

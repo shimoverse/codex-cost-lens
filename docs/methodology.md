@@ -6,7 +6,7 @@
 
 ## Check your own estimate
 
-Choose a period, then open **Models and pricing → By model**. Each card groups requests by model and context tier and shows the token counts, rates per million tokens and costs. The total at the top is rounded to cents. Both screenshots use sample data.
+Choose a period, then open **Models and pricing → By model**. Each card groups requests by model and context tier and shows the token counts, rates per million tokens and costs. The display shortens large values. Hover over a value for more precision. Both screenshots use sample data.
 
 <p align="center"><img src="pricing.png" width="368" alt="Sample receipt showing request count and prices for regular input, cache reads, cache writes and output"></p>
 
@@ -20,7 +20,7 @@ Choose **By effort** to see where your estimate went. For each level, Cost Lens 
 
 **Why a fixed multiplier would mislead.** In a [community comparison of 26 GPT-5.5 coding tasks](https://www.reddit.com/r/codex/comments/1t7dqnc/gpt55_low_vs_medium_vs_high_vs_xhigh_the/), average cost per task rose from $4.49 on High to $9.77 on Extra High. The median went from $3.99 to $6.39. Even within that test, the ratio depends on which statistic you use. Those results reflect a particular model and workload. Your requests can differ in model, task, context and cache use. An average per request cannot predict the savings from switching a task to Low.
 
-**What gets counted.** An explicit request setting takes precedence over its turn’s effort. Cost Lens groups missing or unknown settings under **Unreported**. A reported setting of **None** stays separate. The reasoning line uses only valid `reasoning_output_tokens` within the recorded output, at the request’s own output rate. The app shows how many requests supplied a count when coverage is partial. Missing counts leave the full output cost intact.
+**What gets counted.** An explicit request setting takes precedence over its turn’s effort. Cost Lens groups missing or unknown settings under **Other**. A reported setting of **None** stays separate. The reasoning line uses only valid `reasoning_output_tokens` within the recorded output, at the request’s own output rate. The app shows the reasoning line when every request in the group supplies a valid count. The full output cost always stays in the total.
 
 ## What happens after one prompt?
 
@@ -57,13 +57,11 @@ For the supported models, **more than 272,000 input tokens in one request** doub
 | --- | --- | --- |
 | Published rates | The weekly check compares 8 rates per supported model against [OpenAI’s Standard table](https://developers.openai.com/api/docs/pricing.md). | A release keeps its bundled prices until updated. Historical periods use the same table. |
 | Calculation | Tests cover independent examples, all supported effort settings, missing details, repeat counters, cache arithmetic, long requests and rounding. | An API client might send different context, get different cache hits or make more calls. |
-| Coverage | **Account activity** compares reported tokens with priced records on matching dates. | OpenAI can omit days, use different day boundaries or count different products. The matched share is a ratio of totals, never an accuracy score. |
+| Coverage | **Account activity** shows the daily totals OpenAI reports. These stay separate from the estimated cost. | OpenAI can omit days, use different day boundaries or count different products. |
 
 **Assumptions.** The calculation uses Standard rates and assumes 30-minute retention for reported cache writes. Missing write counts are treated as zero. Different retention, Fast or other service tiers, tools, media charges, automatic reviews and taxes can change actual costs.
 
-**Missing records.** Unsupported models, invalid token counts or incomplete sessions can leave gaps. A counter jump is flagged rather than priced as an invented request. Some records can be missing without a warning. Standalone estimates can include multiple accounts in the same session folders. Paired estimates require matching identities for Codex sessions.
-
-**Unmatched activity.** The optional scenario in [Account activity](coverage.md#account-activity) stays out of the main total. It requires a positive gap, no flagged gaps in the scan or comparison and at least half the reported tokens matched. That threshold is a conservative product choice. It limits projection size and cannot validate the mix of unrecorded work.
+**Missing records.** Unsupported models, invalid token counts or incomplete sessions can leave gaps. Cost Lens prices only recorded requests, including when a cumulative counter jumps. Standalone estimates can include multiple accounts in the same session folders. Paired estimates require matching identities for Codex sessions.
 
 ## Verify it independently
 

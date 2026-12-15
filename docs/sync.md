@@ -24,7 +24,7 @@ For each additional Mac, open the Mac count on the primary and choose **Show cod
 ## What to expect
 
 - Linked Macs check in about once a minute while awake. The primary distributes the latest contribution from each Mac. There’s no cloud relay, iCloud requirement or Bluetooth pairing.
-- Update each Mac to version 0.7.0 or later for **Models and pricing → By effort**. Existing pairings keep working. Older Macs still contribute priced usage, grouped under **Unreported** when effort is missing. An update can recover details from existing Codex records on that Mac.
+- Update each Mac to version 0.7.0 or later for **Models and pricing → By effort**. Existing pairings keep working. Older Macs still contribute priced usage, grouped under **Other** when effort is missing. An update can recover details from existing Codex records on that Mac.
 - A matching request identifier counts once. Only supported records with matching account and workspace information qualify for Codex sync. An estimate can shrink after pairing if local files mix accounts or lack ownership details. [How records are selected](coverage.md#api-estimates).
 - Away from the network, the last known contributions can stay visible with their age. When Cost Lens can’t verify the account, it pauses sync and shows local data. Return to the original sign-in and network for updates.
 - The [manual reset log](coverage.md#resets) stays on the Mac where you entered it. Chats, invoices and sign-in credentials stay off the sync connection. [See what is shared](coverage.md#privacy).

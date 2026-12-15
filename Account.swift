@@ -180,7 +180,7 @@ enum AccountReader {
             }
         }
         try send(["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [
-            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.7.0"]
+            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.8.0"]
         ]])
         _ = try response(1)
         try send(["jsonrpc": "2.0", "method": "initialized"])
