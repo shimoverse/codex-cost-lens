@@ -67,11 +67,8 @@ struct AccountStatus {
             return Date(timeIntervalSince1970: time)
         }.min()
         guard weekly != nil || balance != nil else { throw ReadFailure.noData }
-        // A local key separates manual histories when the CLI changes accounts.
-        let scope = result.accountId.flatMap { id -> String? in
-            guard !id.isEmpty else { return nil }
-            return SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
-        }
+        // Verify that the reported limits belong to the signed-in workspace.
+        let scope = result.accountId.flatMap { $0.isEmpty ? nil : digest($0) }
         return Self(checked: now, weekly: weekly, available: balance,
                     nextExpiry: (balance ?? 0) > 0 ? expiration : nil, scope: scope, syncID: syncScope(user, result.accountId))
     }
@@ -180,7 +177,7 @@ enum AccountReader {
             }
         }
         try send(["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [
-            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.8.0"]
+            "clientInfo": ["name": "cost_lens", "title": "Cost Lens", "version": Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.9.0"]
         ]])
         _ = try response(1)
         try send(["jsonrpc": "2.0", "method": "initialized"])
@@ -189,20 +186,4 @@ enum AccountReader {
             return try response(id)
         }
     }
-}
-
-// An available balance can fall through expiry. Only explicit entries count as used.
-struct ResetLog {
-    let defaults: UserDefaults
-    private let key: String
-    init(scope: String, defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        self.key = "resetLog." + scope
-    }
-    func recent(now: Date = Date(), calendar: Calendar = .current) -> [Date] {
-        let start = calendar.date(byAdding: .day, value: -29, to: calendar.startOfDay(for: now))!
-        return (defaults.array(forKey: key) as? [Date] ?? [])
-            .filter { $0 >= start && $0 <= now }.sorted(by: >)
-    }
-    func store(_ dates: [Date]) { defaults.set(dates, forKey: key) }
 }

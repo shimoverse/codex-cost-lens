@@ -20,6 +20,15 @@ test -f "$mount/.DS_Store"
 test "$(readlink "$mount/Applications")" = /Applications
 test -x "$app/Contents/MacOS/CostLens"
 test -s "$app/Contents/Resources/CostLens.icns"
+if [[ "$mode" == release || -n "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
+    python3 packaging/client.py "$app" check
+    test -s "$app/Contents/Resources/Firebase-NOTICES.txt"
+    for style in Light Dark; do
+        cmp "packaging/google/SignIn$style.png" "$app/Contents/Resources/SignIn$style.png"
+    done
+else
+    test ! -e "$app/Contents/Resources/GoogleService-Info.plist"
+fi
 for plugin in plugin.yaml __init__.py; do
     test -s "hermes/cost-lens/$plugin"
     cmp "hermes/cost-lens/$plugin" "$app/Contents/Resources/cost-lens/$plugin"
@@ -29,7 +38,11 @@ for license in Zstandard OpenSSL; do
 done
 for key in CFBundleShortVersionString CFBundleVersion CFBundleIdentifier LSMinimumSystemVersion; do
     value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist")"
-    test "$value" = "$(/usr/libexec/PlistBuddy -c "Print :$key" Info.plist)"
+    expected="$(/usr/libexec/PlistBuddy -c "Print :$key" Info.plist)"
+    if [[ "$key" == CFBundleIdentifier && "$mode" == preview && -z "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
+        expected="$expected.community"
+    fi
+    test "$value" = "$expected"
     echo "$key = $value"
 done
 test "$(lipo -archs "$app/Contents/MacOS/CostLens")" = arm64
@@ -39,6 +52,14 @@ if otool -L "$app/Contents/MacOS/CostLens" | tail -n +2 | grep -Ev '^[[:space:]]
 fi
 codesign --verify --strict --deep --verbose=2 "$app"
 if [[ "$mode" == release ]]; then
+    test -s "$app/Contents/embedded.provisionprofile"
+    codesign -d --entitlements :- "$app" 2>/dev/null | python3 -c '
+import plistlib, sys
+fields = plistlib.loads(sys.stdin.buffer.read())
+app_id = fields["com.apple.application-identifier"]
+assert app_id.split(".", 1)[1] == "local.costlens.CodexMeter"
+assert fields["keychain-access-groups"] == [app_id]
+assert set(fields) == {"com.apple.application-identifier", "com.apple.developer.team-identifier", "keychain-access-groups"}'
     codesign --verify --strict --verbose=2 "$image"
     codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"
     xcrun stapler validate "$image"

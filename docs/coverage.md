@@ -10,7 +10,7 @@ You need [Cost Lens on a Mac](setup.md) to use the menu bar. You can check your 
 | --- | --- | --- |
 | ChatGPT on iPhone, Android, web or desktop | Yes, when the activity draws on the same shared allowance. | Only steps with supported local records, such as a handoff to Codex. Ordinary chats generally lack the details needed for pricing. |
 | Codex or ChatGPT Work on this Mac | Yes, for work billed to that allowance. | Yes, for supported local records. |
-| Another Mac using the same account | Yes, even without pairing. | [Pair the Macs](sync.md) to include matching local records. |
+| Another Mac using the same account | Yes, even without sync. | [Connect the Macs](sync.md) to include matching local records. |
 | A task that runs entirely in the cloud | Yes, if it uses the allowance. | No, unless a supported local record becomes available. |
 | Direct Hermes requests | Yes, if routed through the same subscription. | New supported requests with the [optional plug-in](../hermes/README.md). |
 
@@ -18,53 +18,82 @@ You need [Cost Lens on a Mac](setup.md) to use the menu bar. You can check your 
 
 **When does it catch up?** With checks enabled and the Mac awake, Cost Lens asks the signed-in [Codex client](https://developers.openai.com/codex/app-server/) for an updated balance about every two minutes. Opening the panel requests a fresh check. If the Mac was asleep or the app was closed, the next successful check can reflect intervening usage. Opening a browser tab doesn’t start this process. The balance doesn’t identify the device, request or cost.
 
-The app displays the weekly Codex window only. A five-hour or feature-specific limit can apply separately. Look for **Codex at** and the next reset time. A reading expires after five minutes or at its reset, whichever comes first. **Last local record** is an older observation from a session file. It won’t replace a missing live percentage in the menu bar.
+The app displays the weekly Codex window only. A five-hour or feature-specific limit can apply separately. The panel shows the next reset time. Hover over the weekly percentage to see when Codex checked it. A reading expires after five minutes or at its reset, whichever comes first. **Last local record** is an older observation from a session file. It won’t replace a missing live percentage in the menu bar.
 
 ## Account activity
 
-With online checks enabled, select a period and choose **Account activity → Daily tokens**. Cost Lens shows the total for the reported dates and lists the most recent day first. A longer bar means more tokens that day.
+With online checks enabled, select a period and open **Account activity**. **Through** shows the latest day with reported usage. **Account checked** shows when Cost Lens last received the report. A longer bar means more tokens that day.
 
 <p align="center"><img src="activity.png" width="368" alt="Example OpenAI account token total and daily token counts, with a bar for each reported day"></p>
 
-- **Daily tokens** come from the [Codex account activity report](https://learn.chatgpt.com/docs/app-server). The app checks about every 15 minutes and on manual refresh. The report can lag and some accounts omit dates. Cost Lens only lists days OpenAI returned.
+- **Daily tokens** come from the [Codex account activity report](https://learn.chatgpt.com/docs/app-server). The app checks about every 15 minutes when running and awake, and on manual refresh. It catches up at the next successful check without needing another device nearby. Cost Lens keeps up to 135 days of reported totals on this Mac. Corrections replace the previous value for that date, even when it changes to zero. The report can lag and some accounts omit dates. The account check time and the latest reported day can differ.
 - **Short numbers** use K for thousands, M for millions and B for billions. Hover over a daily count or total to see its full value.
 - **Account activity** stays separate from the API estimate. The daily report doesn’t identify individual conversations or tell you what they cost.
+
+## Compare API costs
+
+In 0.9.0, choose **This cycle**, **Today** or another period, then **Compare API costs**. Keep the comparison window open to try different quantities. Your changes stay out of the tracked estimate. **Reset** restores the selected tab. Closing the window discards your inputs.
+
+- **Recorded work** compares the same token counts at Standard and Fast. The tracked total uses Fast only for confirmed deliveries. The search field starts with unique completed hosted searches in supported records. Page opens, in-page finds and links are excluded. Edit the count to model a different number of calls.
+- **Extras** adds the same optional fees to either speed. Enter active GPT-Live-1.1 minutes for the connection cost. A task launched by voice can use additional tokens. Image output uses billable GPT-Image-2.6 tokens. The app can show completed generation counts but a count alone cannot establish output tokens. Photo uploads and images found on the web are different. See [rates and assumptions](methodology.md#speed-and-extras).
+- **Chat text** estimates only the visible prompts and replies at the selected model’s short-context prices. Pick **Price as** and enter token counts or open an export. Text estimates and recorded work can overlap, so keep the two separate.
+
+### Estimate chats from your phone or browser
+
+1. On your Mac, follow [OpenAI’s export instructions](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) for the account you want to estimate. Export availability varies by plan. You can use ChatGPT on the web. There is no phone setup.
+2. In Cost Lens choose the dates, then **Compare API costs → Chat text → Open ChatGPT export**. Select the downloaded ZIP or a conversations JSON file. The comparison uses the file you choose regardless of the Mac’s current sign-in.
+3. Review the prompt and reply counts and choose a model for the comparison. The app estimates one token per four visible characters, rounded up per message. [This is an English approximation](https://help.openai.com/en/articles/4936856-understanding-and-counting). Other languages and code can differ substantially.
+
+Cost Lens follows the selected conversation branch and counts dated user and assistant text once per message ID. It skips hidden messages, tools and other branches. It cannot reconstruct cache use, repeated context, hidden reasoning or the model that served every request. Each import replaces the two token fields. Choose a new export to include later chats. Supported ZIPs contain conversations.json or numbered conversation JSON files, up to 64 MiB each and 256 MiB in total. Selecting an individual part estimates only that part.
 
 ## API estimates
 
 Cost Lens scans supported session files about once a minute while running. It can include existing local history. Select **Models and pricing** to see which models contributed to a period.
 
-- **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day). It compares usage so far against the full monthly fee. You can also review the previous three cycles.
-- **Last 30 days** means today plus the previous 29 calendar days. It moves daily even if the subscription renews mid-month. **Today** starts at midnight. Paired Macs use the primary’s billing time zone.
-- A dash in place of an estimate means Cost Lens found no priced requests in that period. Estimates use the detailed records available to Cost Lens.
+- **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day). It compares usage so far against the full monthly fee. **Past cycles** lists the previous three cycles. Each comparison uses your currently saved fee.
+- **Last 30 days** means today plus the previous 29 calendar days. It moves daily even if the subscription renews mid-month. **Today** starts at midnight. These two views omit the monthly fee comparison. Paired Macs use the primary’s billing time zone.
+- **No estimate for these dates** or a dash beside a past cycle means Cost Lens found no priced requests in that period.
+
+<p align="center"><img src="rolling.png" width="368" alt="Cost Lens without a saved plan, showing the weekly balance and the last 30 days of estimated costs"></p>
 
 ### Which records qualify?
 
 Cost Lens reads recent `rollout-*.jsonl` and `rollout-*.jsonl.zst` files in `~/.codex/sessions` and `~/.codex/archived_sessions`. It looks back up to 135 days, skipping duplicate records and repeated counters.
 
-**On one Mac**, the estimate can mix accounts and billing methods if they share these folders. Switching the Codex sign-in changes the live balance without separating old local activity.
+**On one Mac**, online checks filter attributed Codex work to the verified user and workspace. If verification fails, those records stay hidden until the next successful check. Local Hermes records have no verified ChatGPT identity. With checks off, the local view can include different accounts and billing methods that use the same Mac folders.
 
-**When paired**, supported OpenAI sessions must match the active user and workspace. Older sessions that predate the account-scoping flag can qualify if both identifiers match. An explicit false value, invalid flag or missing identity excludes the record. Matching ownership cannot prove the payment method of every request. Hermes sharing is a separate opt-in because its plug-in can’t verify which ChatGPT account was used.
+**With either sync method**, supported OpenAI sessions must match the active user and workspace. Older sessions that predate the account-scoping flag can qualify if both identifiers match. An explicit false value, invalid flag or missing identity excludes the record. Matching ownership cannot prove the payment method of every request. Hermes sharing is a separate opt-in because its plug-in can’t verify which ChatGPT account was used.
 
 ### How pricing works
 
-The [rate table](../Meter.swift) uses a December 14, 2026 snapshot of [OpenAI Standard pricing](https://developers.openai.com/api/docs/pricing). The same rates apply to earlier records. A different API client might send more context or reuse fewer cached tokens. [See the calculation, a worked example and the weekly rate check](methodology.md).
+The [rate table](../Meter.swift) uses a December 14, 2026 snapshot of [OpenAI Standard and Fast pricing](https://developers.openai.com/api/docs/pricing). The same rates apply to earlier records. A different API client might send more context or reuse fewer cached tokens. [See the calculation, a worked example and the weekly rate check](methodology.md).
 
-The estimate prices uncached input, cached input and output separately. Reported cache writes carry a 25% input premium. Output includes reasoning. For requests over 272,000 input tokens the calculation doubles input and cache rates and multiplies output rates by 1.5. It excludes unsupported models, built-in auto-review, extra tools, speed premiums and taxes.
+The estimate prices uncached input, cached input and output separately. Reported cache writes carry a 25% input premium. Output includes reasoning. For requests over 272,000 input tokens the calculation doubles input and cache rates and multiplies output rates by 1.5. It excludes unsupported models, built-in auto-review, extra tools and taxes. Unknown or conflicting speed information uses Standard.
 
 ## Resets
 
 - **Weekly reset** is the account’s next scheduled refresh. Your monthly renewal date is separate.
-- **Saved resets** shows the available balance and earliest expiry when Codex reports them. A dash means the balance is unknown. Cost Lens cannot buy or spend resets.
-- **Used · last 30 days** is a manual, per-account log on this Mac. Adding entries requires online checks and a signed-in account. Open **ChatGPT Desktop → Settings → Usage & billing → Usage limit resets → History**. For each actual use, click **Used · last 30 days** in Cost Lens, choose the date and click **Add entry**. Skip expirations and scheduled refreshes. [OpenAI’s reset guide](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex).
+- **Saved resets** shows the available balance and earliest expiry when Codex reports them. A dash means the balance is unknown. Cost Lens cannot buy or spend resets. [How saved resets work](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex).
 
 ## Privacy
 
-- **Local use** — The session index lives in memory. Plan settings and manual reset dates stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
-- **Online checks** — The installed Codex client handles authentication and requests limits, identity and daily token totals from OpenAI. Daily totals stay in memory on that Mac. Cost Lens needs no API key. Turning off checks clears the in-memory report and pauses Mac sync.
-- **Mac sync** — Pair only devices you trust. Macs exchange the plan, time zone, device identifiers and usage records containing a hashed request identifier, time, model number, source flag, token counts and, when available, a numeric effort level and reasoning token count. Original logs, prompts, replies, paths, email addresses, invoices and authentication credentials stay off that connection.
-- **Local storage** — Pairing secrets and cached contributions live under `~/Library/Application Support/Cost Lens/Local Sync`. Other processes running as the same macOS user can access them. Disconnecting stops future exchanges. Other Macs may retain earlier copies. The optional [Hermes plug-in stores its own records](../hermes/README.md#privacy-and-removal).
+- **Local use** — The session index lives in memory. Plan settings stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
+- **Online checks** — The installed Codex client handles authentication and requests limits, identity and daily token totals from OpenAI. Local preferences hold the check time, a hashed account and workspace identifier and daily totals for one identity. Switching to another verified identity replaces that history. Turning off checks clears it and pauses Mac sync. Cost Lens needs no API key.
+- **Optional chat comparison** — The app reads only an export you select. It processes conversation text on this Mac, without extracting archive files to disk, saving the chat text or sending it to another device. The original file remains wherever you saved it.
 
-Pairing uses Bonjour discovery and local TCP. Discovery advertises a random device identifier. A short-lived code establishes a per-device secret with [SPAKE2](https://www.rfc-editor.org/rfc/rfc9382.html). Reconnects use fresh challenges and AES-GCM.
+### What sync shares
+
+Both methods share the plan (renewal day and monthly fee), billing time zone, device identifiers and usage details. Records include hashed request identifiers, times, model, source, token counts and, when available, speed, effort and reasoning tokens. Tool records include a hashed identifier, time and category. Original logs, chats, search terms, images, audio, chat exports, comparison inputs, paths, invoice files, daily account totals and Codex credentials are excluded. [Hermes records](../hermes/README.md#privacy-and-removal) have a separate sharing switch on each Mac.
+
+- **Code pairing** sends records directly between trusted Macs. Pairing uses Bonjour discovery and local TCP. Discovery advertises a random device identifier. A short-lived code establishes a per-device secret with [SPAKE2](https://www.rfc-editor.org/rfc/rfc9382.html). Reconnects use fresh challenges and AES-GCM. Pairing secrets and saved contributions live under `~/Library/Application Support/Cost Lens/Local Sync` in the official app and `~/Library/Application Support/Cost Lens Community/Local Sync` in the default source build. Other processes running as the same macOS user can access them.
+- **Google sync** uses Google sign-in and Firebase Authentication, which process your identity and email address. Cost Lens stores the session in the Mac’s Keychain. Cloud Firestore stores shared records under the Firebase user ID and a hash of the Codex user and workspace. Each Mac contributes up to 135 days of qualifying local records. The 135-day window limits what the app reads. It doesn’t guarantee when older cloud data is erased. Signing out leaves the cloud copy in place. [Delete synced data](sync.md#disconnect-a-mac) removes the shared plan and usage for that workspace. A marker remains to prevent stale uploads. Local files and other Macs’ earlier copies can remain.
+
+### Optional analytics
+
+In the official download, **Share app usage** starts off. You can change it at setup or under **Privacy** at the bottom of the menu. This choice is separate on each Mac. All sync options work with analytics off.
+
+If enabled, Google Analytics receives feature use, sync choices, connection outcomes, broad error categories and activity signals. These help us see how often people connect a second Mac and where setup fails. The SDK also processes device details, approximate region and a random app instance identifier. Cost Lens excludes chat content, costs, token counts, email addresses, account identifiers, pairing codes and raw errors from its analytics events.
+
+Turning sharing off stops future collection on this Mac. It doesn’t erase data already received. Deleting synced data affects the shared plan and usage separately. The [default source build](../README.md#build-from-source) omits the Analytics SDK and Google sync configuration.
 
 [Back to Cost Lens](../README.md) · [Troubleshooting](setup.md#troubleshooting)

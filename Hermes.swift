@@ -13,6 +13,16 @@ enum Hermes {
         let effort: String?
         let reasoning: Int?
     }
+    private struct Delivery: Decodable {
+        let served: String
+        var speed: ServedSpeed {
+            switch served {
+            case "fast": .fast
+            case "standard": .standard
+            default: .unknown
+            }
+        }
+    }
 
     static let directory = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Cost Lens/Hermes", isDirectory: true)
@@ -25,7 +35,7 @@ enum Hermes {
         else { return [] }
 
         let decoder = JSONDecoder()
-        var seen = Set<String>()
+        var seen = [String:Int]()
         var events = [Event]()
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             guard file.lastPathComponent.range(of: #"^usage-[0-9]{4}-[0-9]{2}-[0-9]{2}\.jsonl$"#, options: .regularExpression) != nil,
@@ -39,15 +49,25 @@ enum Hermes {
                       item.id.utf8.count == 64, item.id.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
                       (cutoff.timeIntervalSince1970...now.timeIntervalSince1970).contains(item.ended),
                       [item.prompt, item.cached, item.writes, item.output].allSatisfy({ (0...100_000_000).contains($0) }),
-                      item.prompt > 0, item.cached + item.writes <= item.prompt, seen.insert(item.id).inserted else { continue }
+                      item.prompt > 0, item.cached + item.writes <= item.prompt else { continue }
                 let counts = Counts(input_tokens: item.prompt, cached_input_tokens: item.cached,
                                     cache_write_input_tokens: item.writes, output_tokens: item.output,
                                     total_tokens: item.prompt + item.output)
                 let detail = try? decoder.decode(Detail.self, from: line)
-                events.append(Event(date: Date(timeIntervalSince1970: item.ended),
-                                    model: prices[item.model] != nil ? item.model : "unknown", counts: counts,
-                                    cumulative: item.prompt + item.output, identity: item.id, hermes: true,
-                                    effort: ReasoningEffort(detail?.effort), reasoningTokens: detail?.reasoning))
+                let speed = (try? decoder.decode(Delivery.self, from: line))?.speed ?? .unknown
+                let event = Event(date: Date(timeIntervalSince1970: item.ended),
+                                  model: prices[item.model] != nil ? item.model : "unknown", counts: counts,
+                                  cumulative: item.prompt + item.output, identity: item.id, hermes: true,
+                                  effort: ReasoningEffort(detail?.effort), reasoningTokens: detail?.reasoning,
+                                  speed: speed)
+                if let index = seen[item.id] {
+                    // A replay can report a later completion time. The stable
+                    // request ID, model and counters identify the same work.
+                    events[index].fillDetails(from: event)
+                    continue
+                }
+                seen[item.id] = events.count
+                events.append(event)
             }
         }
         return events

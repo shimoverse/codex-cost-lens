@@ -15,13 +15,40 @@ Add these [repository secrets](https://github.com/shimoverse/codex-cost-lens/set
 | `APPLE_KEY_BASE64` | Base64 of the team's private .p8 key |
 | `APPLE_KEY_ID` | App Store Connect key ID |
 | `APPLE_ISSUER_ID` | App Store Connect issuer ID |
+| `COST_LENS_PROFILE_BASE64` | Base64 of a current Developer ID Mac profile for the app and signing certificate with its own Keychain group |
+| `COST_LENS_FIREBASE_PLIST_BASE64` | Base64 of the Apple client GoogleService-Info.plist from the dedicated Firebase project |
 
 On a trusted Mac, `base64 -i /path/to/file | pbcopy` copies the encoded contents for a file secret. Clear the clipboard after saving. Base64 is reversible. [GitHub signing guide](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).
+
+## Configure the official build
+
+A plain `bash build.sh` needs none of these secrets. It produces the community app with a separate bundle identifier, preferences and pairing directory. The repository includes the implementation and Firestore rules. The official release adds the Firebase client settings and the pinned Analytics SDK. Anyone can inspect those settings in a downloaded DMG. [Firebase client API keys](https://firebase.google.com/docs/projects/api-keys) identify a project. Never ship a service-account key, OAuth client secret or signing private key.
+
+1. Create a dedicated Firebase project. Use the default Firestore database in Native mode with locked rules. Run `bash tests/firebase/run.sh` from the repository root with Node 22+ and Java 21+. It runs two synthetic users against local emulators. From `firebase/`, deploy with `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID`. Check the active rules and confirm unsigned requests are denied.
+2. Enable Google in Firebase Authentication. Register the Apple app for `local.costlens.CodexMeter` and enable a native iOS OAuth client with that bundle ID. Confirm the project's firebaseapp.com domain is authorized. Download the client plist after enabling sign-in. Keep the file outside Git. The build verifies the bundle, OAuth callback, project numbers and allowed fields. For a separate distribution use your own app identity, project and signing setup.
+3. Link a dedicated Google Analytics property with no ads integrations. Register the event dimensions below. In Apple Developer, use a Developer ID distribution profile with [Keychain Sharing](https://firebase.google.com/docs/ios/troubleshooting-faq#macos-keychain-sharing). The signing script limits the group to the app ID. Store both files in the GitHub secrets above.
+4. Test a signed candidate with dedicated test accounts before wider distribution. Start with sharing off, confirm no Analytics events, opt in, then inspect DebugView. Exercise a failed code, a successful code pair, a cancelled upgrade and a successful upgrade. On two networks, sign into both Macs, change a plan and refresh both. Verify a single shared request counts once. Check pause, sign-out, restart and deletion on synthetic data. Turn sharing off and verify new events stop. Monitor Firestore usage and [quotas](https://firebase.google.com/docs/firestore/quotas) before opening to more users.
+
+## Reading product analytics
+
+Measure **consenting installations**. A person can use multiple Macs. A Mac that opts in later has no earlier events. Opting out clears local event limits. An opt-in rate cannot be inferred from this sample. Use the built-in approximate region only for large groups.
+
+Register `sync_mode`, `entry_point`, `outcome`, `feature_name` and `reason_group` as [event-scoped dimensions](https://support.google.com/analytics/answer/14239696). Use the same version, region and date range for comparisons.
+
+| Question | Signal |
+| --- | --- |
+| Which choice do people try? | `cl_mode_selected` by mode and entry point. Separate onboarding from later upgrades. |
+| Do they connect? | Compare `cl_connection` started, success, cancelled and failed per mode. Failures have a broad reason. Code pairing counts both ends. Retries can produce multiple attempts. |
+| Do they reach another Mac? | In a seven-day funnel, follow an onboarding choice with connection success and then `cl_multi_mac` in the same mode. This last event fires once per consenting installation and mode when multiple devices are observed. Existing groups and older contributions also qualify. Keep late opt-ins separate. |
+| Do people return and use features? | `cl_engagement` records a menu visit per mode per UTC day. Break down `cl_feature_opened` by feature. `cl_plan_setup` distinguishes saving and skipping. |
+| How often does sync struggle? | `cl_sync` records results and Google sync controls. Background results are capped at one per outcome, mode and UTC day. They measure affected installations, not a per-request error rate. |
+
+Never join analytics with Firebase Authentication or Firestore records. Custom events accept only fixed categories. [User disclosure](../docs/coverage.md#optional-analytics).
 
 ## Publish
 
 1. Set the version and increment the build number in `Info.plist`. Merge to `main` and check that [Mac build and release](https://github.com/shimoverse/codex-cost-lens/actions/workflows/mac-release.yml) passed for the intended commit.
-2. Push a matching tag, for example `git tag v0.5.2 <tested-commit>` and `git push origin v0.5.2`. The tag must point to a commit on the history of `main`.
+2. Push a matching tag, for example `git tag v0.9.0 <tested-commit>` and `git push origin v0.9.0`. The tag must point to a commit on the history of `main`.
 3. The workflow signs the app and disk image, waits for Apple to accept the submission, attaches the ticket, then checks the mounted app and the disk image with Gatekeeper. It publishes `Cost-Lens.dmg` and its SHA-256 checksum. After checking both public downloads it enables the [latest release link](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) in the main README.
 
 If signing fails, correct the configuration and choose **Run workflow** on `main` with the existing version tag. Leave the tag blank for a test with no release. If publishing alone failed, retry just the failed job while the verified files are available. Published files are never overwritten. Use a new version for changed code.
@@ -39,4 +66,4 @@ bash packaging/verify.sh .build/dist/Cost-Lens-preview.dmg preview
 
 The preview uses a local signature. macOS may block a downloaded copy. Keep it private.
 
-To test signing on a configured Mac, set `SIGN_ID` to the Developer ID Application identity and `NOTARY_PROFILE` to a saved notarytool keychain profile. Run `bash packaging/package.sh release`. This submits the disk image to Apple and writes verified files under `.build/dist` without publishing to GitHub.
+For local signing, set `COST_LENS_FIREBASE_PLIST` and `COST_LENS_PROFILE` to paths outside the repository, `SIGN_ID` to the Developer ID Application identity and `NOTARY_PROFILE` to a saved notarytool keychain profile. Run `bash packaging/package.sh release`. This submits the disk image to Apple and writes verified files under `.build/dist` without publishing to GitHub.

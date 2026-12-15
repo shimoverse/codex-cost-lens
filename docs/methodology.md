@@ -1,14 +1,14 @@
 # How Cost Lens estimates API cost
 
-**The estimate asks what the recorded requests would cost at Standard API prices.** The answer depends on which records are available. It cannot tell you what OpenAI spent, predict your invoice, or measure the full value of a ChatGPT subscription.
+**The estimate asks what the recorded requests would cost at published API prices.** It uses Fast when confirmed and Standard otherwise. The answer depends on which records are available. It cannot tell you what OpenAI spent, predict your invoice, or measure the full value of a ChatGPT subscription.
 
 [OpenAI rates](https://developers.openai.com/api/docs/pricing) · [Latest rate checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) · [Calculation](../Meter.swift) · [Reproducible tests](../PricingTests.swift)
 
 ## Check your own estimate
 
-Choose a period, then open **Models and pricing → By model**. Each card groups requests by model and context tier and shows the token counts, rates per million tokens and costs. The display shortens large values. Hover over a value for more precision. Both screenshots use sample data.
+Choose a period, then open **Models and pricing → By model**. For periods longer than one day, **active days** counts dates with at least one priced request. Each card groups requests by model and context tier and shows the token counts, rates per million tokens and costs. Cache rows appear only when used. Hover over a value for more precision. Both screenshots use sample data.
 
-<p align="center"><img src="pricing.png" width="368" alt="Sample receipt showing request count and prices for regular input, cache reads, cache writes and output"></p>
+<p align="center"><img src="pricing.png" width="368" alt="Sample receipt showing active days, request count and prices for regular input, cache reads and output"></p>
 
 ## What does higher effort cost?
 
@@ -29,7 +29,7 @@ A single prompt may lead to several model requests. Each request can include ear
 1. For supported local Codex and Work sessions, the [reader](../Read.c) looks for session metadata, turn context and token-count events. It does not estimate tokens from conversation text. The [optional Hermes plug-in](../hermes/README.md) supplies normalized counts for supported direct requests.
 2. Cost Lens reads the model from the event or its turn context. It prices the latest request counts (`last_token_usage`). The cumulative counter (`total_token_usage`) helps detect repeats and gaps. Adding cumulative totals would count earlier work again.
 3. It separates regular input, cached reads, reported cache writes and output. [Reasoning tokens are included in output](https://developers.openai.com/api/docs/guides/reasoning). Higher effort may increase tokens or calls. There is no independent effort surcharge in this Standard-rate calculation.
-4. It applies the rates **to each request** before grouping by model or effort. It sums unrounded costs for the selected dates and rounds the displayed total. [Paired Macs](sync.md) deduplicate matching request identifiers.
+4. It applies the rates **to each request** before grouping by model or effort. It sums unrounded costs for the selected dates and rounds the displayed total. With [code pairing or Google sync](sync.md), each Mac contributes its own eligible records. Matching request identifiers count once. The shared plan and time zone set the billing period.
 
 ## A worked example
 
@@ -51,17 +51,30 @@ At [GPT-6.2 Sol rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol
 
 For the supported models, **more than 272,000 input tokens in one request** doubles the input and cache rates and multiplies output rates by 1.5 for the entire request. The limit is tested at both 272,000 and 272,001 tokens. A session with multiple smaller requests can exceed 272,000 total tokens without triggering that tier.
 
+## Speed and extras
+
+Cost Lens uses [separate price tables](../Meter.swift) for Standard and Fast. A setting can request Fast and still [receive Standard](https://developers.openai.com/api/docs/guides/fast-mode). For supported records, an explicit served tier or a response with service tier "fast" or "priority" qualifies. A downgrade, missing tier or conflicting delivery record uses Standard. Reasoning effort and a thread’s default speed never trigger a premium.
+
+In the example above, Fast costs $0.1328 instead of $0.0664. Add two comparable hosted web searches and the **Compare API costs** totals are $0.1528 and $0.0864, respectively. The $0.02 search fee stays the same. The comparison never modifies the tracked total.
+
+| Optional comparison | What the calculator includes |
+| --- | --- |
+| [Web search](https://developers.openai.com/api/docs/guides/tools-web-search) | $0.01 per non-preview hosted search. Assume retrieved content is already in the model inputs. Ignore page opens and in-page finds. |
+| [Voice](https://developers.openai.com/api/docs/models/gpt-live-1.1) | $0.05 per active GPT-Live-1.1 minute. This covers the live connection. Standby, dictation, other audio models and tasks have different charges. |
+| [Image generation](https://developers.openai.com/api/docs/guides/image-generation) | $0.03 per 1,000 billable GPT-Image-2.6 output tokens. Input charges are separate. There is no fixed per-image assumption. |
+| [Chat text](coverage.md#estimate-chats-from-your-phone-or-browser) | A user-selected model applied to visible input and reply tokens. The calculator assumes fresh input and short requests. Combining many messages in a single file never triggers the long-context premium. |
+
 ## How reliable is the number?
 
 | Check | What it establishes | What remains uncertain |
 | --- | --- | --- |
-| Published rates | The weekly check compares 8 rates per supported model against [OpenAI’s Standard table](https://developers.openai.com/api/docs/pricing.md). | A release keeps its bundled prices until updated. Historical periods use the same table. |
+| Published rates | The weekly check compares 8 rates per model for each speed against [OpenAI’s tables](https://developers.openai.com/api/docs/pricing.md), plus search, live voice and image output. | A release keeps its bundled prices until updated. Historical periods use the same table. |
 | Calculation | Tests cover independent examples, all supported effort settings, missing details, repeat counters, cache arithmetic, long requests and rounding. | An API client might send different context, get different cache hits or make more calls. |
 | Coverage | **Account activity** shows the daily totals OpenAI reports. These stay separate from the estimated cost. | OpenAI can omit days, use different day boundaries or count different products. |
 
-**Assumptions.** The calculation uses Standard rates and assumes 30-minute retention for reported cache writes. Missing write counts are treated as zero. Different retention, Fast or other service tiers, tools, media charges, automatic reviews and taxes can change actual costs.
+**Assumptions.** The calculation assumes 30-minute retention for reported cache writes. Missing write counts are treated as zero. Different retention, unreported speeds, other service tiers, tools, media charges, automatic reviews and taxes can change actual costs.
 
-**Missing records.** Unsupported models, invalid token counts or incomplete sessions can leave gaps. Cost Lens prices only recorded requests, including when a cumulative counter jumps. Standalone estimates can include multiple accounts in the same session folders. Paired estimates require matching identities for Codex sessions.
+**Missing records.** Unsupported models, invalid token counts or incomplete sessions can leave gaps. Cost Lens prices only recorded requests, including when a cumulative counter jumps. When checks are off, local estimates can include multiple accounts sharing the same session folders. Online and synced estimates require matching identities for Codex sessions.
 
 ## Verify it independently
 

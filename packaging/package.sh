@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 mode="${1:-}"
 case "$mode" in
     release)
+        : "${COST_LENS_PROFILE:?Missing Developer ID provisioning profile}"
+        : "${COST_LENS_FIREBASE_PLIST:?Missing Firebase Apple client configuration}"
         : "${SIGN_ID:?Missing Developer ID Application signing identity}"
         if [[ "$SIGN_ID" == "-" ]]; then echo "A Developer ID identity is required." >&2; exit 1; fi
         if [[ -n "${NOTARY_PROFILE:-}" ]]; then
@@ -30,7 +32,9 @@ app="$stage/Cost Lens.app"
 image="$stage/$name"
 if [[ "$mode" == release ]]; then
     signing=(--force --sign "$SIGN_ID" --timestamp)
-    codesign "${signing[@]}" --options runtime "$app"
+    cp "$COST_LENS_PROFILE" "$app/Contents/embedded.provisionprofile"
+    python3 packaging/profile.py "$app" "$SIGN_ID" "$stage/entitlements.plist"
+    codesign "${signing[@]}" --options runtime --entitlements "$stage/entitlements.plist" "$app"
     codesign --verify --strict --deep "$app"
     codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"
 fi

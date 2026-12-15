@@ -9,7 +9,7 @@ Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and ma
 | If you want… | You’ll need… |
 | --- | --- |
 | Weekly balance and reset time | A local Codex installation signed in with ChatGPT and an account reporting a weekly limit. A browser login alone won’t connect Cost Lens. |
-| Estimated API costs | Supported Codex or ChatGPT Work records on this Mac, [paired Macs](sync.md) or the [optional Hermes plug-in](../hermes/README.md). Online checks are optional for local estimates. |
+| Estimated API costs | Supported Codex or ChatGPT Work records on this Mac, [connected Macs](sync.md) or the [optional Hermes plug-in](../hermes/README.md). Online checks are optional for local estimates. |
 | A subscription comparison | Your monthly renewal day and fee in USD. You can add these later. |
 
 **Do I need the ChatGPT desktop app?** Cost Lens itself is a Mac app. For online checks, it looks for Codex inside ChatGPT for Mac, then Codex for Mac, then the standalone [Codex CLI](https://developers.openai.com/codex/cli/). If you’re starting fresh, [download ChatGPT for Mac](https://learn.chatgpt.com/docs/app), install it in Applications, open it and sign in with your ChatGPT account. If you already use a supported Codex client, you can keep it. [What counts on web and mobile](coverage.md#phone-and-browser).
@@ -24,15 +24,24 @@ Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and ma
 
 If macOS says it cannot verify the app or reports damage, stop and download the official release again. Keep [Mac security protections](https://support.apple.com/en-us/102445) enabled. [Optional verification steps](agent-install.md#install-on-each-mac).
 
-## 2. Choose what to show
+## 2. Choose where to use Cost Lens
 
-Leave **Show weekly allowance left in the menu bar** selected for online checks. Then choose one of these paths.
+<p align="center"><img src="onboarding.png" width="430" alt="One Mac or several? Continue with Google, connect with a code or use this Mac only. Share app usage is optional."></p>
+
+- **Use this Mac only** keeps your estimate on this Mac. You can connect other Macs later from **Sync Macs**.
+- **Connect with a code** lets you [pair nearby Macs](sync.md#pair-two-macs) on the same Wi-Fi or Ethernet network.
+- **Continue with Google** lets you [sync across networks](sync.md#google-sync) through Firebase. After the first successful sync, this Mac can only use Google sync. You can still pause, sign out or delete shared data.
+
+Both sync options require weekly checks and the same ChatGPT account and workspace in Codex. The [default source build](../README.md#build-from-source) offers local use and code pairing. In the official download, **Share app usage** is optional and off by default. Change it anytime under **Privacy** at the bottom of the menu. [What’s shared](coverage.md#privacy).
+
+## 3. Choose what to show
+
+After **Use this Mac only**, leave **Show weekly allowance left in the menu bar** selected for online checks. If you chose sync instead, finish connecting first. A linked Mac gets the plan from the primary Mac. With Google, you can set up a plan if your workspace doesn’t already have one.
 
 - **Try it now** — Choose **Use last 30 days**. You’ll see today and a rolling window, even without a fee. Click **Set up plan** later to add your subscription.
 - **Compare a monthly plan** — Choose a [renewal day](#find-your-renewal-day), enter your monthly fee in USD and review the dates. Choose **Save plan**. Use **Edit plan** if the fee or renewal changes.
-- **Join an existing setup** — Choose **Enter sync code** and follow [the pairing guide](sync.md). Your primary Mac supplies the plan.
 
-<p align="center"><img src="setup.png" width="422" alt="First launch with Read invoice PDF, a renewal day picker, monthly fee field, weekly allowance checkbox, Use last 30 days, Enter sync code and Save plan"></p>
+<p align="center"><img src="setup.png" width="422" alt="Plan settings with Read invoice PDF, a renewal day picker, monthly fee field, weekly allowance checkbox, Use last 30 days and Save plan"></p>
 
 ### Find your renewal day
 
@@ -48,17 +57,21 @@ If your plan renews on March 18, choose **Day 18**. The cycle runs March 18 thro
 
 **Read invoice PDF…** can suggest the day from a current monthly ChatGPT invoice. It looks for a single service period in selectable text using English or YYYY-MM-DD dates. The PDF stays on your Mac. For scans, older invoices or ambiguous dates, enter the day yourself. Check the result and enter the fee before saving.
 
-## 3. Check the menu bar
+## 4. Check the menu bar
 
 Look near the top right of your screen for the chat bubble with a `>_` inside. Cost Lens lives in the menu bar and has no Dock icon.
 
 <p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with a chat bubble and 65% left"></p>
 
-Click the bubble. Look for **Weekly allowance** and the **Codex at** timestamp. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both. Choose a row such as **Today** or **Last 30 days** to change the estimate. Open **Models and pricing** for the [token counts, rates and calculation](methodology.md).
+Click the bubble to see **Weekly allowance**, the next reset and available saved resets. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
+
+Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Select one to see its details. Open **Models and pricing** for [active days, token counts and rates](methodology.md).
 
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, subscription comparison, weekly reading, saved resets, refresh arrow and Quit button"></p>
 
 Select **Last 30 days**, then **Account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Done** to return to your subscription comparison.
+
+In version 0.9.0, choose **Compare API costs** to [try Fast, web search, voice, image output or a ChatGPT export](coverage.md#compare-api-costs). You can use the comparison on a Mac without any phone software.
 
 ## Troubleshooting
 
@@ -66,8 +79,8 @@ Select **Last 30 days**, then **Account activity** to [see daily token counts](c
 | --- | --- |
 | No window or Dock icon | Look for the menu bar bubble, including behind any menu bar manager. Reopen Cost Lens from Applications after restarting your Mac. |
 | `…` or `—` beside the bubble | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
-| A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and check **Codex at**. **Last local record** is historical. |
-| No estimate for this period | Try **Last 30 days**. Ordinary chats won’t add dollars. After a supported local task finishes, refresh. [Check coverage and missing records](coverage.md#api-estimates). |
+| A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and hover over the percentage to check the time. **Last local record** is historical. |
+| No estimate for these dates | Check the dates and refresh. With weekly checks on, verify the Codex sign-in and workspace. An unavailable account can temporarily hide local Codex records even when Hermes records appear. [Check coverage and missing records](coverage.md#api-estimates). |
 | **Save plan** is unavailable | Choose a renewal day and enter a positive USD amount with up to two decimal places. For a linked Mac, edit the plan on the primary Mac. |
 | No account activity for today | Leave weekly checks on, switch to **Last 30 days** and click the refresh arrow. OpenAI can omit dates or the entire daily report. The live balance works independently. |
 | A second Mac or Hermes is missing | [Check both Macs](sync.md#troubleshooting) or [verify a new Hermes request](../hermes/README.md#check-it-worked). |
@@ -90,6 +103,6 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 **Update** by checking [Releases](https://github.com/shimoverse/codex-cost-lens/releases/latest). In the Cost Lens panel choose **Quit**, then repeat the download steps and replace the app in Applications. Updates are manual. A previously copied Hermes plug-in is separate.
 
-**Uninstall** by disconnecting [paired Macs](sync.md#disconnect-a-mac) and [disabling Hermes tracking](../hermes/README.md#privacy-and-removal) if used. Choose **Quit**, then move Cost Lens from Applications to the Trash. This leaves [local settings and data](coverage.md#privacy) in place.
+**Uninstall** by [disconnecting this Mac](sync.md#disconnect-a-mac) and [disabling Hermes tracking](../hermes/README.md#privacy-and-removal) if used. With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose **Quit**, then move Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
 
 Still stuck? [Report an issue](https://github.com/shimoverse/codex-cost-lens/issues) with the macOS and Cost Lens versions, the steps and the symptom. Omit invoices, account details, usage files, codes and private screenshots.

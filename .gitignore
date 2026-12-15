@@ -16,4 +16,10 @@ __pycache__/
 *.dmg
 *.p8
 *.mobileprovision
+*.provisionprofile
 *.keychain-db
+
+GoogleService-Info*.plist
+*service-account*.json
+.firebase/
+.firebaserc

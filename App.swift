@@ -8,15 +8,14 @@ private extension View {
     }
 }
 
-func stamp(_ date: Date, calendar: Calendar = .billing) -> String {
-    var format = Date.FormatStyle.dateTime.month(.abbreviated).day()
-    format.timeZone = calendar.timeZone
-    return date.formatted(format)
-}
 func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
-func range(_ p: Period) -> String { stamp(p.from, calendar:p.calendar) + " – " + stamp(p.lastDay, calendar:p.calendar) }
 func days(_ n: Int) -> String { "\(n) active " + (n == 1 ? "day" : "days") }
-let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
+let accent = Color(nsColor: NSColor(name: nil) { appearance in
+    if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+        return NSColor(srgbRed: 0.29, green: 0.83, blue: 0.79, alpha: 1)
+    }
+    return NSColor(srgbRed: 0.02, green: 0.43, blue: 0.41, alpha: 1)
+})
 
 @MainActor final class Meter: ObservableObject {
     @Published var snapshot: Snapshot?
@@ -29,10 +28,20 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
     @Published private(set) var checkingActivity = false
     private var lastActivityCheck = Date.distantPast
     private var activityRequest = 0
-    @Published var resetDates: [Date] = []
+    private let dailyHistory = ActivityHistory()
     @Published var readFailed = false
     @Published var online: Bool
     let sync: LocalSync
+    let cloud: CloudSync
+    weak var syncWindow: NSWindow?
+    private var previousPairing = false
+    private var accountExpiry: Timer?
+    private var requestCloudRefresh = false
+    var mode: ProductAnalytics.Mode { cloud.committed ? .google : sync.state == nil ? .local : .code }
+    var billingCalendar: Calendar { cloud.calendar ?? linked?.calendar ?? .billing }
+    var canEditPlan: Bool {
+        cloud.committed ? (cloud.matched && cloud.signedIn && !cloud.busy) : sync.state?.hosting != false
+    }
     private var localSnapshot: Snapshot?
     private var localPlan: Plan?
     private var atReset: Timer?
@@ -40,15 +49,31 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
     private let queue = DispatchQueue(label: "local.costlens.scan", qos: .utility)
     private var timer: Timer?
     private var generation = 0
-    private var log: ResetLog?
 
     init(start: Bool = true) {
-        sync = LocalSync(load: start)
-        localPlan = start ? Plan.load() : nil
+        cloud = CloudSync(load: start)
+        sync = LocalSync(load: start && !cloud.committed)
+        localPlan = start && !cloud.committed ? Plan.load() : nil
         plan = localPlan
         online = start && UserDefaults.standard.bool(forKey: "online")
         if start {
-            sync.changed = { [weak self] in self?.presentTotals() }
+            if cloud.committed { try? sync.retire() }
+            previousPairing = sync.state != nil
+            sync.changed = { [weak self] in
+                guard let self, !self.cloud.committed else { return }
+                if !self.previousPairing && self.sync.state != nil {
+                    UserDefaults.standard.set(true, forKey: "seenSetup")
+                }
+                self.previousPairing = self.sync.state != nil
+                self.presentTotals()
+            }
+            cloud.changed = { [weak self] in self?.presentTotals() }
+            cloud.migrated = { [weak self] in
+                guard let self else { return }
+                self.localPlan = nil
+                UserDefaults.standard.set(true, forKey: "seenSetup")
+                try self.sync.retire()
+            }
             reload()
             timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.reload(force: false) }
@@ -58,7 +83,10 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
     }
 
     func configure(_ value: Plan?, live: Bool) {
-        if let value { value.save(); localPlan = value }
+        if let value {
+            if cloud.committed { cloud.editPlan(value) }
+            else { value.save(); localPlan = value }
+        }
         online = live
         UserDefaults.standard.set(live, forKey: "online")
         UserDefaults.standard.set(true, forKey: "seenSetup")
@@ -66,26 +94,55 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
         clearActivity()
         checking = false
         readFailed = false
-        if !live { account = nil; log = nil; resetDates = []; atReset?.invalidate() }
+        if !live { dailyHistory.clear(); account = nil; atReset?.invalidate() }
         updateSync()
         reload()
     }
 
-    var linked: SyncState? { sync.combined == nil ? nil : sync.active }
+    var linked: SyncState? { cloud.committed || sync.combined == nil ? nil : sync.active }
+
+    func startGoogle(entry: ProductAnalytics.Entry, restart: Bool = false) {
+        guard let syncWindow, !sync.pending else { return }
+        cloud.signIn(window: syncWindow, plan: plan, zone: billingCalendar.timeZone.identifier,
+                     owner: sync.state?.owner, entry: entry, restart: restart) {
+            await Task.detached(priority: .userInitiated) { try? AccountReader.read().syncID }.value
+        }
+    }
+
+    func cancelGoogle() { cloud.cancelSignIn() }
+    func syncGoogle() { reload() }
+    func setGoogleHermes(_ enabled: Bool) { cloud.setHermes(enabled) }
+    func signOutGoogle() { cloud.signOut() }
+    func pauseGoogle(_ value: Bool) { cloud.pause(value) }
+    func deleteGoogle() { cloud.delete() }
+
 
     private func updateSync() {
         let active = online && account?.fresh(Date()) == true ? account : nil
-        sync.update(scope: active?.syncID, snapshot: localSnapshot, plan: localPlan,
-                    checked: active?.checked ?? .distantPast)
+        if !cloud.committed {
+            sync.update(scope: active?.syncID, snapshot: localSnapshot, plan: localPlan,
+                        checked: active?.checked ?? .distantPast)
+        }
+        let refresh = requestCloudRefresh && !checking && !loading
+        if refresh { requestCloudRefresh = false }
+        cloud.observe(account: active, local: localSnapshot, force: refresh)
         presentTotals()
     }
 
     private func presentTotals() {
-        if let linked {
+        if cloud.committed {
+            if cloud.matched, cloud.signedIn, !cloud.paused, let combined = cloud.combined {
+                snapshot = combined
+            } else {
+                let fresh = account?.fresh(Date()) == true ? account?.syncID : nil
+                snapshot = localSnapshot?.localView(online: online, scope: fresh)
+            }
+            plan = cloud.plan
+        } else if let linked {
             snapshot = sync.combined
             plan = linked.hosting ? localPlan : linked.plan
         } else {
-            snapshot = localSnapshot
+            snapshot = localSnapshot?.localView(online: online, scope: account?.syncID)
             plan = localPlan
         }
         rebuild()
@@ -93,13 +150,7 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
 
     func rebuild() {
         // With no saved plan only the two rolling windows are displayed.
-        periods = snapshot?.windows(plan?.day ?? 1, calendar:linked?.calendar ?? .billing) ?? []
-    }
-
-    func saveDates(_ dates: [Date]) {
-        guard let log else { return }
-        log.store(dates)
-        resetDates = log.recent()
+        periods = snapshot?.windows(plan?.day ?? 1, calendar:billingCalendar) ?? []
     }
 
     private func clearActivity() {
@@ -111,6 +162,9 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
 
     private func refreshActivity(_ scope: String, force: Bool) {
         guard !checkingActivity, force || Date().timeIntervalSince(lastActivityCheck) >= 900 else { return }
+        if activity == nil {
+            activity = dailyHistory.read(scope: scope, calendar: billingCalendar)
+        }
         checkingActivity = true
         lastActivityCheck = Date()
         activityRequest += 1
@@ -121,7 +175,9 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
                 guard let self, request == self.activityRequest, self.online,
                       self.account?.syncID == scope else { return }
                 self.checkingActivity = false
-                self.activity = report
+                if let report {
+                    self.activity = self.dailyHistory.update(report, scope: scope, calendar: self.billingCalendar)
+                }
             }
         }
     }
@@ -139,7 +195,15 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
                 self.checking = false
                 self.readFailed = status == nil
                 if self.account?.syncID != status?.syncID { self.clearActivity() }
+                if status != nil && status?.syncID == nil { self.dailyHistory.clear() }
                 self.account = status
+                self.accountExpiry?.invalidate()
+                if let status {
+                    self.accountExpiry = Timer.scheduledTimer(withTimeInterval: max(0.1, status.checked.timeIntervalSinceNow + 300.1),
+                                                              repeats: false) { [weak self] _ in
+                        Task { @MainActor in self?.updateSync() }
+                    }
+                }
                 if let scope = status?.syncID { self.refreshActivity(scope, force: refreshHistory) }
                 self.atReset?.invalidate()
                 if let deadline = status?.weekly?.resets {
@@ -149,13 +213,12 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
                     }
                 }
                 self.updateSync()
-                self.log = status?.scope.map { ResetLog(scope: $0) }
-                self.resetDates = self.log?.recent() ?? []
             }
         }
     }
 
     func reload(force: Bool = true) {
+        if force && cloud.committed { requestCloudRefresh = true }
         refreshAccount(force: force, refreshHistory: force)
         guard !loading else { return }
         loading = true
@@ -166,8 +229,8 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.localSnapshot = reading
-                self.updateSync()
                 self.loading = false
+                self.updateSync()
             }
         }
     }
@@ -176,20 +239,23 @@ let accent = Color(red: 0.02, green: 0.48, blue: 0.46)
         QuotaDisplay(online: online, checking: checking, report: account, now: now)
     }
 
+    func visibleActivity(at now: Date) -> AccountActivity? {
+        guard online, let account, account.fresh(now), let scope = account.syncID,
+              let activity, activity.scope == scope else { return nil }
+        return activity
+    }
 }
 
 struct Setup: View {
     @ObservedObject var meter: Meter
     var close: () -> Void
-    var join: (() -> Void)?
     @State private var fee: String
     @State private var day: Int
     @State private var live: Bool
     @State private var reading = false
     @State private var invoiceMessage: String?
 
-    init(meter: Meter, join: (() -> Void)? = nil, close: @escaping () -> Void) {
-        self.join = join
+    init(meter: Meter, close: @escaping () -> Void) {
         self.meter = meter
         self.close = close
         _fee = State(initialValue: meter.plan.map { String(format: "%.2f", $0.price) } ?? "")
@@ -232,12 +298,14 @@ struct Setup: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("When does your ChatGPT plan renew?").font(.title2.bold())
-                Text("For a March 18 renewal, choose Day 18. Cost Lens tracks each monthly cycle automatically.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if meter.plan == nil {
+                    Text("Add your plan to compare the API estimate with your monthly fee. You can do this later.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             HStack(spacing: 12) {
                 Button(reading ? "Reading…" : "Read invoice PDF…", action: readInvoice)
-                Text(invoiceMessage ?? "Fill in the day from your current ChatGPT invoice. The PDF stays on your Mac.")
+                Text(invoiceMessage ?? "Find your renewal day automatically. Your PDF stays on this Mac.")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
@@ -268,148 +336,107 @@ struct Setup: View {
             if !fee.isEmpty && Plan(day: 1, price: Plan.parseFee(fee) ?? 0) == nil {
                 Text("Enter a positive fee with up to two decimal places.").font(.caption).foregroundStyle(.orange)
             }
-            VStack(alignment: .leading, spacing: 5) {
-                if day > 0 {
-                    let period = Snapshot(date: meter.snapshot?.date ?? Date()).windows(day,calendar:meter.linked?.calendar ?? .billing)[0]
+            if day > 0 {
+                VStack(alignment: .leading, spacing: 5) {
+                    let period = Snapshot(date: meter.snapshot?.date ?? Date()).windows(day,calendar:meter.billingCalendar)[0]
                     Text(range(period) + "  ·  \(period.dayCount) days").font(.headline)
                     Text("Next renewal " + stamp(period.to,calendar:period.calendar) + (day >= 29 ? ". Short months use the last available day." : "."))
-                    Text("API estimates cover Work and Codex on this Mac.")
-                } else {
-                    Text("Unsure of your renewal day?").fontWeight(.medium)
-                    Text("Use the last 30 days for now. You can set up your plan later from the menu bar.")
-                }
-            }.font(.callout).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(12)
-                .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                }.font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                    .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+            }
             Toggle("Show weekly allowance left in the menu bar", isOn: $live)
-            Text("Uses your Codex sign-in for limits, resets and daily token totals. Click the percentage to see API estimates. Off shows a dash.")
+            Text("Uses your Codex sign-in for limits and resets. Keeps up to 135 days of daily token totals on this Mac. Turning checks off clears them." + (meter.mode == .local ? "" : " It also pauses sync."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
                 Button(meter.plan == nil ? "Use last 30 days" : "Cancel") {
+                    if meter.plan == nil { ProductAnalytics.shared.track(.planSetup, mode: meter.mode, outcome: .skipped) }
                     if meter.plan == nil { meter.configure(nil, live: live) }
                     close()
                 }
                 Spacer()
-                if let join, meter.plan == nil && meter.sync.state == nil {
-                    Button("Enter sync code") { if live { meter.configure(nil,live:true) }; join() }
-                }
                 Button("Save plan") {
                     guard let valid else { return }
+                    ProductAnalytics.shared.track(.planSetup, mode: meter.mode, outcome: .success)
                     meter.configure(valid, live: live)
                     close()
-                }.disabled(valid == nil).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                }.disabled(valid == nil || !meter.canEditPlan).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
             }
         }.disabled(reading).padding(22).frame(width: 422)
-    }
-}
-
-struct ResetHistory: View {
-    @ObservedObject var meter: Meter
-    @State private var entry = Date()
-    var body: some View {
-        let now = Date()
-        let first = Calendar.billing.date(byAdding: .day, value: -29, to: Calendar.billing.startOfDay(for: now))!
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Saved resets used").font(.title3.weight(.semibold))
-            Text("Check ChatGPT Desktop → Settings → Usage & billing → Usage limit resets → History. Add each “Reset used” entry from the last 30 days.")
-                .fixedSize(horizontal: false, vertical: true)
-            Text("The available count comes from Codex. This log is manual and stays on your Mac. Adding an entry never uses a reset.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if meter.account?.scope != nil {
-                HStack {
-                    DatePicker("Used on", selection: $entry, in: first...now, displayedComponents: .date)
-                    Spacer()
-                    Button("Add entry") {
-                        meter.saveDates(meter.resetDates + [Calendar.billing.startOfDay(for: entry)])
-                    }.buttonStyle(.borderedProminent)
-                }
-                Divider()
-                Text(meter.resetDates.isEmpty ? "No entries yet" : "\(compactCount(meter.resetDates.count)) logged in the last 30 days")
-                    .font(.headline)
-                if !meter.resetDates.isEmpty {
-                    ScrollView {
-                        VStack(spacing: 8) {
-                            ForEach(Array(meter.resetDates.enumerated()), id: \.offset) { index, date in
-                                HStack {
-                                    Text(date.formatted(date: .abbreviated, time: .omitted))
-                                    Spacer()
-                                    Button("Remove") {
-                                        var dates = meter.resetDates
-                                        if dates.indices.contains(index) { dates.remove(at: index); meter.saveDates(dates) }
-                                    }.controlSize(.small)
-                                }
-                            }
-                        }
-                    }.frame(height: min(160, CGFloat(meter.resetDates.count) * 30))
-                }
-            } else {
-                Text("Connect a signed-in Codex account to keep a separate log for each account.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-        }
     }
 }
 
 struct Allowance: View {
     @ObservedObject var meter: Meter
     let now: Date
-    var showLog: () -> Void
-    private var live: AccountStatus? {
-        guard let report = meter.account, report.fresh(now) else { return nil }
-        return report
+    private var usageLink: some View {
+        Link("ChatGPT usage ↗", destination: URL(string: "https://chatgpt.com/settings/usage")!)
+            .font(.callout).accessibilityLabel("Open ChatGPT usage")
     }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            let reading = live?.weekly
-            let saved = meter.snapshot?.weekly
-            HStack {
-                Text("Weekly allowance").font(.headline)
-                Spacer()
-                if let percent = meter.quota(at: now).percentage {
-                    Text(percent + " left")
-                        .fontWeight(.semibold).monospacedDigit()
-                } else if meter.checking {
-                    Text("Checking…").foregroundStyle(.secondary)
-                } else {
-                    Text(meter.online ? "Unavailable" : "Online check off").foregroundStyle(.secondary)
-                }
-            }
-            if let reading, reading.valid(at: now) {
-                Text("Codex at " + time(reading.recorded) + " · Resets " + stamp(reading.resets) + " at " + time(reading.resets))
-                    .font(.caption).foregroundStyle(.secondary)
-            } else if let saved, saved.valid(at: now) {
-                Text("Last local record · " + saved.remaining.formatted() + "% left on " + stamp(saved.recorded) + " at " + time(saved.recorded))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if meter.online && meter.readFailed {
-                Text("Check your Codex sign-in, then refresh.").font(.caption).foregroundStyle(.orange)
-            }
-            if meter.online {
+        if meter.online {
+            let live = meter.account.flatMap { $0.fresh(now) ? $0 : nil }
+            let quota = meter.quota(at: now)
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Saved resets")
+                    Text("Weekly allowance").font(.headline)
                     Spacer()
-                    if let n = live?.available {
-                        Text("\(compactCount(n)) available").fontWeight(.medium).fullValue("\(n.formatted()) available")
+                    if let left = quota.percentage, let weekly = live?.weekly {
+                        let checked = "Codex checked " + stamp(weekly.recorded) + " at " + time(weekly.recorded)
+                        Text(left + " left").font(.system(size: 20, weight: .semibold, design: .rounded))
+                            .monospacedDigit().foregroundStyle(accent)
+                            .help(checked).accessibilityLabel(quota.accessibility + ". " + checked)
                     } else {
-                        Text("—").foregroundStyle(.secondary)
+                        Text(meter.checking ? "Checking…" : "Unavailable").foregroundStyle(.secondary)
                     }
                 }
-                if let expiry = live?.nextExpiry, expiry > now {
-                    Text("Reported expiry · " + stamp(expiry) + " at " + time(expiry)).font(.caption).foregroundStyle(.secondary)
+                if quota.percentage != nil, let weekly = live?.weekly {
+                    GeometryReader { box in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(accent.opacity(0.13))
+                            Capsule().fill(accent).frame(width: box.size.width * min(1, max(0, weekly.remaining / 100)))
+                        }
+                    }.frame(height: 6).accessibilityHidden(true)
                 }
-                Button(action: showLog) {
-                    HStack {
-                        Text("Used · last 30 days")
-                        Spacer()
-                        Text(meter.resetDates.isEmpty ? "Log usage" : "\(compactCount(meter.resetDates.count)) logged")
-                        Image(systemName: "chevron.right").font(.caption)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                HStack {
+                    if quota.percentage != nil, let weekly = live?.weekly {
+                        Text("Resets " + stamp(weekly.resets) + " at " + time(weekly.resets))
+                    }
+                    Spacer()
+                    usageLink
+                }.font(.callout)
+                if meter.readFailed && !meter.checking {
+                    Text("Check your Codex sign-in, then refresh.").font(.callout)
+                }
+                HStack {
+                    Text("Saved resets").fontWeight(.medium)
+                    Spacer()
+                    if let n = live?.available {
+                        Text(compactCount(n) + " available").fullValue(n.formatted() + " available")
+                    } else {
+                        Text("—").foregroundStyle(.secondary).accessibilityLabel("Unavailable")
+                    }
+                }.font(.callout)
+                if let expiry = live?.nextExpiry, expiry > now {
+                    Text("Next expiry " + stamp(expiry) + " at " + time(expiry)).font(.caption).foregroundStyle(.secondary)
+                }
+            }.fixedSize(horizontal: false, vertical: true)
+                .padding(12).background(accent.opacity(0.065), in: RoundedRectangle(cornerRadius: 10))
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Weekly checks off").foregroundStyle(.secondary)
+                    Spacer()
+                    usageLink
+                }.font(.callout)
+                if let saved = meter.snapshot?.weekly, saved.valid(at: now) {
+                    Text("Last local record · " + saved.remaining.formatted() + "% left on " + stamp(saved.recorded) + " at " + time(saved.recorded))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
-            Button("Open ChatGPT usage ↗") { NSWorkspace.shared.open(URL(string: "https://chatgpt.com/settings/usage")!) }
-                .buttonStyle(.plain).foregroundStyle(Color.accentColor).font(.callout)
-        }.fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -464,12 +491,11 @@ struct ActivityDetails: View {
             }
             if !meter.online {
                 Text("Enable weekly checks to see account activity.")
-            } else if let account = meter.account, account.fresh(now), let scope = account.syncID,
-                      let activity = meter.activity, activity.scope == scope {
-                if let report = activity.summary(period: period, through: now, activeScope: scope) {
+            } else if let activity = meter.visibleActivity(at: now) {
+                if let report = activity.summary(period: period, through: now, activeScope: activity.scope) {
                     result(report)
                 } else {
-                    Text("No daily totals for this period yet. Try Last 30 days.").foregroundStyle(.secondary)
+                    Text("No daily totals yet for these dates.").foregroundStyle(.secondary)
                 }
             } else if meter.checking || meter.checkingActivity {
                 Text("Checking account activity…")
@@ -506,8 +532,10 @@ struct PricingDetails: View {
             HStack {
                 Text(level.title).fontWeight(.semibold)
                 Spacer()
-                Text(amount(usage.total)).fontWeight(.medium).monospacedDigit()
-                    .fullValue(exactUSD(usage.total, detailed: true))
+                if period.efforts.count > 1 {
+                    Text(amount(usage.total)).fontWeight(.medium).monospacedDigit()
+                        .fullValue(exactUSD(usage.total, detailed: true))
+                }
             }.foregroundStyle(accent)
             let unit = usage.requests == 1 ? " request" : " requests"
             let average = usage.total / Double(usage.requests)
@@ -536,12 +564,14 @@ struct PricingDetails: View {
                         HStack {
                             Text(key).fontWeight(.semibold)
                             Spacer()
-                            Text(amount(bill.total)).fontWeight(.medium)
-                                .fullValue(exactUSD(bill.total, detailed: true))
+                            if period.bills.count > 1 {
+                                Text(amount(bill.total)).fontWeight(.medium)
+                                    .fullValue(exactUSD(bill.total, detailed: true))
+                            }
                         }.foregroundStyle(accent)
                         line("Regular input", bill.input)
-                        line("Cache reads", bill.reads)
-                        line("Cache writes · 30 min", bill.writes)
+                        if bill.reads.tokens > 0 { line("Cache reads", bill.reads) }
+                        if bill.writes.tokens > 0 { line("Cache writes · 30 min", bill.writes) }
                         line("Output incl. reasoning", bill.output)
                     }.padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
                 }
@@ -554,13 +584,15 @@ struct PricingDetails: View {
             HStack {
                 Text("Models and pricing").font(.headline)
                 Spacer()
-                Text(period.available ? usd(period.total) : "—").font(.headline)
+                Text(period.available ? amount(period.total) : "—").font(.headline)
                     .fullValue(period.available ? exactUSD(period.total, detailed: true) : "No estimate")
             }
             let unit = period.requests == 1 ? " priced request" : " priced requests"
-            Text(range(period) + " · " + compactCount(period.requests) + unit)
+            let dateAndRequests = range(period) + " · " + compactCount(period.requests) + unit
+            let active = period.dayCount > 1 ? " · " + days(period.active.count) : ""
+            Text(dateAndRequests + active)
                 .font(.callout).foregroundStyle(.secondary)
-                .fullValue(range(period) + " · " + period.requests.formatted() + unit)
+                .fullValue(range(period) + " · " + period.requests.formatted() + unit + active)
             Picker("Group costs", selection: $byEffort) {
                 Text("By model").tag(false)
                 Text("By effort").tag(true)
@@ -573,7 +605,7 @@ struct PricingDetails: View {
                 Text("Higher effort can use more tokens. Reasoning is included at the output rate. Averages also depend on the model and task.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Standard API prices · Dec 14, 2026. Long rates apply above 272K input tokens. Output includes reasoning.")
+                Text("Standard rates unless Fast is confirmed. Long rates apply above 272K input tokens.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -586,76 +618,120 @@ struct PricingDetails: View {
 }
 
 struct Panel: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @ObservedObject var meter: Meter
     var showSync: () -> Void = {}
+    var showComparison: (MenuPeriod) -> Void = { _ in }
     var showSetup: () -> Void
-    @State private var history = false
     @State var showingActivity = false
     @State var details = false
     @State var byEffort = false
-    @State private var selected: Int?
-    var index: Int { selected ?? (meter.plan == nil ? 4 : 0) }
+    @State private var privacy = false
+    @State var selected: MenuPeriod?
+    private var selection: MenuPeriod { .selection(selected, plan: meter.plan) }
+    private var index: Int { selection.rawValue }
 
-    func row(_ label: String, _ p: Period, _ number: Int) -> some View {
-        Button { selected = number } label: {
-            HStack {
-                Text(label).fontWeight(index == number ? .semibold : .regular)
-                Spacer()
-                if p.available && number < 5 { Text(days(p.active.count)).foregroundStyle(.secondary).font(.caption) }
-                Text(p.available ? usd(p.total) : "—")
-                    .fullValue(p.available ? exactUSD(p.total) : "No estimate")
-                    .monospacedDigit().frame(minWidth: 65, alignment: .trailing)
-            }.padding(.vertical, 5).padding(.horizontal, 7)
-                .background(index == number ? accent.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 6))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain)
+    private var periodSelector: some View {
+        let fill = colorScheme == .dark ? Color.white.opacity(0.2) : Color.white
+        return HStack(spacing: 2) {
+            ForEach(MenuPeriod.choices(plan: meter.plan), id: \.self) { option in
+                let chosen = selection == option
+                Button { selected = option } label: {
+                    Text(option.label).font(.callout.weight(chosen ? .semibold : .regular))
+                        .frame(maxWidth: .infinity, minHeight: 24)
+                        .background(chosen ? fill : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                        .overlay {
+                            if chosen && contrast == .increased {
+                                RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityAddTraits(chosen ? [.isSelected] : [])
+            }
+        }.padding(3).background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+            .accessibilityElement(children: .contain).accessibilityLabel("Estimate period")
     }
 
-    func summary(_ snap: Snapshot, _ periods: [Period]) -> some View {
-        let p = periods[index]
-        let showCycle = meter.plan != nil && index < 4
-        let heading = index == 0 ? "This cycle so far" : (index == 4 ? "Last 30 days" : (index == 5 ? "Today" : "Past cycle"))
-        return VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(heading).fontWeight(.medium)
-                Spacer()
-                Text(index == 5 ? stamp(snap.date, calendar:p.calendar) : range(p) + " · \(p.dayCount) days").foregroundStyle(.secondary)
-            }
-            HStack(alignment: .lastTextBaseline) {
-                Text(p.available ? usd(p.total) : "—").font(.system(size: 31, weight: .semibold, design: .rounded))
-                    .fullValue(p.available ? exactUSD(p.total) : "No estimate")
-                Text(meter.linked.map { "API estimate · \($0.sources.count + 1) Macs" } ?? "API estimate on this Mac").foregroundStyle(.secondary).font(.callout)
-            }
-            if !p.available {
-                Text("No estimate for this period.").foregroundStyle(.secondary)
-            } else if showCycle, let fee = meter.plan?.price {
-                GeometryReader { box in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.secondary.opacity(0.16))
-                        Capsule().fill(accent).frame(width: box.size.width * min(1, p.total / fee))
-                    }
-                }.frame(height: 6).padding(.vertical, 2)
-                HStack {
-                    let diff = abs(p.total - fee)
-                    let direction = p.total > fee ? " above fee" : " below fee"
-                    Text(diff < 0.005 ? "At the monthly fee" : usd(diff) + direction)
-                        .fullValue(diff < 0.005 ? "At the monthly fee" : exactUSD(diff) + direction)
-                    Spacer()
-                    Text(usd(fee, whole: fee.rounded() == fee) + " / month").foregroundStyle(.secondary)
-                        .fullValue(exactUSD(fee) + " / month")
-                }.font(.callout)
-            }
-            Divider()
-            VStack(spacing: 0) {
-                if meter.plan != nil { row("This cycle", periods[0], 0) }
-                row("Today", periods[5], 5)
-                row("Last 30 days", periods[4], 4)
-                if meter.plan != nil {
-                    ForEach(1...3, id: \.self) { j in row(range(periods[j]), periods[j], j) }
+    private func pastCycles(_ periods: [Period]) -> some View {
+        Menu {
+            ForEach(MenuPeriod.past, id: \.self) { option in
+                let p = periods[option.rawValue]
+                let name = range(p) + "   " + (p.available ? usd(p.total) : "—")
+                Button { selected = option } label: {
+                    if selection == option { Label(name, systemImage: "checkmark") }
+                    else { Text(name) }
                 }
-            }.padding(.horizontal, -7)
+            }
+        } label: {
+            Text("Past cycles").foregroundStyle(MenuPeriod.past.contains(selection) ? accent : Color.primary)
+        }.menuStyle(.borderlessButton).fixedSize().font(.callout)
+    }
+
+    private func source(_ snap: Snapshot) -> String {
+        if meter.cloud.committed {
+            if let stampDate = meter.cloud.lastSynced, meter.cloud.combined != nil {
+                return "Google sync · " + stamp(stampDate) + " at " + time(stampDate) + " · " + meter.billingCalendar.timeZone.identifier
+            }
+            return "Showing this Mac only"
+        }
+        if let state = meter.linked {
+            if let oldest = state.sources.map(\.captured).min(), Date().timeIntervalSince(oldest) > 240 {
+                return "Last sync " + stamp(oldest) + " at " + time(oldest) + " · " + state.zone
+            }
+            return "Combined records · " + state.zone
+        }
+        if meter.sync.state != nil { return "Showing this Mac only" }
+        return snap.events.contains(where: { $0.hermes })
+            ? "Work, Codex and Hermes on this Mac" : "Work and Codex on this Mac"
+    }
+
+    private func feeComparison(_ total: Double, fee: Double) -> some View {
+        let diff = abs(total - fee)
+        let direction = total > fee ? " above your " : " below your "
+        let planFee = usd(fee, whole: fee.rounded() == fee)
+        let label = diff < 0.005 ? "At your " + planFee : usd(diff) + direction + planFee
+        let exact = diff < 0.005 ? "At your " + exactUSD(fee) : exactUSD(diff) + direction + exactUSD(fee)
+        return Text(label + " monthly fee").font(.callout.weight(.medium)).foregroundStyle(accent)
+            .fullValue(exact + " monthly fee")
+    }
+
+    private func summary(_ snap: Snapshot, _ periods: [Period]) -> some View {
+        let p = periods[index]
+        let past = MenuPeriod.past.contains(selection)
+        return VStack(alignment: .leading, spacing: 11) {
+            #if RENDER
+            Allowance(meter: meter, now: snap.date)
+            #else
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Allowance(meter: meter, now: context.date)
+            }
+            #endif
+            periodSelector
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(selection == .current ? "API estimate so far" : past ? "Past cycle API estimate" : "API estimate")
+                        .font(.headline)
+                    Spacer()
+                    Text(range(p)).foregroundStyle(.secondary).font(.callout)
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    if p.available {
+                        Text(usd(p.total)).font(.system(size: 31, weight: .semibold, design: .rounded))
+                            .fullValue(exactUSD(p.total, detailed: true))
+                    } else {
+                        Text("No estimate for these dates").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if meter.plan != nil { pastCycles(periods) }
+                }
+                Text(source(snap)).font(.caption).foregroundStyle(.secondary)
+            }
+            if p.available, selection.isCycle, let fee = meter.plan?.price {
+                feeComparison(p.total, fee: fee)
+            }
             Divider()
-            Button { details.toggle() } label: {
+            Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .pricing); details.toggle() } label: {
                 HStack {
                     Text("Models and pricing").fontWeight(.medium)
                     Spacer()
@@ -665,66 +741,65 @@ struct Panel: View {
                     Image(systemName: "chevron.right").font(.caption)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
+            Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .comparison); showComparison(selection) } label: {
+                HStack {
+                    Text("Compare API costs").fontWeight(.medium)
+                    Spacer()
+                    Text("Fast, chat & extras").font(.callout).foregroundStyle(.secondary)
+                    Image(systemName: "arrow.up.right.square").font(.caption)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
             if meter.online {
-                Button { showingActivity = true } label: {
+                Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .accountActivity); showingActivity = true } label: {
                     HStack {
                         Text("Account activity").fontWeight(.medium)
                         Spacer()
-                        Text("Daily tokens").font(.callout)
+                        Text("Daily tokens").font(.callout).foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.caption)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                }.buttonStyle(.plain)
             }
-            if let state = meter.linked {
-                if let oldest = state.sources.map(\.captured).min(), Date().timeIntervalSince(oldest) > 240 {
-                    Text("Last sync · " + stamp(oldest) + " at " + time(oldest)).font(.caption).foregroundStyle(.secondary)
-                } else {
-                    Text("Combined records · " + state.zone).font(.caption).foregroundStyle(.secondary)
-                }
-            } else if meter.sync.state != nil {
-                Text("Showing this Mac only").font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text(snap.events.contains(where: { $0.hermes }) ?
-                    "Includes local Hermes records" : "Work and Codex on this Mac")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Divider()
-            #if RENDER
-            Allowance(meter: meter, now: snap.date) { history = true }
-            #else
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                Allowance(meter: meter, now: Date()) { history = true }
-            }
-            #endif
         }
     }
 
     var body: some View {
+        #if RENDER
+        content(at: meter.snapshot?.date ?? Date())
+        #else
+        VStack(spacing: 0) {
+            if showingActivity {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    content(at: context.date)
+                }
+            } else {
+                content(at: Date())
+            }
+        }.onChange(of: meter.plan) { selected = nil }
+            .onChange(of: byEffort) { if byEffort { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .effort) } }
+            .onAppear { ProductAnalytics.shared.track(.engagement, mode: meter.mode, entry: .menu, feature: .menu) }
+            .onAppear { if meter.online { meter.refreshAccount(force: true) } }
+        #endif
+    }
+
+    private func content(at now: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("Cost Lens", systemImage: "chart.bar.fill").font(.headline).foregroundStyle(accent)
                 Spacer()
-                if history || showingActivity || details {
-                    Button("Done") { history = false; showingActivity = false; details = false }
+                if showingActivity || details {
+                    Button("Done") { showingActivity = false; details = false }
                 }
                 else {
-                    Button(meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action:showSync)
+                    Button(meter.cloud.committed ? "Google sync" : meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action:showSync)
                         .controlSize(.small)
-                    if meter.sync.state?.hosting != false {
+                    if meter.canEditPlan {
                         Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: showSetup).controlSize(.small)
                     }
                 }
             }
-            if history { ResetHistory(meter: meter) }
-            else if let snap = meter.snapshot, meter.periods.count == 6 {
+            if let snap = meter.snapshot, meter.periods.count == 6 {
                 if showingActivity {
-                    #if RENDER
-                    ActivityDetails(meter: meter, period: meter.periods[index], now: snap.date)
-                    #else
-                    TimelineView(.periodic(from: .now, by: 60)) { _ in
-                        ActivityDetails(meter: meter, period: meter.periods[index], now: Date())
-                    }
-                    #endif
+                    ActivityDetails(meter: meter, period: meter.periods[index], now: now)
                 } else if details {
                     PricingDetails(period: meter.periods[index], byEffort: $byEffort)
                 } else { summary(snap, meter.periods) }
@@ -733,17 +808,34 @@ struct Panel: View {
             HStack {
                 Button { meter.reload() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.plain).disabled(meter.loading || meter.checking || (showingActivity && meter.checkingActivity)).accessibilityLabel("Refresh now")
-                if let snap = meter.snapshot {
+                if showingActivity {
+                    if let activity = meter.visibleActivity(at: now) {
+                        let day = Calendar.billing.isDate(activity.checked, inSameDayAs: now)
+                            ? "" : stamp(activity.checked) + " at "
+                        Text("Account checked " + day + time(activity.checked)).foregroundStyle(.secondary)
+                    }
+                } else if let snap = meter.snapshot {
                     Text(meter.loading ? "Scanning…" : "Local scan " + time(snap.date)).foregroundStyle(.secondary)
                 }
                 Spacer()
+                #if FIREBASE_ANALYTICS || RENDER
+                Button("Privacy") { privacy = true }.buttonStyle(.plain)
+                    .popover(isPresented: $privacy) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Text("Privacy on this Mac").font(.headline)
+                                Spacer()
+                                Button("Done") { privacy = false }
+                            }
+                            AnalyticsConsent()
+                            Text("You can sync Macs without sharing analytics.").font(.callout)
+                        }.frame(width: 294).padding(16)
+                    }
+                Divider().frame(height: 12)
+                #endif
                 Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
             }.font(.callout)
         }.padding(18).frame(width: 368)
-            .onChange(of: meter.plan) { selected = nil }
-            #if !RENDER
-            .onAppear { if meter.online { meter.refreshAccount(force: true) } }
-            #endif
     }
 }
 
@@ -798,16 +890,50 @@ struct MenuQuotaLabel: View {
     }
 }
 
+struct ComparisonScreen: View {
+    @ObservedObject var meter: Meter
+    let selection: MenuPeriod
+    var body: some View {
+        let index = MenuPeriod.selection(selection, plan: meter.plan).rawValue
+        VStack(alignment: .leading, spacing: 12) {
+            if meter.periods.indices.contains(index) {
+                let period = meter.periods[index]
+                ComparisonView(period: period, mode: meter.mode)
+                    .id(ComparisonScope(period: period, account: meter.account?.syncID))
+            } else {
+                Text("Checking local usage…")
+            }
+        }.padding(18).frame(width: 368)
+    }
+}
+
 #if !RENDER
 @MainActor final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let meter = Meter()
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if meter.plan == nil && !UserDefaults.standard.bool(forKey: "seenSetup") { showSetup() }
+        ProductAnalytics.shared.start()
+        if meter.plan == nil && meter.sync.state == nil && !meter.cloud.committed &&
+            !UserDefaults.standard.bool(forKey: "seenSetup") { showSync(firstRun: true) }
     }
 
     private var syncWindow: NSWindow?
+    private var comparisonWindow: NSWindow?
+    private var comparisonSelection: MenuPeriod?
+
+    func compare(_ selection: MenuPeriod) {
+        if let comparisonWindow, comparisonSelection == selection {
+            NSApp.activate(ignoringOtherApps: true)
+            comparisonWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        comparisonWindow?.close()
+        let view = ComparisonScreen(meter: meter, selection: selection)
+        comparisonSelection = selection
+        comparisonWindow = present(view)
+        comparisonWindow?.delegate = self
+    }
 
     func showSetup() {
         if let window, window.isVisible {
@@ -815,29 +941,42 @@ struct MenuQuotaLabel: View {
             window.makeKeyAndOrderFront(nil)
             return
         }
-        let form = Setup(meter: meter, join: { [weak self] in
-            self?.window?.close()
-            self?.showSync(enter:true)
-        }) { [weak self] in self?.window?.close() }
+        guard !meter.cloud.authorizing && meter.canEditPlan else { return }
+        syncWindow?.close()
+        ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .plan)
+        let form = Setup(meter: meter) { [weak self] in self?.window?.close() }
         window = present(form)
     }
 
-    func showSync(enter: Bool = false) {
+    func showSync(firstRun: Bool = false) {
         if let syncWindow, syncWindow.isVisible {
             NSApp.activate(ignoringOtherApps:true)
             syncWindow.makeKeyAndOrderFront(nil)
             return
         }
+        if !firstRun { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .sync) }
         window?.close()
-        let page = SyncView(meter:meter, sync:meter.sync, entering:enter) { [weak self] in
+        let page = SyncChoices(meter: meter, sync: meter.sync, cloud: meter.cloud, firstRun: firstRun,
+                               showPlan: { [weak self] in
+            UserDefaults.standard.set(true, forKey: "seenSetup")
+            self?.showSetup()
+        }, close: { [weak self] in
+            UserDefaults.standard.set(true, forKey: "seenSetup")
             self?.syncWindow?.close()
-        }
+        })
         syncWindow = present(page)
+        meter.syncWindow = syncWindow
         syncWindow?.delegate = self
         if meter.online { meter.refreshAccount(force: true) }
     }
 
     func windowWillClose(_ notification: Notification) {
+        if (notification.object as? NSWindow) === comparisonWindow {
+            comparisonWindow = nil
+            comparisonSelection = nil
+            return
+        }
+        meter.cancelGoogle()
         if meter.sync.pending { meter.sync.cancel() }
         syncWindow = nil
     }
@@ -859,6 +998,7 @@ struct MenuQuotaLabel: View {
     var body: some Scene {
         MenuBarExtra {
             Panel(meter: controller.meter, showSync: { controller.showSync() },
+                  showComparison: { controller.compare($0) },
                   showSetup: { controller.showSetup() })
         } label: { BarTitle(meter: controller.meter) }.menuBarExtraStyle(.window)
     }

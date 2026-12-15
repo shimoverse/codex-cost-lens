@@ -15,6 +15,34 @@ private func testDisplayNumbers() {
     print("PASS • K, M and B labels, boundary rounding and exact prices")
 }
 
+private func testMenuPeriods() {
+    let plan = Plan(day: 1, price: 20)!
+    precondition(MenuPeriod.choices(plan: nil) == [.today, .rolling])
+    precondition(MenuPeriod.choices(plan: plan) == [.current, .today, .rolling])
+    precondition(MenuPeriod.selection(nil, plan: nil) == .rolling)
+    precondition(MenuPeriod.selection(nil, plan: plan) == .current)
+    precondition(MenuPeriod.selection(.previous, plan: nil) == .rolling)
+    precondition(MenuPeriod.selection(.today, plan: nil) == .today)
+    precondition(MenuPeriod.past.map(\.rawValue) == [1, 2, 3])
+    for option in MenuPeriod.past + [.current] {
+        precondition(option.isCycle && MenuPeriod.selection(option, plan: plan) == option)
+    }
+    precondition(!MenuPeriod.rolling.isCycle && !MenuPeriod.today.isCycle)
+    // June has 30 days. Equal dates must not turn the rolling window into a fee comparison.
+    var calendar = Calendar.billing
+    calendar.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+    let now = calendar.date(from: DateComponents(year: 2026, month: 6, day: 30))!
+    let windows = Snapshot(date: now).windows(plan.day, calendar: calendar)
+    let rolling = windows[MenuPeriod.rolling.rawValue]
+    let current = windows[MenuPeriod.current.rawValue]
+    precondition(rolling.dayCount == 30 && range(rolling) == range(current))
+    let today = windows[MenuPeriod.today.rawValue]
+    precondition(today.dayCount == 1 && range(today) == stamp(now, calendar: calendar))
+    let short = Snapshot(date: current.from).windows(31, calendar: calendar)[MenuPeriod.threeBack.rawValue]
+    precondition(short.dayCount == 31 && calendar.component(.day, from: short.from) == 28)
+    print("PASS • menu defaults, previous cycles, single-day labels and fee comparison boundaries")
+}
+
 private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
     func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
         calendar.date(from: DateComponents(year: y, month: m, day: d))!
@@ -73,8 +101,15 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         let dir=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
         try await testLinks(dir)
         try testQuota()
+        try await cloudAuthTests()
+        try await cloudSyncTests()
+        productAnalyticsTests()
         testDisplayNumbers()
+        testMenuPeriods()
         try testPricing()
+        try usageCoreTests(dir)
+        try comparisonTests()
+        try chatExportTests(dir)
         try testActivity()
         try testPairing()
         try testHermes(dir)
@@ -140,11 +175,18 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         let zero=try AccountStatus.parse(Data(#"{"rateLimitResetCredits":{"availableCount":0}}"#.utf8))
         assert(zero.available==0 && zero.weekly==nil)
         assert((try? AccountStatus.parse(Data("{}".utf8)))==nil)
-        let log=ResetLog(scope:"example",defaults:defaults)
-        log.store([time, c.date(byAdding:.day,value:-29,to:time)!,c.date(byAdding:.day,value:-30,to:time)!])
-        assert(log.recent(now:time,calendar:c).count==2)
-        assert(ResetLog(scope:"different",defaults:defaults).recent(now:time,calendar:c).isEmpty)
-        print("PASS • first run, saved plans, dates, prices, account readings, expiry, reset history and account separation")
+        let balanceOnly = try AccountStatus.parse(Data(#"{"rateLimitResetCredits":{"availableCount":2}}"#.utf8))
+        assert(balanceOnly.available == 2 && balanceOnly.nextExpiry == nil)
+        let mixed = """
+        {"rateLimitResetCredits":{"availableCount":2,"credits":[
+            {"status":"available","expiresAt":\(next+600)},
+            {"status":"available","expiresAt":\(next)},
+            {"status":"available","expiresAt":\(next-11000)},
+            {"status":"redeemed","expiresAt":\(next-60)}]}}
+        """
+        let upcoming = try AccountStatus.parse(Data(mixed.utf8), now: time)
+        assert(upcoming.available == 2 && upcoming.nextExpiry == status.nextExpiry)
+        print("PASS • first run, saved plans, dates, prices, automatic reset balances and earliest valid expiry")
         print("PASS • weekly readings, expiry, archives, deduplication, rolling refresh, unsupported models, corruption, cache, long context, cycle dates, empty state")
     }
 }

@@ -6,6 +6,8 @@
 
 **Apple silicon · macOS 26 or newer** · [Setup with screenshots](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
 
+This guide covers **0.9.0**. Google sync and optional analytics require the official DMG version 0.9.0 or later. [Check the latest published version](https://github.com/shimoverse/codex-cost-lens/releases/latest).
+
 ## Will it count my usage?
 
 Cost Lens runs on a Mac. You can keep using ChatGPT on your phone or in a browser. **The percentage and the dollars come from different places.**
@@ -13,26 +15,41 @@ Cost Lens runs on a Mac. You can keep using ChatGPT on your phone or in a browse
 | What you see | What counts |
 | --- | --- |
 | **Weekly % left** | The balance your signed-in Codex account reports. On plans with [shared limits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits), eligible phone, web and other device activity can lower it. |
-| **API estimate in USD** | Supported usage records on this Mac, [paired Macs](docs/sync.md) and optionally [Hermes](hermes/README.md). Chats without detailed usage records are excluded. |
+| **API estimate in USD** | Supported usage records on this Mac, [connected Macs](docs/sync.md) and optionally [Hermes](hermes/README.md). Chats without detailed usage records are excluded. |
 | **[Account activity](docs/coverage.md#account-activity)** | See the total tokens OpenAI reported for your account and a breakdown by day. |
+| **[Compare API costs](docs/coverage.md#compare-api-costs)** | In 0.9.0, compare Standard with Fast and try search, voice and image costs. Estimate visible chat text separately from a ChatGPT export. |
 
 For example, generating an image on your iPhone can lower a shared allowance while the estimate stays the same. Cost Lens checks the balance while it runs. Opening ChatGPT on the web doesn’t import earlier chats or trigger a refresh.
 
-If you only use a browser or phone and want your balance, open [ChatGPT → Settings → Usage](https://chatgpt.com/settings/usage). Cost Lens has no browser or iPhone version.
+**Nothing to install on your phone.** With account checks enabled, the Mac checks daily totals about every 15 minutes while awake and catches up when it reconnects. Your phone can be anywhere. [Saved chats can sync in ChatGPT](https://help.openai.com/en/articles/20001723-using-the-new-experience-in-the-chatgpt-mobile-app) without providing itemized usage to Cost Lens. For a browser-only or phone-only balance check, open [ChatGPT → Settings → Usage](https://chatgpt.com/settings/usage).
 
 ## Start on one Mac
 
 1. Open **Cost-Lens.dmg**, drag **Cost Lens** into **Applications**, then open it from there.
-2. For the percentage, sign in to **Codex with ChatGPT** and leave **Show weekly allowance left in the menu bar** on. The [supported Mac apps or Codex CLI](docs/setup.md#before-you-start) can provide this connection. No API key is needed.
+2. Choose **Use this Mac only**. For the percentage, sign in to **Codex with ChatGPT** and leave **Show weekly allowance left in the menu bar** on. The [supported Mac apps or Codex CLI](docs/setup.md#before-you-start) can provide this connection. No API key is needed.
 3. Choose **Use last 30 days** to start immediately, **or** enter your renewal day and monthly fee in USD and choose **Save plan** for a monthly comparison.
 4. Find the `>_` bubble in the menu bar. Click it to open the panel. The example below shows **65% left** and **$19.17** of recorded work so far against a **$20** monthly fee.
 
 <p align="center"><img src="docs/menu-bar.png" width="150" alt="Cost Lens chat bubble with 65% remaining in light and dark menu bars"></p>
-<p align="center"><img src="docs/menu.png" width="368" alt="Example Cost Lens panel with current cycle, daily and 30-day estimates, past cycles, weekly allowance, next reset and saved resets"></p>
+<p align="center"><img src="docs/menu.png" width="368" alt="Weekly allowance and saved resets above the period selector. This cycle shows a $19.17 API estimate and a link to past cycles."></p>
 
 *Screenshots use sample data.* A dash means a reading is missing or switched off. A separate five-hour limit can still apply when weekly allowance remains. [Troubleshoot a missing or different balance](docs/setup.md#troubleshooting).
 
+**What did another period cost?** Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** and **Past cycles** compare your estimate with your monthly fee. The weekly balance stays the same as you switch dates.
+
 **Which days were busiest?** Choose **Last 30 days → Account activity**. Hover over a number to see the full value. Cost Lens shortens thousands to **K**, millions to **M** and billions to **B** starting at 1,000. It calculates prices before rounding.
+
+## Using more than one Mac?
+
+[Connect your Macs](docs/sync.md) to combine their estimates. Use the same ChatGPT account and workspace in Codex on each Mac. Different Apple Accounts work.
+
+| Choose | Best for |
+| --- | --- |
+| **Use this Mac only** | Start now and decide about sync later. |
+| **Connect with a code** | Keep sync on your local network. Your primary Mac needs to be awake for updates. |
+| **Continue with Google** | Sync over the internet, even when your Macs are online at different times. The official download uses Firebase to store your shared plan and usage records. |
+
+**Google sync is a one-way switch on each Mac** after its first successful sync. You can pause it, sign out or delete the shared data. [Optional analytics](docs/coverage.md#optional-analytics) is off by default on each Mac. Sync works either way.
 
 ## Can I check the math?
 
@@ -40,7 +57,11 @@ Choose a period and open **Models and pricing**. **By model** shows the token co
 
 <p align="center"><img src="docs/effort.png" width="368" alt="Sample costs by reasoning effort, with totals, averages and included reasoning tokens"></p>
 
-[Weekly price checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) compare the bundled rates with OpenAI’s published Standard prices. The Mac uses the table shipped with your version. Missing activity can limit the estimate even when every rate matches.
+[Weekly price checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) compare the bundled Standard, Fast, search, voice and image output rates with OpenAI’s published prices. The Mac uses the table shipped with your version.
+
+Choose **Compare API costs** for a side-by-side estimate. Try service speeds, change the extras, or switch to **Chat text** to open an optional export on this Mac. The comparison leaves the tracked total unchanged.
+
+<p align="center"><img src="docs/comparison.png" width="344" alt="Comparing the same recorded work at Standard and Fast prices"><img src="docs/chat-text.png" width="344" alt="Chat text with price model, token fields and Open ChatGPT export"></p>
 
 ## Ask an agent to install it
 
@@ -49,9 +70,10 @@ Copy this into ChatGPT, Cowork, Hermes or another agent with permission to opera
 ```text
 Install or update Codex Cost Lens on this Mac using
 https://github.com/shimoverse/codex-cost-lens/blob/main/docs/agent-install.md
-Verify the signed release and preserve my settings. On first launch, enable weekly checks
-and use the last 30 days. Leave sign-in and system prompts to me. Check the menu bar and
-tell me what works and what’s pending. Only change pairing or Hermes tracking if I ask.
+Verify the signed release and preserve my settings. On first launch, use this Mac only,
+enable weekly checks and use the last 30 days. Leave sign-in and system prompts to me.
+Only change sync, analytics or Hermes tracking if I ask. Check the menu bar and tell me
+what works and what’s pending.
 ```
 
 [Add a second Mac or enable Hermes with an agent](docs/agent-install.md#copy-this-request). Installing through an agent doesn’t give Cost Lens access to that agent’s chat history.
@@ -61,10 +83,10 @@ tell me what works and what’s pending. Only change pairing or Hermes tracking 
 | I want to… | Where to start |
 | --- | --- |
 | Compare my subscription with API rates | [Find my renewal day](docs/setup.md#find-your-renewal-day) or read a current invoice PDF on this Mac. Estimates can be incomplete and don’t determine your bill. |
-| Combine activity on my Macs | [Pair with a six-digit code](docs/sync.md). Use the same ChatGPT account, workspace and local network. Different Apple Accounts work. |
+| Combine activity on my Macs | [Sign in with Google](docs/sync.md#google-sync) or [pair with a six-digit code](docs/sync.md#pair-two-macs). |
 | Include new direct Hermes requests | [Enable the optional plug-in](hermes/README.md) on the Mac running Hermes. |
-| Check resets and understand the numbers | [Read the coverage guide](docs/coverage.md). Available resets come from Codex when reported. You log used resets manually. |
-| Understand what leaves my Mac | [Review privacy and local storage](docs/coverage.md#privacy). Paired Macs exchange usage records without prompts, replies or sign-in credentials. |
+| Check resets and understand the numbers | [Read the coverage guide](docs/coverage.md). Cost Lens automatically shows the saved reset balance and earliest expiry when Codex reports them. |
+| Understand what leaves my Mac | [Review privacy and local storage](docs/coverage.md#privacy). Sync excludes prompts, replies, invoice files and Codex credentials. |
 | Get help | [Troubleshoot, update or uninstall](docs/setup.md#troubleshooting) or [report an issue](https://github.com/shimoverse/codex-cost-lens/issues). Keep private logs, invoices, pairing codes and personal screenshots out of public reports. |
 
 ## Build from source
@@ -79,8 +101,10 @@ bash build.sh
 open ".build/Cost Lens.app"
 ```
 
-The source build uses a local signature. Set `ZSTD_ROOT` and `OPENSSL_ROOT` for custom Homebrew prefixes. [Build or publish a signed installer](packaging/README.md).
+The default community build uses a local signature and separate preferences and pairing storage. It supports one Mac and code pairing. It has no Google sync configuration or Analytics SDK. Both builds can read the same local Codex and Hermes records.
 
-Run `bash test.sh` with Python 3.9 or newer for documentation checks and generated tests covering pricing, invoices, account limits, reset logs, Hermes, pairing and three simulated Macs. `bash preview.sh` renders the sample screens and installer illustration in `.build/` without using a real account.
+The official DMG uses the same source. Its release process adds Firebase client settings and signs the app. Client settings are visible in the distributed app. Signing credentials and backend admin keys stay out of the app and source tree. Set `ZSTD_ROOT` and `OPENSSL_ROOT` for custom Homebrew prefixes. [Build or publish a signed installer](packaging/README.md).
+
+Run `bash test.sh` with Python 3.9 or newer for documentation checks and generated tests covering pricing, invoices, account limits, reset balances and expiry, Hermes, pairing and three simulated Macs. `bash preview.sh` renders the sample screens and installer illustration in `.build/` without using a real account.
 
 [MIT license](LICENSE) · Independent project, unaffiliated with OpenAI. Builds include Zstandard and OpenSSL license texts in Contents/Resources.

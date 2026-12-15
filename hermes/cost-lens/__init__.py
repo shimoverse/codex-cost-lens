@@ -49,6 +49,14 @@ def _observe(**event):
         reasoning = usage.get("reasoning_tokens")
         if type(reasoning) is int and 0 <= reasoning <= output:
             record["reasoning"] = reasoning
+        # A requested tier may have been downgraded. Take only the returned
+        # service tier from the sanitized response, never the request or config.
+        response = event.get("response")
+        tier = response.get("service_tier") if isinstance(response, dict) else None
+        if tier in ("fast", "priority"):
+            record["served"] = "fast"
+        elif tier in ("default", "standard"):
+            record["served"] = "standard"
         data = (json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n").encode()
         _ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
         if _ROOT.is_symlink() or _ROOT.parent.is_symlink():

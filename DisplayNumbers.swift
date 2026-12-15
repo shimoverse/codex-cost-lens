@@ -4,6 +4,18 @@ import Foundation
 // Keep the original counts and prices for calculations and exact-value tooltips.
 private let english = Locale(identifier: "en_US")
 
+func stamp(_ date: Date, calendar: Calendar = .billing) -> String {
+    var format = Date.FormatStyle.dateTime.month(.abbreviated).day()
+    format.timeZone = calendar.timeZone
+    return date.formatted(format)
+}
+
+func range(_ p: Period) -> String {
+    let start = stamp(p.from, calendar: p.calendar)
+    if p.dayCount == 1 { return start }
+    return start + " – " + stamp(p.lastDay, calendar: p.calendar)
+}
+
 func compactCount(_ value: Double) -> String {
     value.formatted(.number.locale(english).notation(.compactName).precision(.fractionLength(0...2)))
 }

@@ -40,5 +40,37 @@ func testActivity() throws {
     ] { assert((try? report(bad)) == nil) }
     let tooBig = try report(#"[{"startDate":"2026-03-08","tokens":9223372036854775807},{"startDate":"2026-03-09","tokens":1}]"#)
     assert(tooBig.summary(period: cycle, through: now, activeScope: scope) == nil)
+    let suite = "CostLensHistoryTests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let history = ActivityHistory(defaults)
+    let initial = try AccountActivity(Data(#"{"dailyUsageBuckets":[{"startDate":"2026-03-07","tokens":999},{"startDate":"2026-03-08","tokens":56},{"startDate":"2026-03-09","tokens":77},{"startDate":"2026-03-13","tokens":8}],"note":"secret marker"}"#.utf8),
+                                      scope: scope, checked: date(11))
+    let corrected = try AccountActivity(Data(#"{"dailyUsageBuckets":[{"startDate":"2026-03-09","tokens":0},{"startDate":"2026-03-12","tokens":92}]}"#.utf8),
+                                        scope: scope, checked: now)
+    func total(_ history: AccountActivity?) -> Int64? {
+        history?.summary(period: cycle, through: now, activeScope: scope)?.total
+    }
+    assert(total(history.update(initial, scope: scope, now: now, calendar: calendar)) == 133)
+    assert(total(history.update(corrected, scope: scope, now: now, calendar: calendar)) == 148)
+    assert(total(history.update(corrected, scope: scope, now: now, calendar: calendar)) == 148)
+    assert(total(history.update(initial, scope: scope, now: now, calendar: calendar)) == 148)
+    assert(history.update(corrected, scope: "wrong", now: now, calendar: calendar) == nil)
+    let relaunched = ActivityHistory(defaults)
+    let held = relaunched.read(scope: scope, now: now, calendar: calendar)
+    assert(total(held) == 148 && held?.checked == now)
+    assert(held?.summary(period: cycle, through: date(13), activeScope: scope)?.total == 148)
+    assert(defaults.data(forKey: "accountDaily.v1")?.range(of: Data("secret marker".utf8)) == nil)
+    let day135 = calendar.date(byAdding: .day, value: 134, to: now)!
+    assert(total(relaunched.read(scope: scope, now: day135, calendar: calendar)) == 92)
+    assert(total(relaunched.read(scope: scope, now: now, calendar: calendar)) == 92)
+    assert(relaunched.read(scope: scope, now: calendar.date(byAdding: .day, value: 1, to: day135)!, calendar: calendar) == nil)
+    _ = history.update(corrected, scope: scope, now: now, calendar: calendar)
+    assert(history.read(scope: syncScope("person", "another")!, now: now, calendar: calendar) == nil)
+    assert(history.read(scope: scope, now: now, calendar: calendar) == nil)
+    _ = history.update(initial, scope: scope, now: now, calendar: calendar)
+    history.clear()
+    assert(history.read(scope: scope, now: now, calendar: calendar) == nil)
+    print("PASS • account history across restarts, corrections, replay, 135-day retention, clearing and workspace switches")
     print("PASS • daily totals, account isolation, missing days, duplicate dates, overflow and malformed reports")
 }

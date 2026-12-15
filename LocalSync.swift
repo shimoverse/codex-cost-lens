@@ -50,6 +50,7 @@ private struct Reply: Codable {
     private var enrolling = false
     private var attempts = 0
     private var generation = 0
+    private var retired = false
     private var joinCode: String?
     private var rendering = 0
     private var validUntil = Date.distantPast
@@ -76,6 +77,7 @@ private struct Reply: Codable {
 
     // Called after a local scan or a live account change. Never forward the combined view.
     func update(scope: String?, snapshot: Snapshot?, plan: Plan?, checked: Date = Date()) {
+        guard !retired else { return }
         let changedOwner = self.scope != scope
         if changedOwner { cancel(); stopNetwork(); combined = nil }
         self.scope = scope
@@ -136,6 +138,7 @@ private struct Reply: Codable {
     }
 
     private func commit(_ next: SyncState?) throws {
+        guard !retired else { throw SyncFailure.offline }
         do { try store.save(next) } catch { throw SyncFailure.storage }
         state = next
         if let next { id = next.id }
@@ -167,6 +170,7 @@ private struct Reply: Codable {
     func showCode() {
         guard available, !paused, state?.hosting != false, (state?.secrets.count ?? 0) < 5 else { return }
         cancel()
+        ProductAnalytics.shared.track(.connection, mode: .code, outcome: .started)
         attempts = 0
         code = String(format:"%06d", Int.random(in:0...999999))
         expires = Date().addingTimeInterval(300)
@@ -174,7 +178,7 @@ private struct Reply: Codable {
         expiryTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds:300_000_000_000)
             guard !Task.isCancelled else { return }
-            self?.cancel()
+            self?.cancel(reason: .expired)
             self?.notice = "Code expired. Show a new code to try again."
         }
     }
@@ -184,18 +188,23 @@ private struct Reply: Codable {
         guard available, state == nil, digits.utf8.count == 6,
               digits.utf8.allSatisfy({ (48...57).contains($0) }) else { return }
         cancel()
+        ProductAnalytics.shared.track(.connection, mode: .code, outcome: .started)
         joinCode = digits
         joining = true
         configureNetwork()
         searchTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds:20_000_000_000)
             guard !Task.isCancelled, let self, joining, !busy else { return }
-            cancel()
+            cancel(reason: .offline)
             notice = "No Mac found. Show a new code on the same network and allow Local Network access."
         }
     }
 
-    func cancel() {
+    func cancel(reason: ProductAnalytics.Reason? = nil) {
+        if pending {
+            ProductAnalytics.shared.track(.connection, mode: .code,
+                                          outcome: reason == nil ? .cancelled : .failed, reason: reason)
+        }
         generation += 1
         expiryTask?.cancel()
         searchTask?.cancel()
@@ -206,6 +215,20 @@ private struct Reply: Codable {
         notice = nil
         connections.values.forEach { $0.cancel() }
         configureNetwork()
+    }
+
+    // Only after the Google binding is durable. Reject pending handshakes and
+    // combined views, even if erasing an obsolete pairing fails on this Mac.
+    func retire() throws {
+        retired = true
+        rendering += 1
+        scope = nil
+        local = nil
+        state = nil
+        combined = nil
+        cancel()
+        stopNetwork()
+        try store.save(nil)
     }
 
     private func stopNetwork() {
@@ -220,7 +243,7 @@ private struct Reply: Codable {
     }
 
     private func configureNetwork() {
-        guard discovery else { return }
+        guard discovery, !retired else { return }
         guard available, !paused, state != nil || pending else {
             if listener != nil || browser != nil { stopNetwork() }
             return
@@ -313,7 +336,16 @@ private struct Reply: Codable {
                     failure = error
                 }
             }
-            if joining { cancel() }
+            let reason: ProductAnalytics.Reason
+            switch failure {
+            case SyncFailure.differentAccount: reason = .account
+            case SyncFailure.storage: reason = .storage
+            case SyncFailure.wrongCode, SyncFailure.invalid: reason = .invalid
+            case SyncFailure.expired: reason = .expired
+            default: reason = .offline
+            }
+            if joining { cancel(reason: reason) }
+            else { ProductAnalytics.shared.track(.sync, mode: .code, entry: .background, outcome: .failed, reason: reason) }
             notice = Self.problem(failure)
         }
     }
@@ -347,7 +379,7 @@ private struct Reply: Codable {
             catch {
                 guard generation == ticket else { return }
                 if attempts >= 5 && code != nil && !enrolling {
-                    cancel()
+                    cancel(reason: .invalid)
                     notice = "Too many attempts. Show a new code."
                 } else if case SyncFailure.storage = error { notice = Self.problem(error) }
             }
@@ -401,11 +433,13 @@ private struct Reply: Codable {
         next.sources.append(batch)
         try commit(next)
         if reserved {
+            ProductAnalytics.shared.track(.connection, mode: .code, outcome: .success)
             code = nil
             expiryTask?.cancel()
             notice = "Mac connected. Sync is automatic."
             configureNetwork()
         }
+        ProductAnalytics.shared.track(.paired, mode: .code)
         try await channel.send(true)
     }
 
@@ -449,6 +483,9 @@ private struct Reply: Codable {
             guard try await channel.receive(Bool.self) else { throw SyncFailure.offline }
             _ = try check(ticket)
             try commit(next)
+            if code != nil { ProductAnalytics.shared.track(.connection, mode: .code, outcome: .success) }
+            else { ProductAnalytics.shared.track(.sync, mode: .code, entry: .background, outcome: .success) }
+            ProductAnalytics.shared.track(.paired, mode: .code)
         } catch {
             if code != nil && state == nil { try? store.save(nil) }
             throw error

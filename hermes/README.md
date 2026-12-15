@@ -6,7 +6,7 @@ Use this only on a Mac where Hermes and [Cost Lens](../docs/setup.md) run under 
 
 ## Set up the default profile
 
-1. On the Mac running Hermes, click the `>_` menu bar bubble. Choose **Sync Macs** or the Mac count, then expand **Hermes on this Mac**.
+1. On the Mac running Hermes, click the `>_` menu bar bubble. Open **Sync Macs → Connect with a code**, the Mac count if already paired, or **Google sync** if connected through Google. Expand **Hermes on this Mac**. On a single Mac you can skip creating or entering a code.
 2. Click **Copy plug-in to Hermes…**. This copies the bundled files to `~/.hermes/plugins/cost-lens`. If the folder already exists, the app leaves it unchanged. Check that the files match the trusted app bundle before enabling them.
 3. In Terminal, run the following command.
 
@@ -15,7 +15,7 @@ Use this only on a Mac where Hermes and [Cost Lens](../docs/setup.md) run under 
    ```
 
 4. Let active tasks finish, then restart Hermes and any running Hermes gateway.
-5. **Only for [paired Macs](../docs/sync.md)** — To include these records in the combined estimate, turn on **Include this Mac’s Hermes usage in sync** on the Mac running Hermes. Leave it off if the subscription is uncertain.
+5. **Only for [connected Macs](../docs/sync.md)** — To include these records in the combined estimate, turn on **Include this Mac’s Hermes usage in sync** on the Mac running Hermes. With code pairing, the records go directly to your Macs. With Google sync, they go to Firebase. Review this switch again after moving to Google or signing out. Leave it off if the subscription is uncertain.
 
 <p align="center"><img src="../docs/hermes.png" alt="Hermes on this Mac expanded, with the copy button, Terminal command and optional sync switch" width="430"></p>
 
@@ -34,11 +34,12 @@ After the next successful direct request, press **Shift–Command–G** in Finde
 ~/Library/Application Support/Cost Lens/Hermes/
 ```
 
-Look for a new or updated `usage-YYYY-MM-DD.jsonl` file. The date uses UTC. Click the refresh arrow in Cost Lens. On a standalone Mac, look for **Includes local Hermes records**. On a linked Mac choose **Sync now** and check **Last update** on both Macs. A small request may leave the rounded dollar amount unchanged.
+Look for a new or updated `usage-YYYY-MM-DD.jsonl` file. The date uses UTC. Click the refresh arrow in Cost Lens. On a standalone Mac, look for **Includes local Hermes records**. With code pairing choose **Sync now** on the linked Mac and check **Last update** on both Macs. With Google, choose **Google sync → Sync now** on the Hermes Mac and then on the other Mac. Check **Last synced**. A small request may leave the rounded dollar amount unchanged.
 
 ## Coverage
 
-- Plug-in 1.1 records a recognized `reasoning_effort` and a valid `usage.reasoning_tokens` count when Hermes supplies them. Older records and requests without an effort label appear under **Other**. They still contribute their full price when the model and counts are supported.
+- Plug-in 1.2 records Fast when Hermes provides `fast` or `priority` in the returned response’s `service_tier`. OpenAI can [serve a Fast request at Standard speed](https://developers.openai.com/api/docs/guides/fast-mode). The estimate uses Standard pricing for a downgrade, missing speed or conflicting evidence. Selecting Fast alone won’t change a recorded price.
+- Since plug-in 1.1, recognized `reasoning_effort` and valid `usage.reasoning_tokens` counts are recorded when Hermes supplies them. Older records and requests without an effort label appear under **Other**. They still contribute their full price when the model and counts are supported.
 - Updating the app leaves installed plug-ins alone. To update an unmodified plug-in, back up its folder outside the plug-ins directory, replace it with the bundled `Contents/Resources/cost-lens` folder, then restart Hermes and its gateway when idle. Preserve any local edits. The new fields apply to future requests.
 
 - The plug-in uses Hermes [request events](https://hermesagent.com/docs/developer-guide/observer-hooks) and [auxiliary events](https://hermesagent.com/docs/user-guide/features/hooks). It requires `openai-codex` with `codex_responses` at `https://chatgpt.com/backend-api/codex`, a request ID, an end time and a complete token breakdown.
@@ -47,6 +48,6 @@ Look for a new or updated `usage-YYYY-MM-DD.jsonl` file. The date uses UTC. Clic
 
 ## Privacy and removal
 
-[Hermes plug-ins](https://hermesagent.com/docs/user-guide/features/plugins) run inside Hermes. This one makes no network requests. It saves request time, model category, token counts, an optional effort level and a hash of the request ID. Prompts, responses, credentials, account details and original request IDs stay out of these files. Cost Lens reads up to 135 days. Files remain until removed.
+[Hermes plug-ins](https://hermesagent.com/docs/user-guide/features/plugins) run inside Hermes. This one makes no network requests. It saves request time, model category, token counts, optional effort and speed labels, and a hash of the request ID. Prompts, response content, credentials, account details and original request IDs stay out of these files. Cost Lens reads up to 135 days. Files remain until removed.
 
-To stop sharing, turn off **Include this Mac’s Hermes usage in sync**. To stop new records, run `hermes plugins disable cost-lens` and restart Hermes and its gateway. To erase local history, delete only the usage files in the folder above. Other Macs may retain earlier copies.
+To stop sharing, turn off **Include this Mac’s Hermes usage in sync**. To stop new records, run `hermes plugins disable cost-lens` and restart Hermes and its gateway. To erase local history, delete only the usage files in the folder above. Other Macs and Firebase may retain earlier copies. [Delete synced data](../docs/sync.md#disconnect-a-mac) in Google sync removes the shared plan and **all** shared usage for this workspace.

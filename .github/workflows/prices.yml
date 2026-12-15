@@ -1,4 +1,4 @@
-name: Verify OpenAI Standard prices
+name: Verify OpenAI Standard, Fast and tool prices
 on:
   schedule:
     - cron: '17 15 * * 1'
@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'Meter.swift'
+      - 'ComparisonModel.swift'
       - 'tests/check_prices.py'
       - '.github/workflows/prices.yml'
 
@@ -24,5 +25,5 @@ jobs:
           persist-credentials: false
       - name: Test missing and changed prices
         run: python3 tests/check_prices.py --self-test
-      - name: Compare every supported model with OpenAI
+      - name: Compare supported speeds, models and tools with OpenAI
         run: python3 tests/check_prices.py

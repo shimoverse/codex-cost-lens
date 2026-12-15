@@ -39,3 +39,29 @@ extension Period {
     var dayCount: Int { calendar.dateComponents([.day], from: from, to: to).day ?? 0 }
     var lastDay: Date { calendar.date(byAdding: .day, value: -1, to: to)! }
 }
+
+// Indices match Snapshot.windows. A rolling month and a billing cycle can
+// cover the very same dates, but only the latter is compared with the fee.
+enum MenuPeriod: Int {
+    case current, previous, twoBack, threeBack, rolling, today
+
+    static let past: [Self] = [.previous, .twoBack, .threeBack]
+    static func choices(plan: Plan?) -> [Self] {
+        plan == nil ? [.today, .rolling] : [.current, .today, .rolling]
+    }
+
+    static func selection(_ selected: Self?, plan: Plan?) -> Self {
+        if let selected, plan != nil || !selected.isCycle { return selected }
+        return plan == nil ? .rolling : .current
+    }
+
+    var isCycle: Bool { self != .today && self != .rolling }
+    var label: String {
+        switch self {
+        case .current: "This cycle"
+        case .rolling: "Last 30 days"
+        case .today: "Today"
+        default: "Past cycle"
+        }
+    }
+}

@@ -52,6 +52,56 @@ let prices: [String: (Double, Double, Double)] = [
     "gpt-6.1-sol": (2,0.10,10), "gpt-6.1-terra": (1,0.05,5),
     "gpt-6.2-sol": (2,0.10,10), "gpt-6.2-astra": (8,0.40,40), "gpt-6.3-astra": (8,0.40,40)
 ]
+
+// Fast rates are a separate table. Check both against OpenAI's published
+// prices even when the relationship between the two looks predictable.
+let fastPrices: [String: (Double, Double, Double)] = [
+    "gpt-5.6-luna": (0.40,0.04,2.4), "gpt-5.6-terra": (4,0.4,24), "gpt-5.6-sol": (10,1,60),
+    "gpt-6-luna": (0.20,0.02,1), "gpt-6-sol": (4,0.4,20), "gpt-6-astra": (20,2,100),
+    "gpt-6.1-sol": (4,0.20,20), "gpt-6.1-terra": (2,0.10,10),
+    "gpt-6.2-sol": (4,0.20,20), "gpt-6.2-astra": (16,0.80,80), "gpt-6.3-astra": (16,0.80,80)
+]
+
+// Stable codes for paired Macs. Only an explicit response or served tier
+// identifies delivery. A Fast request can be served at Standard rates.
+enum ServedSpeed: UInt8 {
+    case unknown = 0, standard = 1, fast = 2, conflict = 3
+
+    func merging(_ other: Self) -> Self {
+        if self == .unknown { return other }
+        return other == .unknown || other == self ? self : .conflict
+    }
+
+    private enum Keys: CodingKey {
+        case served_service_tier, response, service_tier, info, last_token_usage
+    }
+    fileprivate static func recorded(in decoder: Decoder) -> Self {
+        typealias Fields = KeyedDecodingContainer<Keys>
+        func read(_ fields: Fields, _ key: Keys) -> Self {
+            guard fields.contains(key), (try? fields.decodeNil(forKey: key)) != true else { return .unknown }
+            switch try? fields.decode(String.self, forKey: key) {
+            case "fast", "priority": return .fast
+            case "standard", "default": return .standard
+            default: return .conflict
+            }
+        }
+        func speed(_ fields: Fields) -> Self {
+            let served = read(fields, .served_service_tier)
+            guard let response = try? fields.nestedContainer(keyedBy: Keys.self, forKey: .response) else { return served }
+            return served.merging(read(response, .service_tier))
+        }
+        guard let payload = try? decoder.container(keyedBy: Keys.self) else { return .unknown }
+        var result = speed(payload)
+        if let info = try? payload.nestedContainer(keyedBy: Keys.self, forKey: .info) {
+            result = result.merging(speed(info))
+            if let last = try? info.nestedContainer(keyedBy: Keys.self, forKey: .last_token_usage) {
+                result = result.merging(speed(last))
+            }
+        }
+        return result
+    }
+}
+
 // One line of the receipt per model and context tier. The same calculation
 // powers both the detailed breakdown and the period total.
 struct TokenBill {
@@ -62,10 +112,11 @@ struct TokenBill {
     }
     let model: String
     let long: Bool
+    let speed: ServedSpeed
     var input, reads, writes, output: Line
     var requests = 1
     var total: Double { input.cost + reads.cost + writes.cost + output.cost }
-    var key: String { model + (long ? " · Long" : "") }
+    var key: String { model + (long ? " · Long" : "") + (speed == .fast ? " · Fast" : "") }
 
     mutating func merge(_ other: Self) {
         input.tokens += other.input.tokens
@@ -96,16 +147,17 @@ struct Counts: Codable, Hashable {
     }
 
     func estimate(_ model: String) -> Double? { bill(model)?.total }
-    func bill(_ model: String) -> TokenBill? {
+    func bill(_ model: String, speed: ServedSpeed = .standard) -> TokenBill? {
         let writes = cache_write_input_tokens ?? 0
         let (sum, overflow) = input_tokens.addingReportingOverflow(output_tokens)
-        guard let (i,c,o) = prices[model], let cached = cached_input_tokens,
+        let table = speed == .fast ? fastPrices : prices
+        guard let (i,c,o) = table[model], let cached = cached_input_tokens,
               cached >= 0, writes >= 0, cached <= input_tokens, writes <= input_tokens - cached,
               output_tokens >= 0, !overflow, total_tokens == nil || total_tokens == sum else { return nil }
         let long = input_tokens > 272_000
         let factor = long ? 2.0 : 1.0
         // Output includes reasoning. Cache writes assume 30-minute retention.
-        return TokenBill(model: model, long: long,
+        return TokenBill(model: model, long: long, speed: speed == .fast ? .fast : .standard,
             input: .init(rate: i * factor, tokens: Double(input_tokens - cached - writes)),
             reads: .init(rate: c * factor, tokens: Double(cached)),
             writes: .init(rate: i * factor * 1.25, tokens: Double(writes)),
@@ -140,11 +192,13 @@ private struct Record: Decodable {
     struct Payload: Decodable {
         let model:String?, type:String?, info: Info?, limits:RateLimits?
         let effort: ReasoningEffort?
+        let speed: ServedSpeed
         enum CodingKeys:String,CodingKey { case model,type,info,rate_limits,effort,reasoning_effort }
         init(from decoder:Decoder) throws {
             let fields=try decoder.container(keyedBy:CodingKeys.self)
             model=try fields.decodeIfPresent(String.self,forKey:.model)
             type=try fields.decodeIfPresent(String.self,forKey:.type)
+            speed = type == "token_count" ? ServedSpeed.recorded(in: decoder) : .unknown
             info=try fields.decodeIfPresent(Info.self,forKey:.info)
             let key: CodingKeys = fields.contains(.effort) ? .effort : .reasoning_effort
             effort = fields.contains(key) ? ReasoningEffort(try? fields.decode(String.self, forKey: key)) : nil
@@ -187,6 +241,44 @@ private struct Metadata: Decodable {
     }
     let payload: Source
 }
+enum ToolKind: UInt8 { case search = 1, image = 2 }
+struct ToolEvent: Hashable {
+    let date: Date, kind: ToolKind, identity: String, owner: String?
+}
+
+// Only decode the fields needed to count completed actions. No query, image,
+// prompt, result or raw tool identifier is retained in the snapshot.
+private struct ToolReceipt: Decodable {
+    struct Payload: Decodable {
+        let kind: ToolKind?, id: String?
+        private enum Key: CodingKey { case type, status, id, call_id, generation_id, action }
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Key.self)
+            guard try fields.decode(String.self, forKey: .status) == "completed" else {
+                kind = nil; id = nil; return
+            }
+            switch try fields.decode(String.self, forKey: .type) {
+            case "web_search_call":
+                let action = try fields.nestedContainer(keyedBy: Key.self, forKey: .action)
+                kind = try action.decode(String.self, forKey: .type) == "search" ? .search : nil
+            case "image_generation_call": kind = .image
+            default: kind = nil
+            }
+            id = try fields.decodeIfPresent(String.self, forKey: .id)
+                ?? fields.decodeIfPresent(String.self, forKey: .call_id)
+                ?? (kind == .image ? fields.decodeIfPresent(String.self, forKey: .generation_id) : nil)
+        }
+    }
+    let payload: Payload
+
+    func event(at date: Date, owner: String) -> ToolEvent? {
+        guard let kind = payload.kind, let id = payload.id,
+              id.utf8.count <= 512, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !id.contains("\0") else { return nil }
+        return ToolEvent(date: date, kind: kind, identity: digest("\(owner)|\(kind.rawValue)|\(id)"), owner: owner)
+    }
+}
+
 struct Event: Hashable {
     let date:Date, model:String, counts:Counts, cumulative:Int
     var identity = ""
@@ -197,6 +289,7 @@ struct Event: Hashable {
     // For a legacy record, retain its original identity for older peers while
     // using the reconstructed total to recognize local copies with full counts.
     var localIdentity: String? = nil
+    var speed: ServedSpeed = .unknown
     var validReasoning: Int? {
         guard let n = reasoningTokens, n >= 0, n <= counts.output_tokens else { return nil }
         return n
@@ -208,6 +301,7 @@ struct Event: Hashable {
         key.localIdentity = nil
         key.effort = .unreported
         key.reasoningTokens = nil
+        key.speed = .unknown
         return key
     }
     mutating func fillDetails(from other: Self) {
@@ -218,6 +312,7 @@ struct Event: Hashable {
         }
         if effort == .unreported { effort = other.effort }
         if validReasoning == nil { reasoningTokens = other.validReasoning }
+        speed = speed.merging(other.speed)
     }
 }
 private final class Reader {
@@ -225,23 +320,36 @@ private final class Reader {
     let frac=ISO8601DateFormatter(), plain=ISO8601DateFormatter()
     let floor:Date
     var events=[Event](), model="unknown", previous:Counts?, issue=false
+    var tools = [ToolEvent]()
     var latest:WeeklyUsage?
     var owner: String?
     var session = "", turn = ""
     var effort = ReasoningEffort.unreported
     private struct Counter: Hashable { let turn: String, value: Counts }
-    private var seen = Set<Counter>()
+    private enum Occurrence { case skipped, recorded(Int) }
+    private var seen = [Counter: Occurrence]()
     init(_ cutoff:Date) {floor=cutoff; frac.formatOptions=[.withInternetDateTime,.withFractionalSeconds]}
     func parse(_ bytes:UnsafePointer<UInt8>,_ n:Int) {
         let data=Data(bytesNoCopy:UnsafeMutableRawPointer(mutating:bytes), count:n, deallocator:.none)
         guard let r=try? json.decode(Record.self, from:data) else {issue=true;return}
         if r.type=="session_meta" {
             effort = .unreported
+            seen.removeAll()
+            previous = nil
+            turn = ""
+            model = "unknown"
             let source = try? json.decode(Metadata.self, from:data).payload
             session = source?.id ?? source?.session_id ?? ""
             if source?.model_provider == "openai", source?.eligible == true {
                 owner = syncScope(source?.creator_user_id, source?.creator_account_id)
             } else { owner = nil }
+            return
+        }
+        if r.type == "response_item" {
+            guard let owner, let date = frac.date(from: r.timestamp) ?? plain.date(from: r.timestamp),
+                  date >= floor, let receipt = try? json.decode(ToolReceipt.self, from: data),
+                  let tool = receipt.event(at: date, owner: owner) else { return }
+            tools.append(tool)
             return
         }
         if r.type=="turn_context" {
@@ -257,7 +365,16 @@ private final class Reader {
         guard let info=r.payload.info else{return}
         guard let raw=info.total_token_usage, let last=info.last_token_usage else {issue=true;return}
         let total = raw.normalized
-        guard total != previous, seen.insert(Counter(turn: turn, value: total)).inserted else {return}
+        let counter = Counter(turn: turn, value: total)
+        let name = r.payload.model ?? model
+        if let prior = seen[counter] {
+            if case let .recorded(i) = prior, events[i].model == name, events[i].counts == last {
+                events[i].speed = events[i].speed.merging(r.payload.speed)
+            }
+            return
+        }
+        guard total != previous else {return}
+        seen[counter] = .skipped
         if let before = previous?.total_tokens, let after = total.total_tokens,
            let increment = last.total_tokens, before >= 0, after >= 0, after - before != increment {
             // Lost events and counter resets are indistinguishable. Price only
@@ -265,7 +382,6 @@ private final class Reader {
             issue = true
         }
         previous=total
-        let name=r.payload.model ?? model
         guard date>=floor, name != "codex-auto-review", last.input_tokens>0 || last.output_tokens>0 else{return}
         let cumulative = total.total_tokens ?? total.input_tokens
         // A copied rollout keeps the original turn. Independent, equal-size calls must survive.
@@ -273,8 +389,10 @@ private final class Reader {
         let wireCount = raw.total_tokens ?? raw.input_tokens
         let id = origin.isEmpty ? "" : digest("\(origin)|\(r.timestamp)|\(wireCount)")
         let localID = origin.isEmpty || wireCount == cumulative ? nil : digest("\(origin)|\(r.timestamp)|\(cumulative)")
+        seen[counter] = .recorded(events.count)
         events.append(Event(date:date,model:name,counts:last,cumulative:cumulative,identity:id,owner:owner,
-                            effort:r.payload.effort ?? effort, reasoningTokens:info.reasoning, localIdentity:localID))
+                            effort:r.payload.effort ?? effort, reasoningTokens:info.reasoning, localIdentity:localID,
+                            speed:r.payload.speed))
     }
     func read(_ file:URL) {
         let ptr=Unmanaged.passUnretained(self).toOpaque()
@@ -290,13 +408,20 @@ struct Period: Identifiable {
     var calendar: Calendar = .billing
     var id:Date {from}
     var total=0.0, requests=0, unknown=0
+    var standardTotal = 0.0, fastTotal = 0.0, confirmedFast = 0
+    var searchCount = 0, imageCount = 0
     var bills = [String:TokenBill]()
     var efforts = [ReasoningEffort:EffortUsage]()
     var active=Set<Date>(), models=[String:Double]()
     var available:Bool {requests>0}
     mutating func add(_ event:Event, calendar:Calendar) {
         guard event.date >= from && event.date < to else{return}
-        guard let bill=event.counts.bill(event.model) else {unknown+=1;return}
+        guard let standard = event.counts.bill(event.model) else {unknown+=1;return}
+        let fast = event.counts.bill(event.model, speed: .fast) ?? standard
+        standardTotal += standard.total
+        fastTotal += fast.total
+        let bill = event.speed == .fast ? fast : standard
+        if bill.speed == .fast { confirmedFast += 1 }
         active.insert(calendar.startOfDay(for:event.date))
         total+=bill.total;requests+=1;models[event.model,default:0]+=bill.total
         efforts[event.effort, default: EffortUsage()].add(bill, reasoning:event.validReasoning)
@@ -309,6 +434,17 @@ struct Snapshot {
     var events=[Event](), issues=0, files=0
     var date=Date()
     var weekly:WeeklyUsage?
+    var tools = [ToolEvent]()
+
+    // Mac-only mode has no account identity. Online, never surface another
+    // signed-in person's attributed requests while verifying a switch.
+    func localView(online: Bool, scope: String?) -> Snapshot {
+        guard online else { return self }
+        var view = self
+        view.events.removeAll { !$0.hermes && ($0.owner == nil || $0.owner != scope) }
+        view.tools.removeAll { $0.owner == nil || $0.owner != scope }
+        return view
+    }
     func windows(_ day:Int, calendar cal:Calendar = .billing) -> [Period] {
         let today=cal.startOfDay(for:date)
         let month=cal.dateInterval(of:.month,for:today)!.start
@@ -325,6 +461,16 @@ struct Snapshot {
         for event in events where event.date<=date {
             for j in result.indices {result[j].add(event,calendar:cal)}
         }
+        // Counts support the comparison only. Search content may already be in
+        // the token bill, and a generation ID cannot establish image cost.
+        for tool in tools where tool.date <= date {
+            for j in result.indices where tool.date >= result[j].from && tool.date < result[j].to {
+                switch tool.kind {
+                case .search: result[j].searchCount += 1
+                case .image: result[j].imageCount += 1
+                }
+            }
+        }
         return result
     }
 }
@@ -333,7 +479,7 @@ struct Snapshot {
 final class Scanner: @unchecked Sendable {
     private let lock = NSLock()
     private struct Entry {
-        let mtime:Date, size:Int, events:[Event], issue:Bool, weekly:WeeklyUsage?
+        let mtime:Date, size:Int, events:[Event], tools:[ToolEvent], issue:Bool, weekly:WeeklyUsage?
     }
     private var cache=[URL:Entry]()
     func scan(root:URL=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")) -> Snapshot {
@@ -360,6 +506,7 @@ final class Scanner: @unchecked Sendable {
             }
         }
         var used=[URL:Entry](), all=[Event:Event]()
+        var tools = [String: ToolEvent]()
         var weekly:WeeklyUsage?
         for f in files.values {
             guard let attrs=try? f.resourceValues(forKeys:keys),let mtime=attrs.contentModificationDate,
@@ -369,7 +516,7 @@ final class Scanner: @unchecked Sendable {
             else {
                 let reader=Reader(floor)
                 reader.read(f)
-                record=Entry(mtime:mtime,size:size,events:reader.events,issue:reader.issue,weekly:reader.latest)
+                record=Entry(mtime:mtime,size:size,events:reader.events,tools:reader.tools,issue:reader.issue,weekly:reader.latest)
             }
             if let reading=record.weekly,reading.valid(at:now),
                reading.recorded>(weekly?.recorded ?? .distantPast) {weekly=reading}
@@ -379,6 +526,9 @@ final class Scanner: @unchecked Sendable {
                 let key = event.billingKey
                 if all[key] == nil { all[key] = event }
                 else { all[key]?.fillDetails(from:event) }
+            }
+            for tool in record.tools where tool.date < (tools[tool.identity]?.date ?? .distantFuture) {
+                tools[tool.identity] = tool
             }
         }
         cache=used
@@ -390,6 +540,7 @@ final class Scanner: @unchecked Sendable {
             return [a.input_tokens,a.cached_input_tokens ?? -1,a.cache_write_input_tokens ?? -1,a.output_tokens,a.total_tokens ?? -1]
                 .lexicographicallyPrecedes([b.input_tokens,b.cached_input_tokens ?? -1,b.cache_write_input_tokens ?? -1,b.output_tokens,b.total_tokens ?? -1])
         }
-        return Snapshot(events:ordered,issues:errors,files:files.count,date:Date(),weekly:weekly)
+        let actions = tools.values.sorted { $0.identity < $1.identity }
+        return Snapshot(events:ordered,issues:errors,files:files.count,date:Date(),weekly:weekly,tools:actions)
     }
 }

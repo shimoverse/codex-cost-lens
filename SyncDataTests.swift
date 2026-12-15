@@ -117,6 +117,7 @@ func testSyncData(_ directory: URL) throws {
     let serialized = try PropertyListEncoder().encode(enriched)
     let roundTrip = try PropertyListDecoder().decode(SyncBatch.self, from: serialized)
     assert(roundTrip.details == enriched.details && roundTrip.cacheVersion == enriched.cacheVersion)
+    try testPricingSync(event: priced, owner: owner, original: enriched, now: now)
 
     // Different people, workspaces and unverified sessions are excluded. A separate
     // turn with the very same timestamp and token counts is still a separate call.
@@ -207,4 +208,117 @@ func testSyncData(_ directory: URL) throws {
     let forgotten = try store.load()
     assert(forgotten == nil)
     print("PASS • owner filtering, duplicate archives, independent turns, replay, malformed data and private storage")
+}
+
+private func testPricingSync(event: Event, owner: String, original: SyncBatch, now: Date) throws {
+    let peer = UUID()
+    let action = ToolEvent(date: event.date, kind: .search, identity: digest("search-marker"), owner: owner)
+    let image = ToolEvent(date: event.date, kind: .image, identity: digest("image-marker"), owner: owner)
+    func batch(_ speed: ServedSpeed, _ tools: [ToolEvent], device: UUID? = nil) throws -> SyncBatch {
+        var change = event
+        change.speed = speed
+        return try SyncBatch(Snapshot(events: [change], date: now, tools: tools), device: device ?? original.device,
+                             scope: owner, includeHermes: false)
+    }
+    let fast = try batch(.fast, [action, image])
+    let copy = try batch(.unknown, [action, image], device: peer)
+    let standard = try batch(.standard, [action], device: peer)
+    let priced = try batch(.fast, [])
+    // The original binary payload and optional effort rows must still be usable
+    // by readers that know nothing about service tiers or tool receipts.
+    assert(fast.bytes == original.bytes && fast.details == original.details && fast.version == original.version)
+    assert(Set([original, fast, copy, standard, priced].map(\.cacheVersion)).count == 5)
+    let packed = try PropertyListEncoder().encode(fast)
+    for marker in [owner, "search-marker", "image-marker", "sample-person", "sample-workspace"] {
+        assert(packed.range(of: Data(marker.utf8)) == nil)
+    }
+    var wire = try PropertyListSerialization.propertyList(from: packed, format: nil) as! [String:Any]
+    wire.removeValue(forKey: "speeds")
+    wire.removeValue(forKey: "actions")
+    let legacy = try PropertyListDecoder().decode(SyncBatch.self, from:
+        PropertyListSerialization.data(fromPropertyList: wire, format: .binary, options: 0))
+    let prior = try SyncBatch.combined([legacy], now: now, weekly: nil).windows(1)[4]
+    assert(prior.requests == 1 && prior.confirmedFast == 0 && prior.total == prior.standardTotal)
+    assert(prior.searchCount == 0 && prior.imageCount == 0 && prior.efforts[.xhigh]?.reasoningTokens == 55)
+
+    // Unknown delivery can be enriched. A conflict must revert to Standard in
+    // either source order, even if an additional copy repeats the Fast claim.
+    let enriched = try SyncBatch.combined([fast, copy, copy], now: now, weekly: nil)
+    let period = enriched.windows(1)[4]
+    assert(period.requests == 1 && period.confirmedFast == 1 && period.total == prior.fastTotal)
+    assert(period.searchCount == 1 && period.imageCount == 1 && period.total > prior.total)
+    assert(enriched.tools.count == 2 && enriched.tools.allSatisfy { $0.owner == nil })
+    let wrongKind = ToolEvent(date: event.date, kind: .image, identity: action.identity, owner: owner)
+    let inconsistent = try batch(.unknown, [wrongKind], device: peer)
+    let quarantined = try SyncBatch.combined([fast, inconsistent, fast], now: now, weekly: nil).windows(1)[4]
+    assert(quarantined.searchCount == 0 && quarantined.imageCount == 1 && quarantined.total == period.total)
+    let opposite = try batch(.standard, [], device: original.device)
+    let otherFast = try batch(.fast, [], device: peer)
+    for sources in [[fast, standard, fast], [opposite, otherFast, otherFast]] {
+        let mixed = try SyncBatch.combined(sources, now: now, weekly: nil)
+        let actual = mixed.windows(1)[4]
+        assert(mixed.events.count == 1 && mixed.events[0].speed == .conflict)
+        assert(actual.confirmedFast == 0 && actual.total == prior.total)
+    }
+    // Exercise a real sequence of tier-only and tool-only changes, in both
+    // directions. The protocol must remove details too, not carry stale charges.
+    var stored = legacy
+    for current in [fast, fast, priced, original, fast, legacy] {
+        let delta = current.sending(ifNewTo: stored.cacheVersion)
+        if current.cacheVersion == stored.cacheVersion {
+            assert(delta.bytes == nil && delta.details == nil && delta.speeds == nil && delta.actions == nil)
+        }
+        stored = try delta.restored(from: stored, now: now)
+        assert(stored.cacheVersion == current.cacheVersion && stored.bytes == current.bytes)
+        assert(stored.speeds == current.speeds && stored.actions == current.actions)
+    }
+    // A tool can be detected on a day without any model counter. Only matched
+    // owner/workspace and time checks permit it to be shared. No model dollars.
+    let foreign = ToolEvent(date: event.date, kind: .search, identity: digest("foreign"), owner: "other")
+    let unknown = ToolEvent(date: event.date, kind: .search, identity: digest("unverified"), owner: nil)
+    let future = ToolEvent(date: now.addingTimeInterval(60), kind: .image, identity: digest("future"), owner: owner)
+    let old = ToolEvent(date: now.addingTimeInterval(-140 * 86400), kind: .image, identity: digest("old"), owner: owner)
+    let onlyTools = try SyncBatch(Snapshot(date: now, tools: [action, foreign, unknown, future, old]), device: peer,
+                                  scope: owner, includeHermes: false)
+    assert(onlyTools.actions?.count == 82 && onlyTools.bytes?.isEmpty == true)
+    let toolsOnly = try SyncBatch.combined([onlyTools], now: now, weekly: nil)
+    assert(toolsOnly.tools.count == 1 && toolsOnly.tools.first?.kind == .search)
+    assert(!toolsOnly.windows(1)[4].available && toolsOnly.windows(1)[4].total == 0)
+    let empty = try SyncBatch(Snapshot(date: now), device: peer, scope: owner, includeHermes: false)
+    let update = onlyTools.sending(ifNewTo: empty.cacheVersion)
+    assert(update.bytes == nil && update.actions != nil)
+    let recovered = try update.restored(from: empty, now: now)
+    assert(recovered.actions == onlyTools.actions)
+
+    // Filtering the middle record cannot shift the speed of the next event.
+    var skipped = event, direct = event
+    skipped.owner = "other"
+    skipped.speed = .standard
+    direct.identity = digest("direct-usage")
+    direct.hermes = true
+    direct.owner = nil
+    direct.speed = .fast
+    let source = Snapshot(events: [event, skipped, direct], date: now)
+    let optedIn = try SyncBatch(source, device: peer, scope: owner, includeHermes: true)
+    let optedOut = try SyncBatch(source, device: peer, scope: owner, includeHermes: false)
+    let sent = try optedIn.events()
+    assert(sent.map(\.speed) == [.unknown, .fast] && sent.last?.hermes == true)
+    assert(optedOut.speeds == nil && optedOut.bytes == original.bytes)
+
+    // Unrecognized tier bytes, truncated or malformed tool metadata, future
+    // completion timestamps and invalid digest characters cannot enter a cache.
+    for invalid in [Data(), Data([255]), Data([1,2])] {
+        var broken = fast
+        broken.speeds = invalid
+        assert((try? broken.restored(from: nil, now: now)) == nil)
+    }
+    for offset in [0, 32, 40, 81] {
+        var broken = fast
+        broken.actions![offset] = offset == 32 ? 0x7f : 0xff
+        assert((try? broken.restored(from: nil, now: now)) == nil)
+    }
+    var truncated = fast
+    truncated.actions?.removeLast()
+    assert((try? truncated.restored(from: nil, now: now)) == nil)
+    print("PASS • tier reconciliation, tool identity, scoped transfer, legacy peers and cache invalidation")
 }

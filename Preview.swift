@@ -3,14 +3,15 @@ import AppKit
 
 // No account reads or session scans. README images use generated requests.
 @main struct Preview {
-    @MainActor static func render<V: View>(_ view: V, _ name: String) throws {
+    @MainActor static func render<V: View>(_ view: V, _ name: String, dark: Bool = false) throws {
         // ImageRenderer replaces native controls with warning graphics. Host the
         // real form offscreen to capture its text fields, links and checkboxes.
-        let host = NSHostingView(rootView: view.background(Color.white).environment(\.colorScheme, .light))
+        let background = dark ? Color(white: 0.12) : Color.white
+        let host = NSHostingView(rootView: view.background(background).environment(\.colorScheme, dark ? .dark : .light))
         let size = NSIntegralRect(NSRect(origin: .zero, size: host.fittingSize)).size
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
                               backing: .buffered, defer: false)
-        window.appearance = NSAppearance(named: .aqua)
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2),
@@ -63,11 +64,17 @@ import AppKit
         // or opening the installed app's pairing store.
         let meter = Meter(start: false)
         meter.online = true
-        try render(Setup(meter: meter, join: {}, close: {}), "setup")
+        try render(Setup(meter: meter, close: {}), "setup")
         let sync = LocalSync(discovery: false, load: false)
         let now = Date()
         sync.update(scope: "example", snapshot: Snapshot(date: now), plan: nil)
-        try render(SyncView(meter: meter, sync: sync, close: {}), "sync")
+        meter.snapshot = Snapshot(date: now)
+        meter.account = AccountStatus(checked: now, weekly: nil, available: 2, nextExpiry: nil, scope: nil, syncID: "example")
+        let start = SyncChoices(meter: meter, sync: sync, cloud: meter.cloud, firstRun: true, showPlan: {}, close: {})
+        try render(start, "onboarding")
+        try render(start, "onboarding-dark", dark: true)
+        try render(start.showingGoogle(), "google")
+        try render(start.showingCode(), "sync")
         try render(SyncView(meter: meter, sync: sync, entering: true, close: {}), "enter-code")
 
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -83,8 +90,15 @@ import AppKit
         let linked = LocalSync(store: store, discovery: false)
         linked.update(scope: "example", snapshot: Snapshot(date: now), plan: nil)
         let view = SyncView(meter: meter, sync: linked, close: {})
-        try render(view, "linked")
+        let upgrade = SyncChoices(meter: meter, sync: linked, cloud: meter.cloud, showPlan: {}, close: {})
+        try render(upgrade, "linked")
+        try render(upgrade.showingGoogle(), "upgrade")
         try render(view.showingHermes(), "hermes")
+        meter.cloud.sample(email: "alex@example.com", committed: true)
+        try render(start, "google-connected")
+        try render(start, "google-dark", dark: true)
+        meter.cloud.sample(committed: true)
+        try render(start, "google-signed-out")
     }
 
     @MainActor static func main() throws {
@@ -117,10 +131,18 @@ import AppKit
             return ["startDate": label, "tokens": sample[offset % sample.count]]
         }
         let accountData = try JSONSerialization.data(withJSONObject: ["dailyUsageBuckets": buckets])
-        meter.activity = try AccountActivity(accountData, scope: "example")
-        meter.resetDates = [now]
+        meter.activity = try AccountActivity(accountData, scope: "example", checked: now)
         meter.rebuild()
         try render(Panel(meter:meter, showSetup:{}), "panel")
+        try render(Panel(meter: meter, showSetup: {}), "panel-dark", dark: true)
+        try render(Setup(meter: meter, close: {}), "edit-plan")
+        try render(Panel(meter: meter, showSetup: {}, selected: .today), "today")
+        try render(Panel(meter: meter, showSetup: {}, selected: .previous), "past")
+        try render(Panel(meter: meter, showSetup: {}, selected: .rolling), "rolling-plan")
+        try render(Panel(meter: meter, showSetup: {}, showingActivity: true, selected: .today), "empty-activity")
+        try render(Panel(meter: meter, showSetup: {}, details: true, selected: .today), "today-pricing")
+        try render(ComparisonScreen(meter: meter, selection: .current), "comparison")
+        try render(ComparisonView(period: meter.periods[0], chat: true).padding(18).frame(width: 368), "chat-text")
         try render(Panel(meter:meter, showSetup:{}, showingActivity: true), "activity")
         try render(Panel(meter:meter, showSetup:{}, details: true), "pricing")
         try render(Panel(meter:meter, showSetup:{}, details: true, byEffort: true), "effort")
@@ -131,16 +153,36 @@ import AppKit
             label.foregroundStyle(.white).background(Color(white: 0.15)).environment(\.colorScheme, .dark)
         }, "menu-bar")
 
+        precondition(meter.visibleActivity(at: now) != nil)
+        precondition(meter.visibleActivity(at: now.addingTimeInterval(300)) == nil)
+        let plan = meter.plan
+        meter.plan = nil
+        meter.rebuild()
+        try render(Panel(meter: meter, showSetup: {}), "rolling")
+        meter.plan = plan
+        meter.rebuild()
+        meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 100, recorded: now,
+            resets: now.addingTimeInterval(3600)), available: 0, nextExpiry: nil, scope: nil, syncID: "example")
+        precondition(meter.quota(at: now).title == "0%")
+        try render(Panel(meter: meter, showSetup: {}), "exhausted")
         // An account update from another device must never become local spending.
         let estimate = meter.periods[0].total
         precondition(estimate > 0 && quota.title == "65%")
         meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 50, recorded: now,
-            resets: now.addingTimeInterval(259200)), available: nil, nextExpiry: nil, scope: nil)
+            resets: now.addingTimeInterval(259200)), available: nil, nextExpiry: nil, scope: nil, syncID: "another")
         meter.rebuild()
+        precondition(meter.visibleActivity(at: now) == nil)
         precondition(meter.quota(at: now).title == "50%" && meter.periods[0].total == estimate)
         meter.snapshot = Snapshot(date: now)
         meter.rebuild()
         precondition(meter.quota(at: now).title == "50%" && !meter.periods[0].available)
+        try render(Panel(meter: meter, showSetup: {}), "no-estimate")
+        meter.account = nil
+        meter.readFailed = true
+        try render(Panel(meter: meter, showSetup: {}), "unavailable")
+        meter.online = false
+        meter.snapshot?.weekly = WeeklyUsage(used: 70, recorded: now, resets: now.addingTimeInterval(3600))
+        try render(Panel(meter: meter, showSetup: {}), "offline")
         print("PASS • sample screens and independent account balance and local estimates")
     }
 }

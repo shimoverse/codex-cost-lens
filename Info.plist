@@ -8,11 +8,19 @@
 <key>CFBundleIconFile</key><string>CostLens.icns</string>
 <key>CFBundleExecutable</key><string>CostLens</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>11</string>
-<key>CFBundleShortVersionString</key><string>0.8.0</string>
+<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>0.9.0</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>Find and sync your paired Macs on the same network.</string>
 <key>NSBonjourServices</key><array><string>_costlens._tcp</string></array>
+<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>
+<key>FirebaseAutomaticScreenReportingEnabled</key><false/>
+<key>FirebaseAppDelegateProxyEnabled</key><false/>
+<key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key><false/>
+<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE</key><false/>
+<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE</key><false/>
+<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA</key><false/>
+<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key><false/>
 </dict></plist>

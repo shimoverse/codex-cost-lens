@@ -22,14 +22,26 @@ struct SyncBatch: Codable {
     // their digest. Each extra record is an effort code and one big-endian count.
     private static let detailWidth = 5
     var details: Data?
+    // Optional extensions. One delivered speed byte per priced request. Each
+    // tool receipt is a 32-hex digest prefix, a millisecond timestamp and kind.
+    private static let toolWidth = 41
+    var speeds: Data?
+    var actions: Data?
     var cacheVersion: Data {
-        guard let details else { return version }
-        return Data(SHA256.hash(data: version + details))
+        let base = details.map { Data(SHA256.hash(data: version + $0)) } ?? version
+        guard speeds != nil || actions != nil else { return base }
+        var hasher = SHA256()
+        hasher.update(data: base)
+        hasher.update(data: Data([speeds == nil ? 0 : 1, actions == nil ? 0 : 1]))
+        if let speeds { hasher.update(data: speeds) }
+        if let actions { hasher.update(data: actions) }
+        return Data(hasher.finalize())
     }
 
     init(_ snapshot: Snapshot, device: UUID, scope: String, includeHermes: Bool) throws {
         var buffer = Data()
         var extra = Data(), hasDetails = false
+        var tiers = Data(), receipts = Data()
         var partial = snapshot.issues > 0
         func append<T: FixedWidthInteger>(_ number: T) {
             withUnsafeBytes(of: number.bigEndian) { buffer.append(contentsOf: $0) }
@@ -51,25 +63,52 @@ struct SyncBatch: Codable {
             append(Int64((event.date.timeIntervalSince1970 * 1000).rounded()))
             append(input); append(cache); append(write); append(output)
             buffer.append(UInt8(model)); buffer.append(event.hermes ? 1 : 0)
+            tiers.append(event.speed.rawValue)
             extra.append(event.effort.rawValue)
             let reasoning = event.validReasoning.flatMap(UInt32.init(exactly:)) ?? UInt32.max
             withUnsafeBytes(of: reasoning.bigEndian) { extra.append(contentsOf: $0) }
             hasDetails = hasDetails || event.effort != .unreported || reasoning != UInt32.max
         }
         self.device = device
-        self.partial = partial
         captured = snapshot.date
         version = Data(SHA256.hash(data: buffer))
         bytes = buffer
         // Preserve the full priced history even at the existing transfer limit.
-        details = hasDetails && buffer.count + extra.count <= Self.limit ? extra : nil
+        var space = Self.limit - buffer.count
+        if tiers.contains(where: { $0 != 0 }) {
+            if tiers.count <= space {
+                speeds = tiers
+                space -= tiers.count
+            } else { partial = true }
+        }
+        if hasDetails && extra.count <= space {
+            details = extra
+            space -= extra.count
+        }
+        for tool in snapshot.tools where tool.owner == scope && tool.date <= snapshot.date {
+            guard receipts.count + Self.toolWidth <= space else { partial = true; break }
+            guard tool.identity.utf8.count == 64, tool.identity.utf8.allSatisfy(Self.hex),
+                  let ms = Int64(exactly: (tool.date.timeIntervalSince1970 * 1000).rounded()) else {
+                partial = true
+                continue
+            }
+            receipts.append(contentsOf: tool.identity.utf8.prefix(32))
+            withUnsafeBytes(of: ms.bigEndian) { receipts.append(contentsOf: $0) }
+            receipts.append(tool.kind.rawValue)
+        }
+        actions = receipts.isEmpty ? nil : receipts
+        self.partial = partial
     }
+
+    private static func hex(_ c: UInt8) -> Bool { (48...57).contains(c) || (97...102).contains(c) }
 
     func sending(ifNewTo known: Data?) -> Self {
         var copy = self
         if known == cacheVersion {
             copy.bytes = nil
             copy.details = nil
+            copy.speeds = nil
+            copy.actions = nil
         } else if known == version {
             copy.bytes = nil
         }
@@ -81,13 +120,41 @@ struct SyncBatch: Codable {
         if bytes == nil, old?.device == device, old?.version == version {
             copy.bytes = old?.bytes
             copy.details = details ?? old?.details
+            if details == nil && speeds == nil && actions == nil {
+                copy.speeds = old?.speeds
+                copy.actions = old?.actions
+            }
         }
         guard let data = copy.bytes, data.count <= Self.limit, data.count % Self.width == 0,
               captured <= now.addingTimeInterval(300), Data(SHA256.hash(data: data)) == version
         else { throw SyncFailure.invalid }
         if let extra = copy.details, data.count + extra.count > Self.limit ||
             extra.count != data.count / Self.width * Self.detailWidth { copy.details = nil }
+        guard data.count + (copy.details?.count ?? 0) + (copy.speeds?.count ?? 0)
+                + (copy.actions?.count ?? 0) <= Self.limit else { throw SyncFailure.oversized }
+        if let tiers = copy.speeds {
+            guard tiers.count == data.count / Self.width,
+                  tiers.allSatisfy({ ServedSpeed(rawValue: $0) != nil }) else { throw SyncFailure.invalid }
+        }
+        _ = try copy.tools()
         return copy
+    }
+
+    private func tools() throws -> [ToolEvent] {
+        guard let actions else { return [] }
+        guard actions.count <= Self.limit, actions.count % Self.toolWidth == 0 else { throw SyncFailure.invalid }
+        return try actions.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> [ToolEvent] in
+            var result = [ToolEvent]()
+            for start in stride(from: 0, to: raw.count, by: Self.toolWidth) {
+                let id = raw[start..<start+32]
+                let ms = Int64(bigEndian: raw.loadUnaligned(fromByteOffset: start + 32, as: Int64.self))
+                let date = Date(timeIntervalSince1970: Double(ms)/1000)
+                guard id.allSatisfy(Self.hex), date <= captured.addingTimeInterval(1),
+                      let kind = ToolKind(rawValue: raw[start+40]) else { throw SyncFailure.invalid }
+                result.append(ToolEvent(date: date, kind: kind, identity: String(decoding: id, as: UTF8.self), owner: nil))
+            }
+            return result
+        }
     }
 
     func events() throws -> [Event] {
@@ -115,6 +182,9 @@ struct SyncBatch: Codable {
                 }
                 var event = Event(date: date, model: Self.models[m], counts: counts, cumulative: 0,
                                   identity: String(decoding: id, as: UTF8.self), hermes: kind == 1)
+                if let speeds, speeds.count == raw.count / Self.width {
+                    event.speed = ServedSpeed(rawValue: speeds[speeds.startIndex + list.count]) ?? .unknown
+                }
                 if hasDetails, let details {
                     let offset = details.startIndex + list.count * Self.detailWidth
                     event.effort = ReasoningEffort(rawValue: details[offset]) ?? .unreported
@@ -130,10 +200,20 @@ struct SyncBatch: Codable {
     // Rebuild from the latest snapshot of each origin. An offline source stays visible.
     static func combined(_ batches: [Self], now: Date, weekly: WeeklyUsage?) throws -> Snapshot {
         var seen = [String:Int]()
+        var tools = [String:ToolEvent]()
+        var conflicts = Set<String>()
         var snapshot = Snapshot(date: now, weekly: weekly)
         let floor = now.addingTimeInterval(-135 * 86400)
         for batch in batches.sorted(by: { $0.device.uuidString < $1.device.uuidString }) {
             if batch.partial { snapshot.issues += 1 }
+            for action in try batch.tools() where action.date >= floor && action.date <= now {
+                if let prior = tools[action.identity], prior.kind != action.kind {
+                    conflicts.insert(action.identity)
+                }
+                if action.date < (tools[action.identity]?.date ?? .distantFuture) {
+                    tools[action.identity] = action
+                }
+            }
             for event in try batch.events() where event.date >= floor && event.date <= now {
                 if let i = seen[event.identity] {
                     snapshot.events[i].fillDetails(from:event)
@@ -143,6 +223,7 @@ struct SyncBatch: Codable {
                 }
             }
         }
+        snapshot.tools = tools.values.filter { !conflicts.contains($0.identity) }.sorted { $0.identity < $1.identity }
         return snapshot
     }
 }
@@ -178,8 +259,10 @@ struct SyncState: Codable {
 struct SyncStore {
     let folder: URL
     static var standard: Self {
-        Self(folder: FileManager.default.urls(for:.applicationSupportDirectory, in:.userDomainMask)[0]
-             .appendingPathComponent("Cost Lens/Local Sync", isDirectory:true))
+        let location = Bundle.main.bundleIdentifier == "local.costlens.CodexMeter.community"
+            ? "Cost Lens Community/Local Sync" : "Cost Lens/Local Sync"
+        return Self(folder: FileManager.default.urls(for:.applicationSupportDirectory, in:.userDomainMask)[0]
+             .appendingPathComponent(location, isDirectory:true))
     }
     private var file: URL { folder.appendingPathComponent("devices-v1.plist") }
     private func checkFolder() throws {

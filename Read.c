@@ -8,26 +8,44 @@
 #include <zstd.h>
 #define CHUNK (128*1024)
 #define LIMIT (1024*1024)
+#define IMAGE_LIMIT (8*LIMIT)
 typedef struct {
     unsigned char *line;
     size_t size;
+    size_t limit;
     int skip;
     int failed;
     void *ctx;
     void (*receive)(void *, const unsigned char *, size_t);
 } Filter;
+#define HAS(p,n,s) memmem((p),(n),(s),sizeof(s)-1)
+static int image_call(const unsigned char *p, size_t n) {
+    return HAS(p,n,"\"image_generation_call\"") && HAS(p,n,"\"response_item\"");
+}
 static int relevant(const unsigned char *p, size_t n) {
-    return memmem(p,n,"\"session_meta\"",14) || memmem(p,n,"\"turn_context\"",14) ||
-           (memmem(p,n,"\"event_msg\"",11) && memmem(p,n,"\"token_count\"",13));
+    return HAS(p,n,"\"session_meta\"") || HAS(p,n,"\"turn_context\"") ||
+           (HAS(p,n,"\"event_msg\"") && HAS(p,n,"\"token_count\"")) ||
+           (HAS(p,n,"\"web_search_call\"") && HAS(p,n,"\"response_item\"")) ||
+           image_call(p,n);
 }
 static void feed(Filter *f, const unsigned char *data, size_t n) {
     while (n) {
         const unsigned char *end=memchr(data,'\n',n);
         size_t count=end ? (size_t)(end-data) : n;
         if (!f->skip) {
-            size_t take=count>LIMIT-f->size ? LIMIT-f->size:count;
+            size_t take=count>f->limit-f->size ? f->limit-f->size:count;
             memcpy(f->line+f->size,data,take);
             f->size+=take;
+            // Inline generation results can exceed the ordinary metadata cap.
+            // Grow only for a recognized image record and still bound its size.
+            if (take<count && f->limit==LIMIT && image_call(f->line,f->size)) {
+                unsigned char *larger=realloc(f->line,IMAGE_LIMIT);
+                if(larger) {
+                    f->line=larger; f->limit=IMAGE_LIMIT;
+                    memcpy(f->line+f->size,data+take,count-take);
+                    f->size+=count-take; take=count;
+                }
+            }
             // JSON keys can appear in any order. Search the entire bounded
             // record instead of dropping counters after a long metadata prefix.
             if (take<count) {
@@ -37,7 +55,7 @@ static void feed(Filter *f, const unsigned char *data, size_t n) {
             if (end && !f->skip && relevant(f->line,f->size))
                 f->receive(f->ctx,f->line,f->size);
         }
-        if(end){f->size=0;f->skip=0;count++;}
+        if(end){f->size=0;f->limit=LIMIT;f->skip=0;count++;}
         data+=count;n-=count;
     }
 }
@@ -48,7 +66,7 @@ int usage_read(const char *path, int compressed, void *ctx,
     if (fd<0) return 1;
     if (fstat(fd,&st)!=0 || !S_ISREG(st.st_mode)){close(fd);return 1;}
     FILE *fp=fdopen(fd,"rb"); if (!fp){close(fd);return 1;}
-    Filter f={calloc(1,LIMIT),0,0,0,ctx,receive};
+    Filter f={calloc(1,LIMIT),0,LIMIT,0,0,ctx,receive};
     unsigned char *src=malloc(CHUNK), *out=malloc(CHUNK);
     ZSTD_DStream *stream=compressed?ZSTD_createDStream():NULL;
     size_t remaining=1;

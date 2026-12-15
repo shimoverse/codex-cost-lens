@@ -1,17 +1,44 @@
 # Combine usage from your Macs
 
-Keep one estimate across a laptop and a Mac mini, even with different Apple Accounts. The Macs exchange supported usage over your local network. Each reads the same account’s weekly balance independently. Pairing never adds two percentages together.
+Keep one estimate across up to six Macs, even with different Apple Accounts. [Install Cost Lens](setup.md) on each Mac, sign in to Codex with **the same ChatGPT account and workspace** and enable weekly checks. Each Mac checks the balance independently. Cost Lens never adds percentages together.
 
-[Install Cost Lens](setup.md) on each Mac first. Choose a **primary Mac** that stays awake most often. It supplies the billing plan and time zone and can link up to five other Macs.
+| Choose | How updates work | Where the shared records go |
+| --- | --- | --- |
+| [Continue with Google](#google-sync) | The Macs can be on different networks and awake at different times. | Firebase, under the Google account you use on all the Macs. |
+| [Connect with a code](#pair-two-macs) | A primary Mac and a linked Mac need to be awake on the same local network. | Directly between your Macs. |
+
+If you’re unsure, choose **Use this Mac only**. You can add sync later from the menu bar. Neither method requires a phone app. [What leaves your Mac](coverage.md#privacy).
+
+## Google sync
+
+**Read this before connecting.** After the first successful sync, this Mac can’t return to local or code mode. You can pause, sign out or delete the shared data. Those actions leave the Google sync choice in place. Cancelling sign-in before the first sync keeps your previous setup.
+
+1. Use the official DMG on each Mac. Choose **Continue with Google** during setup or under **Sync Macs**. If you’re already paired, open the Mac count, such as **2 Macs**, and choose **Switch to Google sync**.
+2. Review what will be shared. If asked, choose **Enable weekly checks** and verify the Codex account. Choose **Sign in with Google** and complete sign-in in your browser. Google identifies the sync group. Codex still supplies the allowance and verifies the workspace.
+
+<p align="center"><img src="google.png" width="430" alt="Google sync review with shared data, the one-way switch and the Google sign-in button"></p>
+
+3. Wait for **This Mac is ready**. Sign in on the other Mac with the same Google account and look for **Connected**. An existing shared plan takes priority. Otherwise Cost Lens can use your current plan and billing time zone. Choose **Set up plan** if you need to add one.
+4. Open **Google sync** on the first Mac and choose **Sync now**. Check the Mac count and **Last synced** time. While awake and connected, Cost Lens normally checks about every 15 minutes. No primary Mac is needed.
+
+<p align="center"><img src="google-connected.png" width="430" alt="Connected Google account with Mac count, last sync time, Sync now, Pause, Sign out and Delete synced data"></p>
+
+### Moving from code pairing
+
+Each Mac uploads its **own** qualifying history. Copies from other Macs don’t transfer with it. To keep the existing code group working while you move, switch the linked Macs first and the primary last. Switching a linked Mac takes only that Mac out of the group. Switching the primary stops code updates for everyone in that group. Totals can be lower until each Mac connects.
+
+If a connection drops during setup, a copy may already be in Firebase. Retry with the same account on that Mac. Cost Lens reuses its device ID to prevent duplicate registrations.
+
+If you share [Hermes usage](../hermes/README.md), enable it again on the Mac running Hermes after switching. Analytics is a separate choice under **Privacy** on each Mac.
 
 ## Pair two Macs
 
-1. On each Mac, sign in to Codex with **the same ChatGPT account and workspace**. Enable the weekly check. Keep both Macs awake with Cost Lens running on the same local Wi-Fi or Ethernet network. Allow **Local Network** access if macOS asks.
-2. On the primary, click the menu bar bubble, then **Sync Macs → Show code**. Keep the code private.
+1. Choose a **primary Mac** that’s often awake. It supplies the billing plan and time zone. Keep both Macs awake with Cost Lens running on the same Wi-Fi or Ethernet network. Allow **Local Network** access if macOS asks.
+2. On each Mac, choose **Connect with a code** during setup or under **Sync Macs**. On the primary, click **Show code**. Keep the code private.
 
-<p align="center"><img src="sync.png" width="430" alt="Sync Macs window with Show code for the primary and Enter code for a second Mac"></p>
+<p align="center"><img src="sync.png" width="430" alt="Code pairing window with Show code for the primary and Enter code for a second Mac"></p>
 
-3. On the second Mac, choose **Sync Macs → Enter code** or **Enter sync code** during first launch. Type the six digits shown on the primary and click **Connect**. The zeros below mark the empty field. A code works once and expires after five minutes or five failed attempts.
+3. On the second Mac, choose **Enter code**. Type the six digits shown on the primary and click **Connect**. The zeros below mark the empty field. A code works once and expires after five minutes or five failed attempts.
 
 <p align="center"><img src="enter-code.png" width="430" alt="Empty six-digit entry field with Connect and Cancel on the second Mac"></p>
 
@@ -23,23 +50,32 @@ For each additional Mac, open the Mac count on the primary and choose **Show cod
 
 ## What to expect
 
-- Linked Macs check in about once a minute while awake. The primary distributes the latest contribution from each Mac. There’s no cloud relay, iCloud requirement or Bluetooth pairing.
+- With code pairing, linked Macs check in about once a minute while awake. The primary distributes the latest contribution from each Mac over the local network.
+- Use version 0.9.0 or later on all participating Macs for confirmed Fast and detected search and image counts. Older versions can still share the underlying token records. Each Mac checks account totals independently. Daily account totals, optional chat exports and comparison inputs never travel between Macs.
 - Update each Mac to version 0.7.0 or later for **Models and pricing → By effort**. Existing pairings keep working. Older Macs still contribute priced usage, grouped under **Other** when effort is missing. An update can recover details from existing Codex records on that Mac.
 - A matching request identifier counts once. Only supported records with matching account and workspace information qualify for Codex sync. An estimate can shrink after pairing if local files mix accounts or lack ownership details. [How records are selected](coverage.md#api-estimates).
-- Away from the network, the last known contributions can stay visible with their age. When Cost Lens can’t verify the account, it pauses sync and shows local data. Return to the original sign-in and network for updates.
-- The [manual reset log](coverage.md#resets) stays on the Mac where you entered it. Chats, invoices and sign-in credentials stay off the sync connection. [See what is shared](coverage.md#privacy).
+- Away from the network, the last known contributions can stay visible with their age. When Cost Lens can’t verify the account, it pauses sync and hides account-specific records. Return to the original sign-in and network for updates.
+- Chats, invoices and sign-in credentials stay off the sync connection. [See what is shared](coverage.md#privacy).
 
 ## Troubleshooting
 
 | Problem | What to check |
 | --- | --- |
-| No **Show code** | Enable weekly checks and click **Check again** if offered. Only the primary can add devices. An existing connection opens under the Mac count. |
+| No **Continue with Google** | Check that you’re running the official DMG version. If already paired, look for **Switch to Google sync**. If already connected, open **Google sync**. |
+| Google sync is paused or totals look old | Check the Google account, Codex account and workspace on each Mac. Enable weekly checks, choose **Resume** if paused and use **Sync now** on the Mac with new records, then on the other Mac. |
+| No **Show code** | Choose **Connect with a code**, enable weekly checks and click **Check again** if offered. In an existing group, only the primary can add devices. Google sync has no pairing codes. |
 | Code fails | Clear the entire field before entering a fresh code. Only the first six digits are kept. Verify that both clients use the same account and workspace. |
 | Macs can’t find each other | Check **System Settings → Privacy & Security → Local Network** on both Macs. Confirm incoming connections for Cost Lens are permitted. Guest networks, VPNs and firewalls can isolate devices. |
-| Old totals | Wake the primary, reopen Cost Lens on both Macs, refresh the local scans, then click **Sync now** on the linked Mac. Check **Last update** again. |
+| Old totals with code pairing | Wake the primary, reopen Cost Lens on both Macs, refresh the local scans, then click **Sync now** on the linked Mac. Check **Last update** again. |
 
 ## Disconnect a Mac
 
-To revoke access, open the Mac count on the primary. Click **Remove** beside the Mac and confirm **Disconnect**. On a linked Mac, **Disconnect** leaves the group locally. Remove the old entry on the primary too. Earlier copies can remain on other Macs. Reconnecting requires a new code.
+**With Google**, open **Google sync**.
+
+- **Pause** stops updates on this Mac until you choose **Resume**.
+- **Sign out** disconnects this Mac and leaves the shared records in Firebase. To reconnect, use your original Google account and ChatGPT workspace.
+- **Delete synced data…** permanently removes the shared plan and usage for this workspace from Firebase. Confirm only if you want syncing to stop for **all Macs** in this workspace. Each Mac keeps its local records. Other Macs may show older data until their next check. A deletion marker prevents an old Mac from silently recreating the group. To resume, sign in and confirm **Start again**. On a replacement Mac, sign in again with the same account if prompted. It will upload its local history again. Reconnect other Macs separately.
+
+**With code pairing**, open the Mac count on the primary. Click **Remove** beside the Mac and confirm **Disconnect**. On a linked Mac, **Disconnect** leaves the group locally. Remove the old entry on the primary too. Earlier copies can remain on other Macs. Reconnecting requires a new code.
 
 [Back to Cost Lens](../README.md) · [Install with an agent](agent-install.md)

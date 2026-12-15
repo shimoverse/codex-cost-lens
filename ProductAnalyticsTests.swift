@@ -1,0 +1,83 @@
+import Foundation
+
+@MainActor func productAnalyticsTests() {
+    let suite = "test.productAnalytics." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    var day = Date(timeIntervalSince1970: 1_800_000_000)
+    var switches = [Bool]()
+    var events = [(String, [String: String])]()
+    func instance() -> ProductAnalytics {
+        ProductAnalytics(defaults: defaults, clock: { day }, configure: {
+            switches.append($0)
+            return true
+        }, send: { events.append(($0, $1)) })
+    }
+    let initial = instance()
+    initial.start()
+    initial.track(.modeSelected, mode: .google, entry: .onboarding)
+    initial.track(.engagement, mode: .local)
+    initial.track(.paired, mode: .code)
+    precondition(!initial.enabled && events.isEmpty && switches.isEmpty)
+    precondition(defaults.persistentDomain(forName: suite)?.isEmpty ?? true)
+
+    initial.setConsent(true)
+    initial.setConsent(true)
+    precondition(events.isEmpty && switches == [true])
+    initial.track(.connection, mode: .google, entry: .upgrade, outcome: .failed, reason: .offline)
+    precondition(events[0].0 == "cl_connection")
+    precondition(events[0].1 == ["sync_mode": "google", "entry_point": "upgrade",
+                                "outcome": "failed", "reason_group": "offline"])
+    initial.track(.featureOpened, mode: .local)
+    initial.track(.featureOpened, mode: .local, reason: .invalid, feature: .chatText)
+    precondition(events.count == 2 && events[1].1 == ["sync_mode": "local", "feature_name": "chat_text"])
+    for _ in 0..<75 {
+        initial.track(.engagement, mode: .local)
+        initial.track(.sync, mode: .code, entry: .background, outcome: .success)
+    }
+    precondition(events.count == 4)
+    let restored = instance()
+    restored.start()
+    restored.track(.sync, mode: .code, entry: .background, outcome: .success)
+    precondition(switches == [true, true] && events.count == 4)
+    restored.track(.sync, mode: .code, entry: .background, outcome: .failed, reason: .offline)
+    restored.track(.sync, mode: .google, entry: .background, outcome: .success)
+    day.addTimeInterval(86400)
+    restored.track(.engagement, mode: .local)
+    precondition(events.count == 7)
+    restored.track(.paired, mode: .local)
+    restored.track(.paired, mode: .code)
+    restored.track(.paired, mode: .code)
+    restored.track(.paired, mode: .google)
+    day.addTimeInterval(86400)
+    let restarted = instance()
+    restarted.start()
+    restarted.track(.paired, mode: .code)
+    restarted.track(.paired, mode: .google)
+    precondition(events.count == 9 && events[7].0 == "cl_multi_mac")
+    precondition(events[7].1 == ["sync_mode": "code"] && events[8].1 == ["sync_mode": "google"])
+
+    restarted.setConsent(false)
+    restarted.track(.connection, mode: .google, outcome: .success)
+    let after = instance()
+    after.start()
+    precondition(!after.enabled && switches == [true, true, true, false] && events.count == 9)
+    precondition(defaults.persistentDomain(forName: suite)?.isEmpty ?? true)
+    after.setConsent(true)
+    after.track(.paired, mode: .google)
+    precondition(events.count == 10 && events[9].0 == "cl_multi_mac")
+    after.setConsent(false)
+    let invalid = ProductAnalytics(defaults: defaults, configure: { _ in false },
+                                   send: { _, _ in preconditionFailure("Invalid analytics configuration") })
+    invalid.setConsent(true)
+    invalid.track(.modeSelected, mode: .local)
+    precondition(!invalid.enabled && invalid.unavailable)
+
+    let labels = ProductAnalytics.Event.allCases.map(\.rawValue)
+    precondition(Set(labels) == ["cl_mode_selected", "cl_connection", "cl_sync",
+                                 "cl_plan_setup", "cl_feature_opened", "cl_engagement", "cl_multi_mac"])
+    precondition(ProductAnalytics.Reason(rawValue: "private@example.invalid") == nil)
+    precondition(ProductAnalytics.Feature(rawValue: "https://example.invalid") == nil)
+    precondition(ProductAnalytics.Mode(rawValue: "device-id") == nil)
+    print("PASS • opt-in analytics, no replay, fixed event fields, background limits, opt-out and relaunch")
+}

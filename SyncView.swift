@@ -5,11 +5,12 @@ import SwiftUI
     @ObservedObject var meter: Meter
     @ObservedObject var sync: LocalSync
     @State var entering = false
+    var back: (() -> Void)? = nil
+    var upgrade: (() -> Void)? = nil
     var close: () -> Void
     @State private var digits = ""
     @State private var removal: UUID?
     @State private var hermes = false
-    @State private var pluginMessage: String?
     @FocusState private var focused: Bool
 
     #if RENDER
@@ -21,28 +22,6 @@ import SwiftUI
     #endif
 
     private func tag(_ id: UUID) -> String { "Mac " + id.uuidString.prefix(4) }
-
-    private func install() {
-        let fm = FileManager.default
-        let profile = fm.homeDirectoryForCurrentUser.appendingPathComponent(".hermes")
-        let target = profile.appendingPathComponent("plugins/cost-lens")
-        guard fm.fileExists(atPath: profile.path) else {
-            pluginMessage = "Install Hermes on this Mac first."
-            return
-        }
-        guard !fm.fileExists(atPath:target.path) else {
-            pluginMessage = "The plug-in folder already exists. No files changed."
-            return
-        }
-        do {
-            guard let source = Bundle.main.resourceURL?.appendingPathComponent("cost-lens") else {
-                throw CocoaError(.fileNoSuchFile)
-            }
-            try fm.createDirectory(at:target.deletingLastPathComponent(),withIntermediateDirectories:true)
-            try fm.copyItem(at:source, to:target)
-            pluginMessage = "Copied to your default Hermes profile. Enable it in Terminal, then restart Hermes."
-        } catch { pluginMessage = "Couldn’t copy the plug-in. Check the Hermes setup guide." }
-    }
 
     @ViewBuilder private var pairing: some View {
         if let code = sync.code {
@@ -66,7 +45,9 @@ import SwiftUI
                         .onChange(of:digits) { _, value in
                             digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
                         }.disabled(sync.joining)
-                    Button(sync.joining ? "Finding…" : "Connect") { sync.join(digits) }
+                    Button(sync.joining ? "Finding…" : "Connect") {
+                        sync.join(digits)
+                    }
                         .disabled(digits.count != 6 || sync.joining).keyboardShortcut(.defaultAction)
                         .buttonStyle(.borderedProminent)
                     Button("Cancel") {
@@ -141,37 +122,31 @@ import SwiftUI
         }
     }
 
-    private var connector: some View {
-        DisclosureGroup("Hermes on this Mac", isExpanded:$hermes) {
-            VStack(alignment:.leading,spacing:8) {
-                Text("Optional. Records new direct ChatGPT plan requests in the default Hermes profile. Use only one subscription.")
-                HStack {
-                    Button("Copy plug-in to Hermes…", action:install)
-                    Link("Setup guide ↗", destination: URL(string:"https://github.com/shimoverse/codex-cost-lens/tree/main/hermes")!)
-                }
-                if let pluginMessage { Text(pluginMessage) }
-                Text("Run once in Terminal, then restart Hermes.")
-                Text("hermes plugins enable cost-lens").font(.system(.callout,design:.monospaced)).textSelection(.enabled)
-                if let state = sync.active {
-                    Toggle("Include this Mac’s Hermes usage in sync", isOn:Binding(
-                        get:{ state.includeHermes }, set:{ sync.includeHermes($0) }))
-                    Text("Enable only if Hermes uses this ChatGPT account. Hermes can’t confirm the account automatically.")
-                        .foregroundStyle(.secondary)
-                }
-            }.font(.callout).padding(.top,8)
-        }
+    private var inclusion: Binding<Bool>? {
+        guard let state = sync.active else { return nil }
+        return Binding(get: { state.includeHermes }, set: { sync.includeHermes($0) })
     }
 
     var body: some View {
         VStack(alignment:.leading, spacing:15) {
             HStack {
-                Label("Sync Macs", systemImage:"arrow.triangle.2.circlepath")
-                    .foregroundStyle(accent).font(.title2.bold())
+                Label(sync.state == nil ? "Connect with a code" : "Paired Macs", systemImage: "number.square")
+                    .foregroundStyle(accent).font(.headline)
                 Spacer()
-                Button("Done",action:close).keyboardShortcut(.cancelAction)
+                if let back, sync.state == nil {
+                    Button {
+                        if sync.pending { sync.cancel() }
+                        back()
+                    } label: { Text("Back") }
+                    .keyboardShortcut(.cancelAction)
+                } else {
+                    Button("Done", action: close).keyboardShortcut(.cancelAction)
+                }
             }
-            Text("Use the same ChatGPT account and local network on both Macs. Different Apple Accounts are fine.")
-                .foregroundStyle(.secondary)
+            if sync.state == nil {
+                Text("Use the same ChatGPT account and workspace on both Macs. Connect them to the same Wi-Fi or Ethernet network.")
+                    .foregroundStyle(.secondary)
+            }
             VStack(alignment:.leading, spacing:10) {
                 connection
                 if let notice = sync.notice { Text(notice).font(.callout) }
@@ -186,7 +161,25 @@ import SwiftUI
                     .font(.callout).foregroundStyle(.secondary)
             }
             Divider()
-            connector
+            HermesConnector(expanded: $hermes, inclusion: inclusion)
+                .onChange(of: hermes) {
+                    if hermes { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .hermes) }
+                }
+            if let upgrade, !sync.pending, !entering {
+                Divider()
+                Button(action: upgrade) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "globe").foregroundStyle(accent).font(.title2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Switch to Google sync").fontWeight(.medium)
+                            Text("Sync across networks without a primary Mac.")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
         }
         .fixedSize(horizontal:false,vertical:true)
         .padding(22).frame(width:430)
@@ -196,6 +189,54 @@ import SwiftUI
             Button("Cancel",role:.cancel) {}
         } message:{
             Text("This removes its saved usage here. Other Macs can retain earlier copies. A new code is needed to reconnect.")
+        }
+    }
+}
+
+@MainActor struct HermesConnector: View {
+    @Binding var expanded: Bool
+    var inclusion: Binding<Bool>?
+    @State private var pluginMessage: String?
+
+    private func install() {
+        let fm = FileManager.default
+        let profile = fm.homeDirectoryForCurrentUser.appendingPathComponent(".hermes")
+        let target = profile.appendingPathComponent("plugins/cost-lens")
+        guard fm.fileExists(atPath: profile.path) else {
+            pluginMessage = "Install Hermes on this Mac first."
+            return
+        }
+        guard !fm.fileExists(atPath:target.path) else {
+            pluginMessage = "The plug-in folder already exists. No files changed."
+            return
+        }
+        do {
+            guard let source = Bundle.main.resourceURL?.appendingPathComponent("cost-lens") else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            try fm.createDirectory(at:target.deletingLastPathComponent(),withIntermediateDirectories:true)
+            try fm.copyItem(at:source, to:target)
+            pluginMessage = "Copied to your default Hermes profile. Enable it in Terminal, then restart Hermes."
+        } catch { pluginMessage = "Couldn’t copy the plug-in. Check the Hermes setup guide." }
+    }
+
+    var body: some View {
+        DisclosureGroup("Hermes on this Mac", isExpanded:$expanded) {
+            VStack(alignment:.leading,spacing:8) {
+                Text("Optional. Records new direct ChatGPT plan requests in the default Hermes profile. Use only one subscription.")
+                HStack {
+                    Button("Copy plug-in to Hermes…", action:install)
+                    Link("Setup guide ↗", destination: URL(string:"https://github.com/shimoverse/codex-cost-lens/tree/main/hermes")!)
+                }
+                if let pluginMessage { Text(pluginMessage) }
+                Text("Run once in Terminal, then restart Hermes.")
+                Text("hermes plugins enable cost-lens").font(.system(.callout,design:.monospaced)).textSelection(.enabled)
+                if let inclusion {
+                    Toggle("Include this Mac’s Hermes usage in sync", isOn: inclusion)
+                    Text("Enable only if Hermes uses this ChatGPT account. Hermes can’t confirm the account automatically.")
+                        .foregroundStyle(.secondary)
+                }
+            }.font(.callout).padding(.top,8)
         }
     }
 }
