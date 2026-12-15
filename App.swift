@@ -131,11 +131,11 @@ let accent = Color(nsColor: NSColor(name: nil) { appearance in
     }
 
     private func presentTotals() {
+        let fresh = account?.fresh(Date()) == true ? account?.syncID : nil
         if cloud.committed {
             if cloud.matched, cloud.signedIn, !cloud.paused, let combined = cloud.combined {
                 snapshot = combined
             } else {
-                let fresh = account?.fresh(Date()) == true ? account?.syncID : nil
                 snapshot = localSnapshot?.localView(online: online, scope: fresh)
             }
             plan = cloud.plan
@@ -143,15 +143,18 @@ let accent = Color(nsColor: NSColor(name: nil) { appearance in
             snapshot = sync.combined
             plan = linked.hosting ? localPlan : linked.plan
         } else {
-            snapshot = localSnapshot?.localView(online: online, scope: account?.syncID)
+            snapshot = localSnapshot?.localView(online: online, scope: fresh)
             plan = localPlan
         }
         rebuild()
     }
 
-    func rebuild() {
-        // With no saved plan only the two rolling windows are displayed.
-        periods = snapshot?.windows(plan?.day ?? 1, calendar: billingCalendar, throughToday: true) ?? []
+    func rebuild(at now: Date = Date()) {
+        let verified = linked != nil || (cloud.committed && cloud.matched && cloud.signedIn &&
+                                          !cloud.paused && cloud.combined != nil)
+        periods = snapshot?.estimatedWindows(plan?.day ?? 1, calendar: billingCalendar,
+                                             activity: visibleActivity(at: now), scope: account?.syncID,
+                                             now: now, verifiedSync: verified) ?? []
     }
 
     private func clearActivity() {
@@ -178,6 +181,7 @@ let accent = Color(nsColor: NSColor(name: nil) { appearance in
                 self.checkingActivity = false
                 if let report {
                     self.activity = self.dailyHistory.update(report, scope: scope, calendar: self.billingCalendar)
+                    self.presentTotals()
                 }
             }
         }
@@ -596,34 +600,62 @@ struct PricingDetails: View {
         }
     }
 
+    private func historyBreakdown(_ history: HistoryEstimate) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text("Recorded requests")
+                Spacer()
+                Text(usd(period.total)).monospacedDigit().fullValue(exactUSD(period.total))
+            }
+            HStack {
+                Text("Estimated from account history")
+                Spacer()
+                Text(estimateUSD(history.cost, modeled: true)).monospacedDigit()
+                    .fullValue("About " + exactUSD(history.cost))
+            }
+            let rate = history.ratePerMillion.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US")).precision(.fractionLength(2...4)))
+            Text(compactCount(history.tokens) + " tokens × " + rate + " per 1M")
+                .fullValue(history.tokens.formatted() + " tokens at " + exactUSD(history.ratePerMillion, detailed: true) + " per million")
+                .font(.callout)
+            Text("Based on " + compactCount(history.sampleRequests) + " requests in the last 30 completed days. Earlier models and cache use may differ.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text("Models and pricing").font(.headline)
                 Spacer()
-                Text(period.available ? amount(period.total) : "—").font(.headline)
-                    .fullValue(period.available ? exactUSD(period.total, detailed: true) : "No estimate")
+                Text(period.estimateLabel).font(.headline).fullValue(period.estimateDescription)
             }
-            let unit = period.requests == 1 ? " priced request" : " priced requests"
-            let dateAndRequests = range(period) + " · " + compactCount(period.requests) + unit
-            let active = period.dayCount > 1 ? " · " + days(period.active.count) : ""
-            Text(dateAndRequests + active)
-                .font(.callout).foregroundStyle(.secondary)
-                .fullValue(range(period) + " · " + period.requests.formatted() + unit + active)
-            Picker("Group costs", selection: $byEffort) {
-                Text("By model").tag(false)
-                Text("By effort").tag(true)
-            }.labelsHidden().pickerStyle(.segmented)
-            if byEffort ? period.efforts.count > 3 : period.bills.count > 1 {
-                ScrollView { VStack(spacing: 9) { rows }.padding(.trailing, 6) }
-                    .frame(height: 310).id(byEffort)
-            } else { rows }
-            if byEffort {
-                Text("Higher effort can use more tokens. Reasoning is included at the output rate. Averages also depend on the model and task.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let history = period.history { historyBreakdown(history) }
+            if period.available {
+                let unit = period.requests == 1 ? " priced request" : " priced requests"
+                let dateAndRequests = range(period) + " · " + compactCount(period.requests) + unit
+                let active = period.dayCount > 1 ? " · " + days(period.active.count) : ""
+                Text(dateAndRequests + active)
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fullValue(range(period) + " · " + period.requests.formatted() + unit + active)
+                Picker("Group costs", selection: $byEffort) {
+                    Text("By model").tag(false)
+                    Text("By effort").tag(true)
+                }.labelsHidden().pickerStyle(.segmented)
+                if byEffort ? period.efforts.count > 3 : period.bills.count > 1 {
+                    ScrollView { VStack(spacing: 9) { rows }.padding(.trailing, 6) }
+                        .frame(height: 310).id(byEffort)
+                } else { rows }
+                if byEffort {
+                    Text("Higher effort can use more tokens. Reasoning is included at the output rate. Averages also depend on the model and task.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Standard rates unless Fast is confirmed. Long rates apply above 272K input tokens.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             } else {
-                Text("Standard rates unless Fast is confirmed. Long rates apply above 272K input tokens.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(range(period)).font(.callout).foregroundStyle(.secondary)
+                Text(period.history == nil ? "No priced requests for these dates." : "Model and effort details are available for recorded requests only.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Link("How it’s calculated ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/methodology.md")!)
@@ -680,7 +712,7 @@ struct Panel: View {
         Menu {
             ForEach(MenuPeriod.past, id: \.self) { option in
                 let p = periods[option.rawValue]
-                let name = range(p) + "   " + (p.available ? usd(p.total) : "—")
+                let name = range(p) + "   " + p.estimateLabel
                 Button { selected = option } label: {
                     if selection == option { Label(name, systemImage: "checkmark") }
                     else { Text(name) }
@@ -696,7 +728,7 @@ struct Panel: View {
             if let stampDate = meter.cloud.lastSynced, meter.cloud.combined != nil {
                 return "Google sync · " + stamp(stampDate) + " at " + time(stampDate) + " · " + meter.billingCalendar.timeZone.identifier
             }
-            return "Showing this Mac only"
+            return "Recorded requests from this Mac only"
         }
         if let state = meter.linked {
             if let oldest = state.sources.map(\.captured).min(), Date().timeIntervalSince(oldest) > 240 {
@@ -704,17 +736,18 @@ struct Panel: View {
             }
             return "Combined records · " + state.zone
         }
-        if meter.sync.state != nil { return "Showing this Mac only" }
+        if meter.sync.state != nil { return "Recorded requests from this Mac only" }
         return snap.events.contains(where: { $0.hermes })
-            ? "Work, Codex and Hermes on this Mac" : "Work and Codex on this Mac"
+            ? "Records on this Mac · Work, Codex and Hermes" : "Records on this Mac · Work and Codex"
     }
 
-    private func feeComparison(_ total: Double, fee: Double) -> some View {
+    private func feeComparison(_ period: Period, fee: Double) -> some View {
+        let total = period.estimateTotal
         let diff = abs(total - fee)
         let direction = total > fee ? " above your " : " below your "
         let planFee = usd(fee, whole: fee.rounded() == fee)
-        let label = diff < 0.005 ? "At your " + planFee : usd(diff) + direction + planFee
-        let exact = diff < 0.005 ? "At your " + exactUSD(fee) : exactUSD(diff) + direction + exactUSD(fee)
+        let label = diff < 0.005 ? "At your " + planFee : estimateUSD(diff, modeled: period.history != nil) + direction + planFee
+        let exact = diff < 0.005 ? "At your " + exactUSD(fee) : (period.history == nil ? "" : "About ") + exactUSD(diff) + direction + exactUSD(fee)
         return Text(label + " monthly fee").font(.callout.weight(.medium)).foregroundStyle(accent)
             .fullValue(exact + " monthly fee")
     }
@@ -739,19 +772,27 @@ struct Panel: View {
                     Text(range(p)).foregroundStyle(.secondary).font(.callout)
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    if p.available {
-                        Text(usd(p.total)).font(.system(size: 31, weight: .semibold, design: .rounded))
-                            .fullValue(exactUSD(p.total, detailed: true))
+                    if p.hasEstimate {
+                        Text(p.estimateLabel).font(.system(size: 31, weight: .semibold, design: .rounded))
+                            .fullValue(p.estimateDescription)
                     } else {
                         Text("No estimate for these dates").foregroundStyle(.secondary)
                     }
                     Spacer()
                     if meter.plan != nil { pastCycles(periods) }
                 }
-                Text(source(snap)).font(.caption).foregroundStyle(.secondary)
+                if let history = p.history {
+                    let historic = estimateUSD(history.cost, modeled: true) + " estimated from history"
+                    Text(p.available ? usd(p.total) + " recorded · " + historic : "Estimated from account history")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .fullValue(exactUSD(p.total) + " recorded plus about " + exactUSD(history.cost) + " from account history")
+                }
+                if p.available || p.history == nil {
+                    Text(source(snap)).font(.caption).foregroundStyle(.secondary)
+                }
             }
-            if p.available, selection.isCycle, let fee = meter.plan?.price {
-                feeComparison(p.total, fee: fee)
+            if p.hasEstimate, selection.isCycle, let fee = meter.plan?.price {
+                feeComparison(p, fee: fee)
             } else if selection == .rolling, meter.plan != nil,
                       let detail = rollingDetail(p, comparedTo: periods[MenuPeriod.current.rawValue]) {
                 Text(detail).font(.callout.weight(.medium)).foregroundStyle(accent)
@@ -761,9 +802,13 @@ struct Panel: View {
                 HStack {
                     Text("Models and pricing").fontWeight(.medium)
                     Spacer()
-                    let unit = p.requests == 1 ? " request" : " requests"
-                    Text(compactCount(p.requests) + unit).font(.callout).foregroundStyle(.secondary)
-                        .fullValue(p.requests.formatted() + unit)
+                    if !p.available && p.history != nil {
+                        Text("Estimate details").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        let unit = p.requests == 1 ? " request" : " requests"
+                        Text(compactCount(p.requests) + unit).font(.callout).foregroundStyle(.secondary)
+                            .fullValue(p.requests.formatted() + unit)
+                    }
                     Image(systemName: "chevron.right").font(.caption)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)

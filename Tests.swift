@@ -192,6 +192,7 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         try comparisonTests()
         try chatExportTests(dir)
         try testActivity()
+        try testHistoryEstimate()
         try testPairing()
         try testHermes(dir)
         try testSyncData(dir)

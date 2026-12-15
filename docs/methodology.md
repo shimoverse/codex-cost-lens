@@ -1,18 +1,31 @@
 # How Cost Lens estimates API cost
 
-**The estimate asks what the recorded requests would cost at published API prices.** It uses Fast when confirmed and Standard otherwise. The answer depends on which records are available. It cannot tell you what OpenAI spent, predict your invoice, or measure the full value of a ChatGPT subscription.
+**Cost Lens estimates what your usage might cost at API rates.** It prices recorded requests at Fast when confirmed and Standard otherwise. **≈** marks a total that also includes estimated account history. This comparison cannot predict your invoice or measure the full value of a ChatGPT subscription.
 
-[OpenAI rates](https://developers.openai.com/api/docs/pricing) · [Latest rate checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) · [Calculation](../Meter.swift) · [Reproducible tests](../PricingTests.swift)
+[OpenAI rates](https://developers.openai.com/api/docs/pricing) · [Latest rate checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) · [Recorded pricing](../Meter.swift) · [History calculation](../HistoryEstimate.swift)
 
 ## Check your own estimate
 
-Choose a period, then open **Models and pricing → By model**. For periods longer than one day, **active days** counts dates with at least one priced request. Each card groups requests by model and context tier and shows the token counts, rates per million tokens and costs. Cache rows appear only when used. Hover over a value for more precision. Both screenshots use sample data.
+Choose a period and open **Models and pricing** for the split between recorded requests and any estimate from account history. **By model** groups recorded requests by model and context tier. Each card shows token counts, rates per million tokens and costs. **Active days** counts dates with at least one priced request. Hover over a value for more precision. Screenshots use sample data.
 
 <p align="center"><img src="pricing.png" width="368" alt="Sample receipt showing active days, request count and prices for regular input, cache reads and output"></p>
 
+## Account history
+
+With weekly checks on, Cost Lens compares OpenAI’s daily token totals with the requests on your Macs. For completed days, it can estimate the cost of additional tokens. **Today** uses recorded requests only.
+
+1. **Find your recent rate.** Cost Lens looks at the last 30 completed days in your billing time zone. It uses supported requests for the same ChatGPT account and workspace on dates with a positive account token total. It needs at least 100 requests and 1M tokens across at least three such dates. Hermes requests are excluded from this rate. If the sample is too small, only recorded costs appear.
+2. **Calculate cost per million tokens.** Divide the total cost of those requests by their total input plus output tokens, then multiply by 1M. Input already includes cached tokens. Output already includes reasoning.
+3. **Find additional tokens.** Match the daily report against recorded input and output tokens, including Hermes, on the same date first. To allow for different midnight boundaries, Cost Lens can adjust matches across neighboring dates. Each recorded token counts once.
+4. **Estimate the remaining cost.** Multiply the remaining positive token count in the selected period by your rate per million and divide by 1M. Add this amount to the recorded cost. Request counts, model and effort breakdowns, and **Compare API costs → Recorded work** still use recorded requests only.
+
+For example, if 200 supported requests over five qualifying days cost $12 for 4M tokens, your rate is $3 per million. If an earlier day has 2M reported tokens and 500K are already accounted for, the remaining 1.5M add about **$4.50**. If another Mac contributes more records, Cost Lens recalculates the remaining portion.
+
+The daily report doesn’t say which models ran or how much input was cached. If your earlier work differed from your recent work, the estimate can be high or low. A new report, corrected counts or a change in your recent rate can change earlier estimates. Each Mac calculates this locally. Daily account totals and history estimates stay on that Mac.
+
 ## What does higher effort cost?
 
-Choose **By effort** to see where your estimate went. For each level, Cost Lens adds up the full prices of its requests and divides by the request count to show an average. Both views use the same requests and the same total.
+Choose **By effort** to see how recorded costs break down. For each level, Cost Lens adds up the full prices of its requests and divides by the request count to show an average. Both views use the same recorded requests.
 
 <p align="center"><img src="effort.png" width="368" alt="Sample effort groups with full cost, request count, average and included reasoning cost"></p>
 
@@ -70,15 +83,15 @@ In the example above, Fast costs $0.1328 instead of $0.0664. Add two comparable 
 | --- | --- | --- |
 | Published rates | The weekly check compares 8 rates per model for each speed against [OpenAI’s tables](https://developers.openai.com/api/docs/pricing.md), plus search, live voice and image output. | A release keeps its bundled prices until updated. Historical periods use the same table. |
 | Calculation | Tests cover independent examples, all supported effort settings, missing details, repeat counters, cache arithmetic, long requests and rounding. | An API client might send different context, get different cache hits or make more calls. |
-| Coverage | **Account activity** shows the daily totals OpenAI reports. These stay separate from the estimated cost. | OpenAI can omit days, use different day boundaries or count different products. |
+| Coverage | **Account activity** shows the reported daily totals. **Models and pricing** identifies the amount estimated from that history. | OpenAI can omit days, use different day boundaries or count different products. |
 
 **Assumptions.** The calculation assumes 30-minute retention for reported cache writes. Missing write counts are treated as zero. Different retention, unreported speeds, other service tiers, tools, media charges, automatic reviews and taxes can change actual costs.
 
-**Missing records.** Unsupported models, invalid token counts or incomplete sessions can leave gaps. Cost Lens prices only recorded requests, including when a cumulative counter jumps. When checks are off, local estimates can include multiple accounts sharing the same session folders. Online and synced estimates require matching identities for Codex sessions.
+**Missing records.** A jump in a cumulative counter never creates a request. Unsupported models, invalid counts or incomplete sessions can affect the result. Turning off checks removes account history and can include multiple accounts sharing the same local session folders. Online and synced estimates require matching identities for Codex sessions.
 
 ## Verify it independently
 
-Run the first command with Python 3 and curl to check the rates. The second uses the [Mac build prerequisites](../README.md#build-from-source) and synthetic records. Neither command needs a ChatGPT login or a paid API request.
+Run the first command with Python 3 and curl to check the rates. The second uses the [Mac build prerequisites](../README.md#build-from-source) and synthetic records to test [request pricing](../PricingTests.swift) and [account history](../HistoryEstimateTests.swift). Neither command needs a ChatGPT login or a paid API request.
 
 ```sh
 python3 tests/check_prices.py

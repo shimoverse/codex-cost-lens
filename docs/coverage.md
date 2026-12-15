@@ -1,6 +1,6 @@
 # What Cost Lens counts
 
-**Weekly allowance** tells you how much of a limit your account has left. **API estimate** prices detailed records using published token rates. **Account activity** shows the daily token totals OpenAI reports. There’s no fixed conversion from the weekly percentage to dollars.
+**Weekly allowance** tells you how much of a limit your account has left. **API estimate** prices detailed records and can estimate additional tokens from **Account activity** for past days. There’s no fixed conversion from the weekly percentage to dollars.
 
 ## Phone and browser
 
@@ -8,10 +8,10 @@ You need [Cost Lens on a Mac](setup.md) to use the menu bar. You can check your 
 
 | Where you work | Can the weekly percentage change? | Is it included in the estimate? |
 | --- | --- | --- |
-| ChatGPT on iPhone, Android, web or desktop | Yes, when the activity draws on the same shared allowance. | Only steps with supported local records, such as a handoff to Codex. Ordinary chats generally lack the details needed for pricing. |
+| ChatGPT on iPhone, Android, web or desktop | Yes, when the activity draws on the same shared allowance. | A handoff to Codex can produce a priced record. Account history can include reported tokens but can’t identify a particular chat or device. |
 | Codex or ChatGPT Work on this Mac | Yes, for work billed to that allowance. | Yes, for supported local records. |
 | Another Mac using the same account | Yes, even without sync. | [Connect the Macs](sync.md) to include matching local records. |
-| A task that runs entirely in the cloud | Yes, if it uses the allowance. | No, unless a supported local record becomes available. |
+| A task that runs entirely in the cloud | Yes, if it uses the allowance. | Only if a supported record arrives or its tokens appear in eligible account history. |
 | Direct Hermes requests | Yes, if routed through the same subscription. | New supported requests with the [optional plug-in](../hermes/README.md). |
 
 [OpenAI’s shared usage guide](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) explains which activities count on eligible plans. For example, advanced reasoning, Voice or image generation can draw down a shared allowance. Instant text chats are excluded. Your plan and workspace determine which limits apply.
@@ -28,13 +28,13 @@ With online checks enabled, select a period and open **Account activity**. **Thr
 
 - **Daily tokens** come from the [Codex account activity report](https://learn.chatgpt.com/docs/app-server). The app checks about every 15 minutes when running and awake, and on manual refresh. It catches up at the next successful check without needing another device nearby. Cost Lens keeps up to 135 days of reported totals on this Mac. Corrections replace the previous value for that date, even when it changes to zero. The report can lag and some accounts omit dates. The account check time and the latest reported day can differ.
 - **Short numbers** use K for thousands, M for millions and B for billions. Hover over a daily count or total to see its full value.
-- **Account activity** stays separate from the API estimate. The daily report doesn’t identify individual conversations or tell you what they cost.
+- **Account history** can contribute to the API estimate automatically. On completed days, Cost Lens checks for tokens beyond your recorded requests and estimates their cost using your recent average. This requires [enough matching records](methodology.md#account-history). The daily report can’t identify individual conversations or their prices.
 
 ## Compare API costs
 
 Choose **This cycle**, **Today** or another period, then **Compare API costs**. Try different quantities in the comparison panel. Your changes stay out of the tracked estimate. **Reset** restores the selected tab. Choosing **Back** or closing the panel discards your inputs.
 
-- **Recorded work** compares the same token counts at Standard and Fast. The tracked total uses Fast only for confirmed deliveries. The search field starts with unique completed hosted searches in supported records. Page opens, in-page finds and links are excluded. Edit the count to model a different number of calls.
+- **Recorded work** compares the same token counts at Standard and Fast. It excludes the estimated account history portion, so the comparison can be lower than the main estimate. The search field starts with unique completed hosted searches in supported records. Page opens, in-page finds and links are excluded. Edit the count to model a different number of calls.
 - **Extras** adds the same optional fees to either speed. Enter active GPT-Live-1.1 minutes for the connection cost. A task launched by voice can use additional tokens. Image output uses billable GPT-Image-2.6 tokens. The app can show completed generation counts but a count alone cannot establish output tokens. Photo uploads and images found on the web are different. See [rates and assumptions](methodology.md#speed-and-extras).
 - **Chat text** estimates only the visible prompts and replies at the selected model’s short-context prices. Pick **Price as** and enter token counts or open an export. Text estimates and recorded work can overlap, so keep the two separate.
 
@@ -48,11 +48,12 @@ Cost Lens follows the selected conversation branch and counts dated user and ass
 
 ## API estimates
 
-Cost Lens scans supported session files about once a minute while running. It can include existing local history. Select **Models and pricing** to see which models contributed to a period.
+Cost Lens scans supported session files about once a minute while running. **≈** means the total includes an estimate from account history. Select **Models and pricing** to see the split. New records or corrections can raise or lower the estimate for a past period.
 
 - **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day). The estimate shows the dates from renewal through the latest scan and compares that usage against the full monthly fee. **Edit plan** shows the full cycle and next renewal. **Past cycles** lists the previous three cycles. Each comparison uses your currently saved fee.
-- **Last 30 days** means today plus the previous 29 calendar days. It moves daily even if the subscription renews mid-month. With a saved plan, the line below the estimate shows how much comes from before renewal. On the 31st day of a cycle it shows what dropped out instead. Similar amounts can mean that few priced requests fall outside the shared dates. Account token totals alone cannot supply missing request prices. **Today** starts at midnight. These two views omit the monthly fee comparison. Paired Macs use the primary’s billing time zone.
-- **No estimate for these dates** or a dash beside a past cycle means Cost Lens found no priced requests in that period.
+- **Last 30 days** includes today and the previous 29 days. With a saved plan, the difference from **This cycle** comes from the dates that only one period includes. On day 31 of a cycle, the first day of that cycle drops out of the rolling window.
+- **Today** starts at midnight and uses recorded requests only. Paired Macs use the primary’s billing time zone.
+- **No estimate for these dates** or a dash beside a past cycle means there were no priced requests or eligible history estimates for those dates.
 
 <p align="center"><img src="rolling.png" width="368" alt="Cost Lens without a saved plan, showing the weekly balance and the last 30 days of estimated costs"></p>
 
@@ -68,7 +69,7 @@ Cost Lens reads recent `rollout-*.jsonl` and `rollout-*.jsonl.zst` files in `~/.
 
 The [rate table](../Meter.swift) uses a December 14, 2026 snapshot of [OpenAI Standard and Fast pricing](https://developers.openai.com/api/docs/pricing). The same rates apply to earlier records. A different API client might send more context or reuse fewer cached tokens. [See the calculation, a worked example and the weekly rate check](methodology.md).
 
-The estimate prices uncached input, cached input and output separately. Reported cache writes carry a 25% input premium. Output includes reasoning. For requests over 272,000 input tokens the calculation doubles input and cache rates and multiplies output rates by 1.5. It excludes unsupported models, built-in auto-review, extra tools and taxes. Unknown or conflicting speed information uses Standard.
+For recorded requests, Cost Lens prices uncached input, cached input and output separately. Reported cache writes carry a 25% input premium. Output includes reasoning. For requests over 272,000 input tokens the calculation doubles input and cache rates and multiplies output rates by 1.5. It excludes unsupported models, built-in auto-review, extra tools and taxes. Unknown or conflicting speed information uses Standard.
 
 ## Resets
 
@@ -83,7 +84,7 @@ The estimate prices uncached input, cached input and output separately. Reported
 
 ### What sync shares
 
-Both methods share the plan (renewal day and monthly fee), billing time zone, device identifiers and usage details. Records include hashed request identifiers, times, model, source, token counts and, when available, speed, effort and reasoning tokens. Tool records include a hashed identifier, time and category. Original logs, chats, search terms, images, audio, chat exports, comparison inputs, paths, invoice files, daily account totals and Codex credentials are excluded. [Hermes records](../hermes/README.md#privacy-and-removal) have a separate sharing switch on each Mac.
+Both methods share the plan (renewal day and monthly fee), billing time zone, device identifiers and usage details. Records include hashed request identifiers, times, model, source, token counts and, when available, speed, effort and reasoning tokens. Tool records include a hashed identifier, time and category. Daily account totals and estimates derived from them stay on each Mac. Sync excludes original logs, chats, search terms, images, audio, chat exports, comparison inputs, paths, invoice files and Codex credentials. [Hermes records](../hermes/README.md#privacy-and-removal) have a separate sharing switch on each Mac.
 
 - **Code pairing** sends records directly between trusted Macs. Pairing uses Bonjour discovery and local TCP. Discovery advertises a random device identifier. A short-lived code establishes a per-device secret with [SPAKE2](https://www.rfc-editor.org/rfc/rfc9382.html). Reconnects use fresh challenges and AES-GCM. Pairing secrets and saved contributions live under `~/Library/Application Support/Cost Lens/Local Sync` in the official app and `~/Library/Application Support/Cost Lens Community/Local Sync` in the default source build. Other processes running as the same macOS user can access them.
 - **Google sync** uses Google sign-in and Firebase Authentication, which process your identity and email address. Cost Lens stores the session in the Mac’s Keychain. Cloud Firestore stores shared records under the Firebase user ID and a hash of the Codex user and workspace. Each Mac contributes up to 135 days of qualifying local records. The 135-day window limits what the app reads. It doesn’t guarantee when older cloud data is erased. Signing out leaves the cloud copy in place. [Delete synced data](sync.md#disconnect-a-mac) removes the shared plan and usage for that workspace. A marker remains to prevent stale uploads. Local files and other Macs’ earlier copies can remain.

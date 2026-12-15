@@ -1,6 +1,6 @@
 # Combine usage from your Macs
 
-Keep one estimate across up to six Macs, even with different Apple Accounts. [Install Cost Lens](setup.md) on each Mac, sign in to Codex with **the same ChatGPT account and workspace** and enable weekly checks. Each Mac checks the balance independently. Cost Lens never adds percentages together.
+Combine recorded usage across up to six Macs, even with different Apple Accounts. [Install Cost Lens](setup.md) on each Mac, sign in to Codex with **the same ChatGPT account and workspace** and enable weekly checks. Each Mac checks the balance independently. Cost Lens never adds percentages together.
 
 | Choose | How updates work | Where the shared records go |
 | --- | --- | --- |
@@ -51,7 +51,8 @@ For each additional Mac, open the Mac count on the primary and choose **Show cod
 ## What to expect
 
 - With code pairing, linked Macs check in about once a minute while awake. The primary distributes the latest contribution from each Mac over the local network.
-- Use version 0.9.0 or later on all participating Macs for confirmed Fast and detected search and image counts. Older versions can still share the underlying token records. Each Mac checks account totals independently. Daily account totals, optional chat exports and comparison inputs never travel between Macs.
+- Use version 0.10.0 or later for [account history estimates](methodology.md#account-history). Each Mac calculates its own estimate after combining recorded requests. Totals can differ if one Mac has newer or more complete daily reports. Daily account totals, estimates, optional chat exports and comparison inputs never travel between Macs.
+- Use version 0.9.0 or later on all participating Macs for confirmed Fast and detected search and image counts. Older versions can still share the underlying token records.
 - Update each Mac to version 0.7.0 or later for **Models and pricing → By effort**. Existing pairings keep working. Older Macs still contribute priced usage, grouped under **Other** when effort is missing. An update can recover details from existing Codex records on that Mac.
 - A matching request identifier counts once. Only supported records with matching account and workspace information qualify for Codex sync. An estimate can shrink after pairing if local files mix accounts or lack ownership details. [How records are selected](coverage.md#api-estimates).
 - Away from the network, the last known contributions can stay visible with their age. When Cost Lens can’t verify the account, it pauses sync and hides account-specific records. Return to the original sign-in and network for updates.

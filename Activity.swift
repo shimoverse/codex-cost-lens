@@ -71,7 +71,7 @@ struct AccountActivity: Codable {
         return Self(scope: scope, totals: retained, checked: checked)
     }
 
-    // Account totals are an independent readout. They never enter the cost ledger.
+    // Only the history estimate uses these totals. They never become recorded requests.
     func summary(period: Period, through now: Date, activeScope: String) -> Summary? {
         guard activeScope == scope else { return nil }
         let calendar = period.calendar
@@ -86,7 +86,7 @@ struct AccountActivity: Codable {
                 rows.append(Day(date: day, tokens: tokens))
             }
             guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
-            day = next
+            day = calendar.startOfDay(for: next)
         }
         guard !rows.isEmpty else { return nil }
         return Summary(total: total, days: rows.reversed())

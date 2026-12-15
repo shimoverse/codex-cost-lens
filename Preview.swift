@@ -108,7 +108,7 @@ import AppKit
         let meter = Meter(start: false)
         let calendar = Calendar.billing
         let now = calendar.date(from: DateComponents(year: 2026, month: 6, day: 7, hour: 14, minute: 20))!
-        let events = (0...102).map { j -> Event in
+        var events = (0...102).map { j -> Event in
             let input = j < 21 ? [135000,180000,180000,234000][j % 4] : 180000
             let counts = Counts(input_tokens: input, cached_input_tokens: 72500, cache_write_input_tokens: 0,
                                 output_tokens: 600, total_tokens: input + 600)
@@ -117,13 +117,21 @@ import AppKit
                   effort: [.medium, .high, .high, .xhigh][j % 4],
                   reasoningTokens: [125, 275, 300, 460][j % 4])
         }
+        for i in 0..<100 {
+            let day = calendar.date(byAdding: .day, value: -(i % 20 + 2), to: now)!
+            let counts = Counts(input_tokens: 18000, cached_input_tokens: 14500, cache_write_input_tokens: 0,
+                                output_tokens: 400, total_tokens: 18400)
+            events.append(Event(date: day.addingTimeInterval(-Double(i + 1)), model: "gpt-6.3-astra",
+                                counts: counts, cumulative: (i + 1) * 18400, owner: "example",
+                                effort: .medium, reasoningTokens: 220))
+        }
         meter.snapshot = Snapshot(events: events, files: 1, date: now)
-        meter.rebuild()
+        meter.rebuild(at: now)
         meter.plan = Plan(day: 18, price: 20)
         meter.online = true
         meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 35, recorded: now, resets: now.addingTimeInterval(259200)),
                                       available: 2, nextExpiry: now.addingTimeInterval(864000), scope: nil, syncID: "example")
-        let buckets = (0...18).map { offset -> [String: Any] in
+        let buckets = (0...27).map { offset -> [String: Any] in
             let date = calendar.date(byAdding: .day, value: -offset-2, to: now)!
             let parts = calendar.dateComponents([.year, .month, .day], from: date)
             let label = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
@@ -132,7 +140,13 @@ import AppKit
         }
         let accountData = try JSONSerialization.data(withJSONObject: ["dailyUsageBuckets": buckets])
         meter.activity = try AccountActivity(accountData, scope: "example", checked: now)
-        meter.rebuild()
+        meter.rebuild(at: now)
+        let estimated = meter.periods[0].estimateTotal
+        precondition(estimated > meter.periods[0].total && meter.periods[5].history == nil)
+        meter.rebuild(at: now.addingTimeInterval(301))
+        precondition(meter.periods.allSatisfy { $0.history == nil })
+        meter.rebuild(at: now)
+        precondition(meter.periods[0].estimateTotal == estimated)
         try render(Panel(meter: meter, navigation: PanelRouter()), "panel")
         try render(Panel(meter: meter, navigation: PanelRouter()), "panel-dark", dark: true)
         try render(Setup(meter: meter, close: {}), "edit-plan")
@@ -149,6 +163,14 @@ import AppKit
         try render(Panel(meter: meter, navigation: PanelRouter(.activity)), "activity")
         try render(Panel(meter: meter, navigation: PanelRouter(.pricing)), "pricing")
         try render(Panel(meter: meter, navigation: PanelRouter(.pricing), byEffort: true), "effort")
+        let fullSnapshot = meter.snapshot
+        let cutoff = meter.periods[0].from
+        meter.snapshot?.events.removeAll { $0.date < cutoff }
+        meter.rebuild(at: now)
+        precondition(meter.periods[1].history != nil && !meter.periods[1].available)
+        try render(Panel(meter: meter, navigation: PanelRouter(.pricing, selected: .previous)), "history-only")
+        meter.snapshot = fullSnapshot
+        meter.rebuild(at: now)
         let quota = meter.quota(at: now)
         let label = MenuQuotaLabel(quota: quota).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 30)
         try render(HStack(spacing: 0) {
@@ -160,10 +182,10 @@ import AppKit
         precondition(meter.visibleActivity(at: now.addingTimeInterval(300)) == nil)
         let plan = meter.plan
         meter.plan = nil
-        meter.rebuild()
+        meter.rebuild(at: now)
         try render(Panel(meter: meter, navigation: PanelRouter()), "rolling")
         meter.plan = plan
-        meter.rebuild()
+        meter.rebuild(at: now)
         meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 100, recorded: now,
             resets: now.addingTimeInterval(3600)), available: 0, nextExpiry: nil, scope: nil, syncID: "example")
         precondition(meter.quota(at: now).title == "0%")
@@ -173,17 +195,19 @@ import AppKit
         precondition(estimate > 0 && quota.title == "65%")
         meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 50, recorded: now,
             resets: now.addingTimeInterval(259200)), available: nil, nextExpiry: nil, scope: nil, syncID: "another")
-        meter.rebuild()
+        meter.rebuild(at: now)
         precondition(meter.visibleActivity(at: now) == nil)
-        precondition(meter.quota(at: now).title == "50%" && meter.periods[0].total == estimate)
+        precondition(meter.quota(at: now).title == "50%" && meter.periods[0].estimateTotal == estimate)
         meter.snapshot = Snapshot(date: now)
-        meter.rebuild()
+        meter.rebuild(at: now)
         precondition(meter.quota(at: now).title == "50%" && !meter.periods[0].available)
         try render(Panel(meter: meter, navigation: PanelRouter()), "no-estimate")
         meter.account = nil
         meter.readFailed = true
         try render(Panel(meter: meter, navigation: PanelRouter()), "unavailable")
         meter.online = false
+        meter.rebuild(at: now)
+        precondition(meter.periods.allSatisfy { $0.history == nil })
         meter.snapshot?.weekly = WeeklyUsage(used: 70, recorded: now, resets: now.addingTimeInterval(3600))
         try render(Panel(meter: meter, navigation: PanelRouter()), "offline")
         print("PASS • sample screens and independent account balance and local estimates")

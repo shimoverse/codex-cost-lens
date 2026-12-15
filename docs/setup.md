@@ -9,7 +9,7 @@ Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and ma
 | If you want… | You’ll need… |
 | --- | --- |
 | Weekly balance and reset time | A local Codex installation signed in with ChatGPT and an account reporting a weekly limit. A browser login alone won’t connect Cost Lens. |
-| Estimated API costs | Supported Codex or ChatGPT Work records on this Mac, [connected Macs](sync.md) or the [optional Hermes plug-in](../hermes/README.md). Online checks are optional for local estimates. |
+| Estimated API costs | Supported Codex or ChatGPT Work records on this Mac, [connected Macs](sync.md) or the [optional Hermes plug-in](../hermes/README.md). Leave weekly checks on to include eligible [account history](methodology.md#account-history). |
 | A subscription comparison | Your monthly renewal day and fee in USD. You can add these later. |
 
 **Do I need the ChatGPT desktop app?** Cost Lens itself is a Mac app. For online checks, it looks for Codex inside ChatGPT for Mac, then Codex for Mac, then the standalone [Codex CLI](https://developers.openai.com/codex/cli/). If you’re starting fresh, [download ChatGPT for Mac](https://learn.chatgpt.com/docs/app), install it in Applications, open it and sign in with your ChatGPT account. If you already use a supported Codex client, you can keep it. [What counts on web and mobile](coverage.md#phone-and-browser).
@@ -67,7 +67,9 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 Click the bubble to see **Weekly allowance**, the next reset and available saved resets. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
 
-Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Select one to see its details. Open **Models and pricing** for [active days, token counts and rates](methodology.md).
+Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates.
+
+**What does ≈ mean?** Cost Lens estimated part of the total from daily account tokens for past days. Open **Models and pricing** to see how much came from recorded requests and how much came from [account history](methodology.md#account-history). **Today** always uses recorded requests only.
 
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, subscription comparison, weekly reading, saved resets, refresh arrow and Quit button"></p>
 
@@ -83,6 +85,7 @@ Choose **Compare API costs** to [try Fast, web search, voice, image output or a 
 | `…` or `—` beside the bubble | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
 | A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and hover over the percentage to check the time. **Last local record** is historical. |
 | No estimate for these dates | Check the dates and refresh. With weekly checks on, verify the Codex sign-in and workspace. An unavailable account can temporarily hide local Codex records even when Hermes records appear. [Check coverage and missing records](coverage.md#api-estimates). |
+| **This cycle** and **Last 30 days** look similar | Compare the start dates. Only the extra days change the difference. Check **Account activity** for those dates and **Models and pricing** for any estimated history. |
 | **Save plan** is unavailable | Choose a renewal day and enter a positive USD amount with up to two decimal places. For a linked Mac, edit the plan on the primary Mac. |
 | No account activity for today | Leave weekly checks on, switch to **Last 30 days** and click the refresh arrow. OpenAI can omit dates or the entire daily report. The live balance works independently. |
 | A second Mac or Hermes is missing | [Check both Macs](sync.md#troubleshooting) or [verify a new Hermes request](../hermes/README.md#check-it-worked). |

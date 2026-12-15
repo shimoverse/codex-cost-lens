@@ -413,7 +413,11 @@ struct Period: Identifiable {
     var bills = [String:TokenBill]()
     var efforts = [ReasoningEffort:EffortUsage]()
     var active=Set<Date>(), models=[String:Double]()
+    // Recorded-only fields remain the source for model, effort and Fast comparisons.
     var available:Bool {requests>0}
+    var history: HistoryEstimate?
+    var estimateTotal: Double { total + (history?.cost ?? 0) }
+    var hasEstimate: Bool { available || history != nil }
     mutating func add(_ event:Event, calendar:Calendar) {
         guard event.date >= from && event.date < to else{return}
         guard let standard = event.counts.bill(event.model) else {unknown+=1;return}

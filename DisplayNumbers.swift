@@ -19,15 +19,32 @@ func range(_ p: Period) -> String {
 // Both summaries come from one snapshot and end today. Show what the
 // non-overlapping days contributed before rounding the two headline prices.
 func rollingDetail(_ rolling: Period, comparedTo cycle: Period) -> String? {
-    guard rolling.available, rolling.to == cycle.to else { return nil }
+    guard rolling.hasEstimate, rolling.to == cycle.to else { return nil }
     if rolling.from == cycle.from { return "Same dates as this cycle" }
-    if rolling.requests == cycle.requests { return "Same priced requests as this cycle" }
-    let difference = usd(abs(rolling.total - cycle.total))
+    let modeled = rolling.history?.tokens != cycle.history?.tokens
+    if !modeled && rolling.requests == cycle.requests { return "Same priced requests as this cycle" }
+    let difference = estimateUSD(abs(rolling.estimateTotal - cycle.estimateTotal), modeled: modeled)
     if rolling.from < cycle.from {
         return "Includes " + difference + " before " + stamp(cycle.from, calendar: cycle.calendar)
     }
     // On day 31 the rolling range excludes the first day of the cycle.
     return "Excludes " + difference + " from " + stamp(cycle.from, calendar: cycle.calendar)
+}
+
+func estimateUSD(_ amount: Double, modeled: Bool) -> String {
+    modeled ? "≈" + usd(amount, whole: amount >= 10) : usd(amount)
+}
+
+extension Period {
+    var estimateLabel: String {
+        hasEstimate ? estimateUSD(estimateTotal, modeled: history != nil) : "—"
+    }
+
+    var estimateDescription: String {
+        guard hasEstimate else { return "No estimate" }
+        guard let history else { return exactUSD(total, detailed: true) }
+        return "About " + exactUSD(estimateTotal) + " including about " + exactUSD(history.cost) + " from account history"
+    }
 }
 
 func compactCount(_ value: Double) -> String {

@@ -190,7 +190,9 @@ struct ComparisonView: View {
                     extras
                 }.padding(.horizontal, 3).padding(.vertical, 4)
             }.frame(height: 318).scrollBounceBehavior(.basedOnSize).id(chat)
-            Text("Your tracked estimate stays the same as you compare.")
+            Text(!chat && period.history != nil
+                 ? "Recorded requests only. Account history estimates stay separate."
+                 : "Your tracked estimate stays the same as you compare.")
                 .font(.caption).foregroundStyle(.secondary)
         }.fixedSize(horizontal: false, vertical: true)
     }
