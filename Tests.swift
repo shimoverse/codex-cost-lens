@@ -203,8 +203,9 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         if let reading=base.weekly {assert(!reading.valid(at:reading.resets))}
         let w=base.windows(1)
         assert(w[0].requests==2 && w[0].unknown==1)
-        let astra = (700.0 * 8 + 300.0 * 0.40 + 100.0 * 40) / 1e6
-        let sol = (700.0 * 2 + 300.0 * 0.10 + 100.0 * 10) / 1e6
+        // Each fixture has 700 regular, 300 cached and 100 output tokens.
+        let astra: Double = 0.00972  // (5600 + 120 + 4000) / 1M
+        let sol: Double = 0.00243    // (1400 + 30 + 1000) / 1M
         assert(abs(w[0].total - (astra + sol)) < 1e-9, "Cached input or output double counted")
         assert(s.scan(root:dir).events==base.events)
         let nextFile=dir.appendingPathComponent("next")
