@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Firebase authenticates the owner. The workspace digest partitions their
+    // records; a workspace key alone never grants access.
+    function owner(uid, space) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && space.matches('[a-f0-9]{64}');
+    }
+    function validRoot(d) {
+      return d.generation is string
+        && d.generation.matches('[A-F0-9]{8}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{12}')
+        && ((d.status == 'active'
+          && d.keys().hasOnly(['generation', 'status', 'payload'])
+          && d.payload is bytes && d.payload.size() > 0 && d.payload.size() <= 196608)
+          || (d.status in ['deleting', 'deleted']
+          && d.keys().hasOnly(['generation', 'status'])));
+    }
+    function transition(before, after) {
+      return (before.generation == after.generation
+          && ((before.status == 'active' && after.status in ['active', 'deleting'])
+            || (before.status == 'deleting' && after.status == 'deleted')))
+        || (before.status == 'deleted' && after.status == 'active'
+          && before.generation != after.generation);
+    }
+    match /users/{uid}/spaces/{space} {
+      allow get: if owner(uid, space);
+      allow create: if owner(uid, space) && validRoot(request.resource.data)
+        && request.resource.data.status in ['active', 'deleting'];
+      allow update: if owner(uid, space) && validRoot(request.resource.data)
+        && transition(resource.data, request.resource.data);
+      // Retain a data-free tombstone to stop dormant Macs from restoring a deleted copy.
+      match /parts/{part} {
+        function live(generation) {
+          let root = getAfter(/databases/$(database)/documents/users/$(uid)/spaces/$(space)).data;
+          return root.status == 'active' && root.generation == generation;
+        }
+        allow get, list, delete: if owner(uid, space);
+        allow create: if owner(uid, space) && part.matches('[a-f0-9]{64}')
+          && request.resource.data.keys().hasOnly(['generation', 'payload'])
+          && request.resource.data.payload is bytes
+          && request.resource.data.payload.size() > 0 && request.resource.data.payload.size() <= 393216
+          && live(request.resource.data.generation);
+        // Parts are immutable. A changed day gets a new content hash.
+      }
+    }
+  }
+}
