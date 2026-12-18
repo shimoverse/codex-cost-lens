@@ -78,7 +78,7 @@ actor CloudStore {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    private func makeLocal(_ snapshot: Snapshot, includeHermes: Bool) throws -> Local {
+    private func makeLocal(_ snapshot: Snapshot, includeHermes: Bool, includeOpenClaw: Bool) throws -> Local {
         let now = Date()
         let floor = now.addingTimeInterval(-135 * 86400)
         guard snapshot.date <= now.addingTimeInterval(300) else { throw Failure.invalid }
@@ -94,6 +94,24 @@ actor CloudStore {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         var ids = [String](), payloads = [String: Data](), batches = [SyncBatch]()
         var total = 0
+        func append(_ batch: SyncBatch) throws {
+            let data = try encoder.encode(batch)
+            total += data.count
+            guard ids.count < 226, data.count <= 393216, total <= 17 * 1024 * 1024 else { throw Failure.tooLarge }
+            let id = Self.hash(data)
+            ids.append(id)
+            payloads[id] = data
+            batches.append(batch)
+        }
+        // A single, independently replaceable part works even on days with no
+        // local Codex events. Keep its timestamp stable across identical scans.
+        if includeOpenClaw {
+            let reports = snapshot.openClaw.filter { $0.date >= floor && $0.date <= snapshot.date }
+            if let latest = reports.map(\.date).max() {
+                let input = Snapshot(date: latest, openClaw: reports)
+                try append(SyncBatch(input, device: device, scope: scope, includeHermes: false, includeOpenClaw: true))
+            }
+        }
         // Stable UTC buckets keep older days byte-identical as new work arrives.
         // Split busy days by record count, well below Firestore's 1 MiB cap.
         for day in days.keys.sorted() {
@@ -112,13 +130,7 @@ actor CloudStore {
                 let input = Snapshot(events: events, date: date, tools: tools)
                 let batch = try SyncBatch(input, device: device, scope: scope, includeHermes: includeHermes)
                 if batch.bytes?.isEmpty == true && batch.actions == nil { continue }
-                let data = try encoder.encode(batch)
-                total += data.count
-                guard ids.count < 226, data.count <= 393216, total <= 17 * 1024 * 1024 else { throw Failure.tooLarge }
-                let id = Self.hash(data)
-                ids.append(id)
-                payloads[id] = data
-                batches.append(batch)
+                try append(batch)
             }
         }
         return Local(source: Source(device: device, captured: snapshot.date, parts: ids),
@@ -141,12 +153,13 @@ actor CloudStore {
     }
 
     func sync(token: String, local: Snapshot, plan: Plan?, zone: String, editPlan: Bool = false,
-              includeHermes: Bool = false, restartAfterDelete: Bool = false) async throws -> Result {
+              includeHermes: Bool = false, includeOpenClaw: Bool = false,
+              restartAfterDelete: Bool = false) async throws -> Result {
         guard !busy else { throw Failure.conflict }
         busy = true
         defer { busy = false }
         let db = try connection(token)
-        let own = try makeLocal(local, includeHermes: includeHermes)
+        let own = try makeLocal(local, includeHermes: includeHermes, includeOpenClaw: includeOpenClaw)
         var expectedGeneration = generation
         for attempt in 0...2 {
             do {
@@ -181,8 +194,13 @@ actor CloudStore {
                     let prior = state.sources[index]
                     if own.source.parts != prior.parts {
                         guard local.date >= prior.captured else { throw Failure.conflict }
-                        guard !(local.issues > 0 && own.source.parts.isEmpty && !prior.parts.isEmpty) else {
-                            throw Failure.unavailable
+                        // An incomplete Codex scan must not erase priced records
+                        // because a separate OpenClaw report happened to arrive.
+                        if local.issues > 0 && own.batches.allSatisfy({ $0.openClaw != nil }) && !prior.parts.isEmpty {
+                            guard prior.parts.count == 1,
+                                  let old = try await fetch([prior], generation: current, db: db).values.first,
+                                  old.openClaw != nil, old.bytes?.isEmpty == true, old.actions == nil
+                            else { throw Failure.unavailable }
                         }
                         state.sources[index] = own.source
                     }
@@ -199,7 +217,7 @@ actor CloudStore {
                 let peers = state.sources.filter { $0.device != device }
                 let received = try await fetch(peers, generation: current, db: db)
                 let remotes = peers.flatMap(\.parts).compactMap { received[$0] }
-                let merged = try SyncBatch.combined(own.batches + remotes, local: local, scope: scope)
+                let merged = try SyncBatch.combined(own.batches + remotes, local: local, scope: scope, device: device)
                 // Validate all existing contents before publishing this Mac's data.
                 if state != original || doc?.status != "active" {
                     try await publish(state, original: original, own: own, revision: doc?.revision,
@@ -240,6 +258,7 @@ actor CloudStore {
                 size += batch.details?.count ?? 0
                 size += batch.speeds?.count ?? 0
                 size += batch.actions?.count ?? 0
+                size += batch.openClawBytes
                 guard size <= 13 * 1024 * 1024 else { throw Failure.tooLarge }
                 loaded[id] = batch
             }

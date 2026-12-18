@@ -27,6 +27,21 @@ struct SyncBatch: Codable {
     private static let toolWidth = 41
     var speeds: Data?
     var actions: Data?
+    // Always send the small daily summary, independently of cached event
+    // bytes. An absent field (including from a legacy Mac) withdraws it.
+    var openClaw: [OpenClawDay]?
+    var openClawBytes: Int { (openClaw?.count ?? 0) * 128 }
+
+    private func validateOpenClaw() throws {
+        guard let days = openClaw else { return }
+        guard (1...136).contains(days.count),
+              Set(days.map(\.date)).count == days.count,
+              days.allSatisfy({ day in
+                  day.date <= captured && day.date >= captured.addingTimeInterval(-135 * 86400) &&
+                  day.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 60) == 0 && day.valid
+              }) else { throw SyncFailure.invalid }
+    }
+
     var cacheVersion: Data {
         let base = details.map { Data(SHA256.hash(data: version + $0)) } ?? version
         guard speeds != nil || actions != nil else { return base }
@@ -38,7 +53,8 @@ struct SyncBatch: Codable {
         return Data(hasher.finalize())
     }
 
-    init(_ snapshot: Snapshot, device: UUID, scope: String, includeHermes: Bool) throws {
+    init(_ snapshot: Snapshot, device: UUID, scope: String, includeHermes: Bool,
+         includeOpenClaw: Bool = false) throws {
         var buffer = Data()
         var extra = Data(), hasDetails = false
         var tiers = Data(), receipts = Data()
@@ -73,6 +89,11 @@ struct SyncBatch: Codable {
         captured = snapshot.date
         version = Data(SHA256.hash(data: buffer))
         bytes = buffer
+        if includeOpenClaw {
+            let floor = snapshot.date.addingTimeInterval(-135 * 86400)
+            let days = snapshot.openClaw.filter { $0.date >= floor }.sorted { $0.date < $1.date }
+            if !days.isEmpty { openClaw = days }
+        }
         // Preserve the full priced history even at the existing transfer limit.
         var space = Self.limit - buffer.count
         if tiers.contains(where: { $0 != 0 }) {
@@ -98,6 +119,8 @@ struct SyncBatch: Codable {
         }
         actions = receipts.isEmpty ? nil : receipts
         self.partial = partial
+        try validateOpenClaw()
+        guard openClawBytes <= space - receipts.count else { throw SyncFailure.oversized }
     }
 
     private static func hex(_ c: UInt8) -> Bool { (48...57).contains(c) || (97...102).contains(c) }
@@ -134,6 +157,8 @@ struct SyncBatch: Codable {
         payloadBytes += copy.details?.count ?? 0
         payloadBytes += copy.speeds?.count ?? 0
         payloadBytes += copy.actions?.count ?? 0
+        try copy.validateOpenClaw()
+        payloadBytes += copy.openClawBytes
         guard payloadBytes <= Self.limit else { throw SyncFailure.oversized }
         if let tiers = copy.speeds {
             guard tiers.count == data.count / Self.width,
@@ -201,13 +226,22 @@ struct SyncBatch: Codable {
     }
 
     // Rebuild from the latest snapshot of each origin. An offline source stays visible.
-    static func combined(_ batches: [Self], now: Date, weekly: WeeklyUsage?) throws -> Snapshot {
+    static func combined(_ batches: [Self], now: Date, weekly: WeeklyUsage?,
+                         localOpenClaw: (device: UUID, days: [OpenClawDay])? = nil) throws -> Snapshot {
         var seen = [String:Int]()
         var tools = [String:ToolEvent]()
         var conflicts = Set<String>()
         var snapshot = Snapshot(date: now, weekly: weekly)
         let floor = now.addingTimeInterval(-135 * 86400)
+        var reports = [UUID: [OpenClawDay]]()
         for batch in batches.sorted(by: { $0.device.uuidString < $1.device.uuidString }) {
+            if let days = batch.openClaw {
+                try batch.validateOpenClaw()
+                // One complete report per Mac, even when Google splits that
+                // Mac's requests into several parts.
+                guard reports[batch.device] == nil || reports[batch.device] == days else { throw SyncFailure.invalid }
+                reports[batch.device] = days
+            }
             if batch.partial { snapshot.issues += 1 }
             for action in try batch.tools() where action.date >= floor && action.date <= now {
                 if let prior = tools[action.identity], prior.kind != action.kind {
@@ -226,6 +260,12 @@ struct SyncBatch: Codable {
                 }
             }
         }
+        if let localOpenClaw { reports[localOpenClaw.device] = localOpenClaw.days }
+        guard reports.count <= 6 else { throw SyncFailure.invalid }
+        // Leave same-day rows from different Macs separate until the dashboard
+        // groups them in the billing calendar. The token limit is per source.
+        snapshot.openClaw = reports.values.joined().filter { $0.valid && $0.date >= floor && $0.date <= now }
+            .sorted { ($0.date, $0.tokens, $0.cost) < ($1.date, $1.tokens, $1.cost) }
         snapshot.tools = tools.values.filter { !conflicts.contains($0.identity) }.sorted { $0.identity < $1.identity }
         return snapshot
     }
@@ -242,6 +282,7 @@ struct SyncState: Codable {
     var plan: Plan?
     var zone: String
     var includeHermes: Bool
+    var includeOpenClaw: Bool?
     var hosting: Bool { id == primary }
     var calendar: Calendar {
         var calendar = Calendar.billing

@@ -10,13 +10,14 @@ Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and ma
 | --- | --- |
 | Weekly balance and reset time | A local Codex installation signed in with ChatGPT and an account reporting a weekly limit. A browser login alone won’t connect Cost Lens. |
 | Estimated API costs | Supported Codex or ChatGPT Work records on this Mac, [connected Macs](sync.md) or the [optional Hermes plug-in](../hermes/README.md). Leave weekly checks on to include eligible [account history](methodology.md#account-history). |
+| [OpenClaw on Telegram](openclaw.md) | Cost Lens 0.14.0 or later on the Mac running the local OpenClaw gateway, with permission to read usage reports. No extra plug-in or Telegram login is needed in Cost Lens. |
 | A subscription comparison | Your monthly renewal day and fee in USD. You can add these later. |
 
 **Do I need the ChatGPT desktop app?** Cost Lens itself is a Mac app. For online checks, it looks for Codex inside ChatGPT for Mac, then Codex for Mac, then the standalone [Codex CLI](https://developers.openai.com/codex/cli/). If you’re starting fresh, [download ChatGPT for Mac](https://learn.chatgpt.com/docs/app), install it in Applications, open it and sign in with your ChatGPT account. If you already use a supported Codex client, you can keep it. [What counts on web and mobile](coverage.md#phone-and-browser).
 
 ## 1. Download and open
 
-1. [Download Cost-Lens.dmg](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg) from GitHub. On the [release page](https://github.com/shimoverse/codex-cost-lens/releases/latest), choose **Cost-Lens.dmg** under **Assets**. The other files contain a checksum and source code.
+1. [Download Cost-Lens.dmg](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg) from GitHub. If you see **404**, sign in to GitHub with an account that has access to the release. On the [release page](https://github.com/shimoverse/codex-cost-lens/releases/latest), choose **Cost-Lens.dmg** under **Assets**.
 2. In **Downloads**, double-click **Cost-Lens.dmg**. Drag **Cost Lens** onto **Applications** in the window.
 3. Eject the disk image in Finder. Open **Applications → Cost Lens**. Confirm **Open** if macOS asks whether to open the downloaded app.
 
@@ -63,7 +64,7 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 <p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with a chat bubble and 65% left"></p>
 
-The menu shows your allowance and estimate. **Open dashboard** opens a resizable window for daily costs, projects, prices and comparisons. Close that window to keep Cost Lens running in the menu bar. The power icon quits the app. Setup and sync stay in the menu. **Back** or **Esc** leaves an unfinished plan unchanged.
+The menu shows your allowance and estimate. **Open dashboard** opens a resizable window for daily costs, projects, prices, comparisons and optional integrations. Close that window to keep Cost Lens running in the menu bar. The power icon quits the app. **Back** or **Esc** leaves an unfinished plan unchanged.
 
 Click the bubble to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to open your plan’s usage page in a browser. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
 
@@ -77,9 +78,16 @@ Cost Lens provides best-effort estimates for informational purposes only. In ver
 
 Select **Last 30 days → Open dashboard** for the [daily cost chart](coverage.md#daily-costs). Hover over a bar to inspect that day or click to keep it selected. Choose **Account activity** in the sidebar for [daily token counts](coverage.md#account-activity) reported by OpenAI. Those totals can lag by several days.
 
-For [projects and chats](coverage.md#projects-and-chats), click a folder name in the sidebar or search **All chats**. Linked rows open in ChatGPT or Codex for Mac. The [optional Hermes plug-in](../hermes/README.md) adds a separate amount under **Including other activity**.
+For [projects and chats](coverage.md#projects-and-chats), click a folder name in the sidebar or search **All chats**. Linked rows open in ChatGPT or Codex for Mac.
 
 Choose **Compare API costs** in the dashboard to [try Fast, web search, voice, image output or a ChatGPT export](coverage.md#compare-api-costs).
+
+## Optional integrations
+
+Choose **Open dashboard → Hermes & OpenClaw** on the Mac running the agent. Each integration has its own setup and sharing switch.
+
+- **OpenClaw on Telegram** — Turn on **Track Telegram usage on this Mac** on the gateway Mac. Select **Today**, then **Refresh today** after a normal exchange. **Last 30 days** fills in gradually while Cost Lens runs. The dashboard keeps this estimate separate because the same work may already appear in Codex. [Set up the local command and check the result](openclaw.md) or [view it on a second Mac](sync.md#share-openclaw-estimates).
+- **Hermes** — Expand **Hermes on this Mac** and [install and enable the plug-in](../hermes/README.md). Eligible new requests contribute to the main estimate. See the amount under **All chats → Including other activity**.
 
 ## Troubleshooting
 
@@ -93,6 +101,7 @@ Choose **Compare API costs** in the dashboard to [try Fast, web search, voice, i
 | **Save plan** is unavailable | Choose a renewal day and enter a positive USD amount with up to two decimal places. For a linked Mac, edit the plan on the primary Mac. |
 | No account activity for today | Leave weekly checks on, switch to **Last 30 days** and click the refresh arrow. OpenAI can omit dates or the entire daily report. The live balance works independently. |
 | A second Mac or Hermes is missing | [Check both Macs](sync.md#troubleshooting) or [verify a new Hermes request](../hermes/README.md#check-it-worked). |
+| No OpenClaw estimate | Check the [gateway Mac and command](openclaw.md#troubleshooting), then select **Today** or **Last 30 days**. Telegram Desktop alone can’t supply a usage report. |
 
 <details>
 <summary>Which Codex sign-in is checked?</summary>
@@ -112,10 +121,10 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 **Automatic updates** are on by default starting in version 0.12.0. Click the version number beside the power icon to check now, see the result or switch off automatic updates. Cost Lens checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
 
-In versions 0.12.0 and 0.13.0, each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to the release. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
+In versions 0.12.0 through 0.14.0, each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to the release. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
 
 **Manual update** is available for older versions or Macs without GitHub CLI access. Download the latest [release](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 
-**Uninstall** by [disconnecting this Mac](sync.md#disconnect-a-mac) and [disabling Hermes tracking](../hermes/README.md#privacy-and-removal) if used. With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose the power icon, then move Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
+**Uninstall** — If used, [stop OpenClaw tracking](openclaw.md#turn-it-off) and [disable the Hermes plug-in](../hermes/README.md#privacy-and-removal). Allow a successful sync before [disconnecting this Mac](sync.md#disconnect-a-mac). With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose the power icon, then move Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
 
 Still stuck? [Report an issue](https://github.com/shimoverse/codex-cost-lens/issues) with the macOS and Cost Lens versions, the steps and the symptom. Omit invoices, account details, usage files, codes and private screenshots.

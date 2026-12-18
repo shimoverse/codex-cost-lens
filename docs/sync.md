@@ -29,7 +29,7 @@ Each Mac uploads its **own** qualifying history. Copies from other Macs don’t 
 
 If a connection drops during setup, a copy may already be in Firebase. Retry with the same account on that Mac. Cost Lens reuses its device ID to prevent duplicate registrations.
 
-If you share [Hermes usage](../hermes/README.md), enable it again on the Mac running Hermes after switching. If available, analytics is a separate choice under **Privacy** on each Mac.
+After switching, review [Hermes sharing](../hermes/README.md) and [OpenClaw sharing](#share-openclaw-estimates) on the Macs running those agents. Each starts off in the new sync group. If available, analytics is a separate choice under **Privacy** on each Mac.
 
 ## Pair two Macs
 
@@ -48,10 +48,20 @@ If you share [Hermes usage](../hermes/README.md), enable it again on the Mac run
 
 For each additional Mac, open the Mac count on the primary and choose **Show code for another Mac**. Each needs its own code. To include [Hermes records](../hermes/README.md), also turn on **Include this Mac’s Hermes usage in sync** on the Mac running Hermes.
 
+## Share OpenClaw estimates
+
+Both sync methods can share **OpenClaw · Telegram**. Update all participating Macs to 0.14.0 or later, including the primary Mac for code pairing.
+
+1. On the Mac running the gateway, [turn on tracking](openclaw.md) and check a day with usage. Open **Dashboard → Hermes & OpenClaw** and turn on **Share this Mac’s OpenClaw estimates in sync**. Use one reporting Mac per gateway. Leave tracking off on Macs used only for viewing.
+2. With code pairing, choose **Sync now** on the linked Mac. If another linked Mac will display the report, sync that one next. With Google, choose **Google sync → Sync now** on the gateway Mac first, then on the viewing Mac.
+3. Compare the same day under **Hermes & OpenClaw** on both Macs. Multiple reporting Macs contribute to the same daily bars. Repeated syncs replace each Mac’s contribution. The menu estimate stays separate because some of this work may already appear in Codex.
+
+This switch shares only the date, token count and estimated USD for each reported day. It covers all eligible Telegram sessions on the gateway, which can include multiple accounts. To stop sharing, turn the switch off and sync again. Offline Macs and cloud storage may retain earlier copies. [Stop local tracking](openclaw.md#turn-it-off) separately if desired.
+
 ## What to expect
 
 - With code pairing, linked Macs check in about once a minute while awake. The primary distributes the latest contribution from each Mac over the local network.
-- Use version 0.10.2 or later for [account history estimates](methodology.md#account-history). Each Mac calculates its own estimate after combining recorded requests. Totals can differ if one Mac has newer or more complete daily reports. Daily account totals, estimates, optional chat exports and comparison inputs never travel between Macs.
+- Use version 0.10.2 or later for [account history estimates](methodology.md#account-history). Each Mac calculates its own estimate after combining recorded requests. Totals can differ if one Mac has newer or more complete daily reports. Daily OpenAI account totals, estimates derived from them, optional chat exports and comparison inputs stay on each Mac.
 - Use version 0.9.0 or later on all participating Macs for confirmed Fast and detected search and image counts. Older versions can still share the underlying token records.
 - Update each Mac to version 0.7.0 or later for **Models and pricing → By effort**. Existing pairings keep working. Older Macs still contribute priced usage, grouped under **Other** when effort is missing. An update can recover details from existing Codex records on that Mac.
 - A matching request identifier counts once. Only supported records with matching account and workspace information qualify for Codex sync. An estimate can shrink after pairing if local files mix accounts or lack ownership details. [How records are selected](coverage.md#api-estimates).
@@ -68,6 +78,7 @@ For each additional Mac, open the Mac count on the primary and choose **Show cod
 | Code fails | Clear the entire field before entering a fresh code. Only the first six digits are kept. Verify that both clients use the same account and workspace. |
 | Macs can’t find each other | Check **System Settings → Privacy & Security → Local Network** on both Macs. Confirm incoming connections for Cost Lens are permitted. Guest networks, VPNs and firewalls can isolate devices. |
 | Old totals with code pairing | Wake the primary, reopen Cost Lens on both Macs, refresh the local scans, then click **Sync now** on the linked Mac. Check **Last update** again. |
+| OpenClaw data is missing | Verify [local tracking on the gateway Mac](openclaw.md#troubleshooting), check its sharing switch, then [sync in order](#share-openclaw-estimates). Select a date in the last 30 days. |
 
 ## Disconnect a Mac
 

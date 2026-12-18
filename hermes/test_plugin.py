@@ -23,7 +23,7 @@ event = dict(provider="openai-codex", base_url="https://chatgpt.com/backend-api/
              usage=dict(prompt_tokens=1000, input_tokens=600, cache_read_tokens=300,
                         cache_write_tokens=100, output_tokens=100, reasoning_tokens=10))
 for change in [
-    dict(provider="openai"), dict(api_mode="codex_app_server"), dict(error="failed"),
+    dict(provider="openrouter"), dict(provider="openai"), dict(api_mode="codex_app_server"), dict(error="failed"),
     dict(base_url="https://example.org"), dict(moa_references=["aggregate"]),
     dict(usage=None), dict(api_request_id=""), dict(usage=dict(event["usage"], input_tokens=1000)),
     dict(usage=dict(event["usage"], output_tokens=-1)), dict(ended_at=float("nan")),

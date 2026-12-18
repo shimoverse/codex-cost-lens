@@ -44,13 +44,22 @@ struct CostLensTitle: View {
     @Published var readFailed = false
     @Published var online: Bool
     let sync: LocalSync
+    let openClaw: OpenClawTracker
     let cloud: CloudSync
     weak var syncWindow: NSWindow?
     private var previousPairing = false
+    private var agentLaunch = OpenClawLaunch()
     private var accountExpiry: Timer?
     private var requestCloudRefresh = false
     var mode: ProductAnalytics.Mode { cloud.committed ? .google : sync.state == nil ? .local : .code }
     var billingCalendar: Calendar { cloud.calendar ?? linked?.calendar ?? .billing }
+    var agentCalendar: Calendar {
+        // The saved group zone is available before the first account check.
+        var calendar = Calendar.billing
+        if cloud.committed { calendar.timeZone = cloud.savedTimeZone ?? .current }
+        else if let group = sync.state { calendar = group.calendar }
+        return calendar
+    }
     var canEditPlan: Bool {
         cloud.committed ? (cloud.matched && cloud.signedIn && !cloud.busy) : sync.state?.hosting != false
     }
@@ -63,6 +72,7 @@ struct CostLensTitle: View {
     private var generation = 0
 
     init(start: Bool = true) {
+        openClaw = OpenClawTracker(load: start)
         cloud = CloudSync(load: start)
         sync = LocalSync(load: start && !cloud.committed)
         localPlan = start && !cloud.committed ? Plan.load() : nil
@@ -70,6 +80,11 @@ struct CostLensTitle: View {
         online = start && UserDefaults.standard.bool(forKey: "online")
         if start {
             if cloud.committed { try? sync.retire() }
+            openClaw.changed = { [weak self] in
+                guard let self else { return }
+                self.localSnapshot?.openClaw = self.openClaw.history.days
+                self.updateSync()
+            }
             previousPairing = sync.state != nil
             sync.changed = { [weak self] in
                 guard let self, !self.cloud.committed else { return }
@@ -86,6 +101,8 @@ struct CostLensTitle: View {
                 UserDefaults.standard.set(true, forKey: "seenSetup")
                 try self.sync.retire()
             }
+            agentLaunch = OpenClawLaunch(arguments: CommandLine.arguments, paired: sync.state?.id)
+            if agentLaunch.track { openClaw.setEnabled(true, calendar: agentCalendar) }
             reload()
             timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.reload(force: false) }
@@ -134,6 +151,10 @@ struct CostLensTitle: View {
         if !cloud.committed {
             sync.update(scope: active?.syncID, snapshot: localSnapshot, plan: localPlan,
                         checked: active?.checked ?? .distantPast)
+            if !checking, localSnapshot != nil,
+               agentLaunch.consumeSharing(active: sync.active?.id, enabled: openClaw.enabled) {
+                sync.includeOpenClaw(true)
+            }
         }
         let refresh = requestCloudRefresh && !checking && !loading
         if refresh { requestCloudRefresh = false }
@@ -236,6 +257,7 @@ struct CostLensTitle: View {
     func reload(force: Bool = true) {
         if force && cloud.committed { requestCloudRefresh = true }
         refreshAccount(force: force, refreshHistory: force)
+        openClaw.refresh(calendar: agentCalendar, force: force)
         guard !loading else { return }
         loading = true
         queue.async { [scanner] in
@@ -245,6 +267,7 @@ struct CostLensTitle: View {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.localSnapshot = reading
+                self.localSnapshot?.openClaw = self.openClaw.history.days
                 self.loading = false
                 self.updateSync()
             }

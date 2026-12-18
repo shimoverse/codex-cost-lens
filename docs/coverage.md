@@ -12,8 +12,8 @@ You need [Cost Lens on a Mac](setup.md) to use the menu bar. You can check your 
 | Codex or ChatGPT Work on this Mac | Yes, for work billed to that allowance. | Yes, for supported local records. |
 | Another Mac using the same account | Yes, even without sync. | [Connect the Macs](sync.md) to include matching local records. |
 | A task that runs entirely in the cloud | Yes, if it uses the allowance. | Only if a supported record arrives or its tokens appear in eligible account history. |
-| Direct Hermes requests | Yes, if routed through the same subscription. | New supported requests appear as a separate Hermes total with the [optional plug-in](../hermes/README.md). |
-| Direct OpenClaw requests | Only if the activity uses that allowance. | No direct integration. The [Hermes plug-in](../hermes/README.md) runs only in Hermes. Shared account totals can’t identify OpenClaw requests. |
+| Direct Hermes requests | Yes, if routed through the same subscription. | The [optional plug-in](../hermes/README.md) adds new supported requests to the main estimate. |
+| OpenClaw on Telegram | Only if the activity uses that allowance. | [OpenClaw tracking](openclaw.md) shows a separate estimate for supported OpenAI usage. Some of that work may already appear in Codex. |
 
 [OpenAI’s shared usage guide](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) explains which activities count on eligible plans. For example, advanced reasoning, Voice or image generation can draw down a shared allowance. Instant text chats are excluded. Your plan and workspace determine which limits apply.
 
@@ -29,6 +29,14 @@ The app displays the weekly Codex window only. A five-hour or feature-specific l
 - Hover over a day to inspect it. Click to keep it selected when you move away. Use the arrows below the chart to move one day at a time. Empty dates have no priced activity in the available records.
 - **Tokens** counts input and output for priced requests, plus tokens in the history estimate. Cache reads and reasoning are already included. **Daily average** divides the full estimate by the number of calendar dates in the period, including days without a recorded cost.
 - The dollar values estimate what the work would cost at API rates. Your subscription fee and actual charges are separate. The chart and menu use the same total before rounding.
+
+## OpenClaw on Telegram
+
+**Open dashboard → Hermes & OpenClaw** shows daily tokens and [estimated cost](methodology.md#openclaw-on-telegram) for up to the last 30 days. [Set this up on the gateway Mac](openclaw.md), even if you use Telegram on a phone. The app checks today about every five minutes while awake and fills in past days gradually.
+
+Cost Lens counts sessions marked Telegram across all agents on that gateway. A session can mix channels. Only supported models reported under `openai` or `openai-codex` qualify. Other providers, including OpenRouter, are excluded. The report can’t identify which account or payment method was used.
+
+These daily summaries can overlap Codex records or account history. Cost Lens keeps them out of **Daily costs**, project and chat lists, and the menu estimate. They don’t provide conversation links.
 
 ## Account activity
 
@@ -52,7 +60,7 @@ Choose **Open dashboard**, then **All chats** or a project in the sidebar. Use t
 
 **Why only one chat?** Each chat needs a priced request in the selected dates. A single conversation can include many agent runs. The agent count shows distinct agents with recorded work in that period, included in the parent cost. A fork gets its own new work. Shared requests count once. Cost Lens adds [unrounded request costs](methodology.md) and rounds each displayed amount separately.
 
-**Including other activity** shows the total across all sources. Hermes sends request totals. Synced requests without a local match and account history estimated from daily totals have no reliable chat details. These amounts stay separate from projects. Each Mac can show different project lists for the same combined estimate. When account checks are enabled, only local chats tied to the verified workspace appear.
+**Including other activity** explains the difference between local chat costs and the main estimate. Hermes sends request totals. Synced requests without a local match and account history estimated from daily totals have no reliable chat details. These amounts stay separate from projects. Each Mac can show different project lists for the same combined estimate. When account checks are enabled, only local chats tied to the verified workspace appear.
 
 ## Compare API costs
 
@@ -89,7 +97,7 @@ Cost Lens reads recent `rollout-*.jsonl` and `rollout-*.jsonl.zst` files in `~/.
 
 **On one Mac**, online checks filter attributed Codex work to the verified user and workspace. If verification fails, those records stay hidden until the next successful check. Local Hermes records have no verified ChatGPT identity. With checks off, the local view can include different accounts and billing methods that use the same Mac folders.
 
-**With either sync method**, supported OpenAI sessions must match the active user and workspace. Older sessions that predate the account-scoping flag can qualify if both identifiers match. An explicit false value, invalid flag or missing identity excludes the record. Matching ownership cannot prove the payment method of every request. Hermes sharing is a separate opt-in because its plug-in can’t verify which ChatGPT account was used.
+**With either sync method**, supported Codex sessions must match the active user and workspace. Older sessions that predate the account-scoping flag can qualify if both identifiers match. An explicit false value, invalid flag or missing identity excludes the record. Matching ownership cannot prove the payment method of every request. Hermes and OpenClaw can’t verify which ChatGPT account was used. Each requires a separate choice to share usage.
 
 ### How pricing works
 
@@ -102,18 +110,23 @@ For recorded requests, Cost Lens prices uncached input, cached input and output 
 - **Weekly reset** is the account’s next scheduled refresh. Your monthly renewal date is separate.
 - **Saved resets** shows the available balance and earliest expiry when Codex reports them. A dash means the balance is unknown. Cost Lens cannot buy or spend resets. [How saved resets work](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex).
 
+**OpenRouter** — Cost Lens excludes requests identified as OpenRouter, including OpenAI models served through OpenRouter. Codex logs without a provider identifier cannot establish the route.
+
 ## Privacy
 
 **How Cost Lens uses your data.** Cost Lens uses available usage records and published API rates to calculate best-effort estimates for informational purposes only. It calculates these estimates on your Mac. For actual charges, check your provider’s billing statement. [How the estimates work](methodology.md).
 
 - **Local use** — The session index lives in memory. Cost Lens reads folder and thread metadata and available titles from the local Codex session index. It never uses a prompt or reply as a missing title. With account checks off, the list can include work from multiple accounts on this Mac. Project names, paths, chat titles, thread IDs and search text stay out of sync and analytics. Plan settings stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
 - **Online checks** — The installed Codex client handles authentication and requests limits, identity and daily token totals from OpenAI. Local preferences hold the check time, a hashed account and workspace identifier and daily totals for one identity. Switching to another verified identity replaces that history. Turning off checks clears it and pauses Mac sync. Cost Lens needs no API key.
-- **App updates** — Version 0.13.0 of the signed app uses GitHub CLI to check for releases and download updates. It sends no usage records, project names or chat data to GitHub. This setting is separate from Codex account checks. [Turn off automatic updates](setup.md#update-or-uninstall) by clicking the version beside the power icon.
+- **OpenClaw** — If you turn on tracking, Cost Lens runs the installed `openclaw` command to verify local mode and request daily usage. Reports can contain session labels, identifiers and routing details. Cost Lens discards those fields. It saves daily totals, check information and any selected command path in local preferences. It doesn’t request Telegram messages or credentials. [Turn off tracking and clear saved history](openclaw.md#turn-it-off).
+- **App updates** — Version 0.14.0 of the signed app uses GitHub CLI to check for releases and download updates. It sends no usage records, project names or chat data to GitHub. This setting is separate from Codex account checks. [Turn off automatic updates](setup.md#update-or-uninstall) by clicking the version beside the power icon.
 - **Optional chat comparison** — The app reads only an export you select. It processes conversation text on this Mac, without extracting archive files to disk, saving the chat text or sending it to another device. The original file remains wherever you saved it.
 
 ### What sync shares
 
-Both methods share the plan (renewal day and monthly fee), billing time zone, device identifiers and usage details. Records include hashed request identifiers, times, model, source, token counts and, when available, speed, effort and reasoning tokens. Tool records include a hashed identifier, time and category. Daily account totals and estimates derived from them stay on each Mac. Sync excludes original logs, chats, search terms, images, audio, chat exports, comparison inputs, paths, invoice files and Codex credentials. [Hermes records](../hermes/README.md#privacy-and-removal) have a separate sharing switch on each Mac.
+Both methods share the plan (renewal day and monthly fee), billing time zone, device identifiers and usage details. Records include hashed request identifiers, times, model, source, token counts and, when available, speed, effort and reasoning tokens. Tool records include a hashed identifier, time and category. OpenAI’s daily account totals and estimates derived from them stay on each Mac. Sync excludes original logs, chats, search terms, images, audio, chat exports, comparison inputs, paths, invoice files and Codex credentials.
+
+Sharing [Hermes records](../hermes/README.md#privacy-and-removal) and [OpenClaw estimates](sync.md#share-openclaw-estimates) starts off. If enabled, OpenClaw adds only the date, token count and estimated USD per day. Use one reporting Mac per gateway to avoid counting the same sessions twice.
 
 - **Code pairing** sends records directly between trusted Macs. Pairing uses Bonjour discovery and local TCP. Discovery advertises a random device identifier. A short-lived code establishes a per-device secret with [SPAKE2](https://www.rfc-editor.org/rfc/rfc9382.html). Reconnects use fresh challenges and AES-GCM. Pairing secrets and saved contributions live under `~/Library/Application Support/Cost Lens/Local Sync` in the official app and `~/Library/Application Support/Cost Lens Community/Local Sync` in the default source build. Other processes running as the same macOS user can access them.
 - **Google sync** uses Google sign-in and Firebase Authentication, which process your identity and email address. Cost Lens stores the session in the Mac’s Keychain. Cloud Firestore stores shared records under the Firebase user ID and a hash of the Codex user and workspace. Each Mac contributes up to 135 days of qualifying local records. The 135-day window limits what the app reads. It doesn’t guarantee when older cloud data is erased. Signing out leaves the cloud copy in place. [Delete synced data](sync.md#disconnect-a-mac) removes the shared plan and usage for that workspace. A marker remains to prevent stale uploads. Local files and other Macs’ earlier copies can remain.

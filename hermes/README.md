@@ -2,13 +2,15 @@
 
 The optional plug-in adds **new direct Hermes requests** through your ChatGPT subscription to the API cost estimate. In **All chats**, Hermes appears as a separate dollar total. The plug-in does not import chat titles, prompts or replies. Cost Lens reads the weekly percentage separately from Codex. You can [ask an agent to install Cost Lens](../docs/agent-install.md) without enabling tracking.
 
-**Does it work in OpenClaw?** No. This [Python plug-in](cost-lens/__init__.py) uses the [Hermes request hooks](https://hermesagent.com/docs/developer-guide/observer-hooks) declared in [plugin.yaml](cost-lens/plugin.yaml). OpenClaw uses a different [plug-in format](https://docs.openclaw.ai/plugins/manifest) and [event system](https://docs.openclaw.ai/plugins/hooks). Using the same model or subscription in both apps doesn’t make their plug-ins interchangeable.
+**Using OpenClaw on Telegram?** Follow the [OpenClaw setup guide](../docs/openclaw.md). Cost Lens 0.14.0 and later can read the local gateway’s usage reports without a plug-in. The OpenClaw estimate stays separate because some usage may already appear in Codex. This [Python plug-in](cost-lens/__init__.py) uses [Hermes request hooks](https://hermesagent.com/docs/developer-guide/observer-hooks) declared in [plugin.yaml](cost-lens/plugin.yaml) and runs only in Hermes.
 
 Use this only on a Mac where Hermes and [Cost Lens](../docs/setup.md) run under the same macOS login. **Use one ChatGPT subscription per login.** Hermes reports the provider but cannot confirm the account. All enabled profiles under that login write to the same folder.
 
 ## Set up the default profile
 
-Click the `>_` menu bar bubble on the Mac running Hermes. Find **Hermes on this Mac** in the panel for your setup.
+On the Mac running Hermes, click the `>_` menu bar bubble and choose **Open dashboard → Hermes & OpenClaw**. In version 0.14.0 and later, you’ll find **Hermes on this Mac** below the OpenClaw controls. Leave Telegram tracking off if you only use Hermes.
+
+You can also reach the same controls from the menu bar.
 
 | Your setup | Where to look |
 | --- | --- |
@@ -40,7 +42,7 @@ Skip the copy button. In Finder, right-click the verified **Cost Lens.app** and 
 
 ## Check it worked
 
-After the next successful direct request, refresh Cost Lens and select a range that includes the request. Choose **Open dashboard → All chats**. Look for **Hermes** under **Including other activity**. A small request may leave the rounded dollar amount unchanged.
+After the next successful direct request, refresh Cost Lens and select a range that includes the request. Choose **Open dashboard → Hermes & OpenClaw** to see the Hermes amount included in the main estimate. You can also find **Hermes** under **All chats → Including other activity**. A small request may leave the rounded dollar amount unchanged.
 
 <p align="center"><img src="../docs/projects.png" alt="All chats with a separate Hermes row under Including other activity. The sample has $0.58 of Hermes requests." width="840"></p>
 

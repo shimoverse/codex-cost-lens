@@ -37,5 +37,5 @@ pack(a/'rollout-archive.jsonl.zst',r+line('response_item',{'ignored':'a'*2100000
 PY
 TARGET=test
 source ./compile.sh
-swiftc -D CLOUD_TEST "${FLAGS[@]}" "${CORE[@]}" Tests.swift UpdateTests.swift DestinationTests.swift ChatMetadataTests.swift WorkSyncTests.swift HistoryEstimateTests.swift CloudAuthTests.swift CloudSyncTests.swift ProductAnalyticsTests.swift ComparisonTests.swift UsageCoreTests.swift ChatExportTests.swift PricingTests.swift ActivityTests.swift PairingTests.swift QuotaTests.swift HermesTests.swift SyncDataTests.swift LinkTests.swift "${OBJECTS[@]}" -o "$OUT/tests"
+swiftc -D CLOUD_TEST "${FLAGS[@]}" "${CORE[@]}" Tests.swift UpdateTests.swift DestinationTests.swift ChatMetadataTests.swift WorkSyncTests.swift HistoryEstimateTests.swift CloudAuthTests.swift CloudSyncTests.swift ProductAnalyticsTests.swift ComparisonTests.swift UsageCoreTests.swift ChatExportTests.swift PricingTests.swift ActivityTests.swift PairingTests.swift QuotaTests.swift HermesTests.swift OpenClawTests.swift OpenClawGatewayTests.swift SyncDataTests.swift LinkTests.swift "${OBJECTS[@]}" -o "$OUT/tests"
 "$OUT/tests" "$FIXTURE"

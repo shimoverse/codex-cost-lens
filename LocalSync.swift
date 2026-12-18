@@ -108,8 +108,9 @@ private struct Reply: Codable {
     private func localBatch() async throws -> SyncBatch {
         guard let snapshot = local, let scope else { throw SyncFailure.offline }
         let device = id, include = state?.includeHermes ?? false
+        let shareOpenClaw = state?.includeOpenClaw == true
         return try await Task.detached(priority:.utility) {
-            try SyncBatch(snapshot, device:device, scope:scope, includeHermes:include)
+            try SyncBatch(snapshot, device:device, scope:scope, includeHermes:include, includeOpenClaw:shareOpenClaw)
         }.value
     }
 
@@ -124,7 +125,7 @@ private struct Reply: Codable {
             do {
                 let own = try await localBatch()
                 let view = try await Task.detached(priority:.utility) {
-                    try SyncBatch.combined([own] + current.sources, local: snapshot, scope: current.owner)
+                    try SyncBatch.combined([own] + current.sources, local: snapshot, scope: current.owner, device: current.id)
                 }.value
                 guard rendering == token, active != nil else { return }
                 combined = view
@@ -151,6 +152,14 @@ private struct Reply: Codable {
         guard var next = active else { return }
         cancel()
         next.includeHermes = enabled
+        do { try commit(next); syncNow() } catch { notice = Self.problem(error) }
+    }
+
+    func includeOpenClaw(_ enabled: Bool) {
+        guard var next = state, (next.includeOpenClaw == true) != enabled,
+              !enabled || active != nil else { return }
+        cancel()
+        next.includeOpenClaw = enabled
         do { try commit(next); syncNow() } catch { notice = Self.problem(error) }
     }
 
@@ -475,7 +484,8 @@ private struct Reply: Codable {
         }
         for source in fresh { _ = try source.events() }
         let next = SyncState(id:id, primary:host, owner:owner, secrets:[host:key], sources:fresh,
-                             plan:reply.plan, zone:reply.zone, includeHermes:state?.includeHermes ?? false)
+                             plan:reply.plan, zone:reply.zone, includeHermes:state?.includeHermes ?? false,
+                             includeOpenClaw:state?.includeOpenClaw)
         try next.validate()
         // Check that the local store can be written before the primary consumes its code.
         if code != nil { try store.save(next) }

@@ -193,11 +193,17 @@ private struct Record: Decodable {
         let model:String?, type:String?, info: Info?, limits:RateLimits?
         let effort: ReasoningEffort?
         let speed: ServedSpeed
-        enum CodingKeys:String,CodingKey { case model,type,info,rate_limits,effort,reasoning_effort }
+        let routed: Bool
+        enum CodingKeys:String,CodingKey { case model,type,info,rate_limits,effort,reasoning_effort,model_provider,provider }
         init(from decoder:Decoder) throws {
             let fields=try decoder.container(keyedBy:CodingKeys.self)
             model=try fields.decodeIfPresent(String.self,forKey:.model)
             type=try fields.decodeIfPresent(String.self,forKey:.type)
+            func openRouter(_ key: CodingKeys) -> Bool {
+                guard let value = try? fields.decode(String.self, forKey: key) else { return false }
+                return value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "openrouter"
+            }
+            routed = openRouter(.model_provider) || openRouter(.provider)
             speed = type == "token_count" ? ServedSpeed.recorded(in: decoder) : .unknown
             info=try fields.decodeIfPresent(Info.self,forKey:.info)
             let key: CodingKeys = fields.contains(.effort) ? .effort : .reasoning_effort
@@ -351,6 +357,7 @@ private final class Reader {
     var latest:WeeklyUsage?
     var owner: String?
     var session = "", turn = ""
+    private var routedSession = false, routedTurn = false
     var effort = ReasoningEffort.unreported
     private struct Counter: Hashable { let turn: String, value: Counts }
     private enum Occurrence { case skipped, recorded(Int) }
@@ -374,6 +381,8 @@ private final class Reader {
             return
         }
         if r.type=="session_meta" {
+            routedSession = r.payload.routed
+            routedTurn = false
             effort = .unreported
             seen.removeAll()
             previous = nil
@@ -390,6 +399,10 @@ private final class Reader {
             }
             return
         }
+        // Local-only scans also price unscoped logs. Reject OpenRouter even
+        // when the model has a supported OpenAI name.
+        if r.type == "turn_context" { routedTurn = r.payload.routed }
+        guard !routedSession, !routedTurn, !r.payload.routed else { return }
         if r.type == "response_item" {
             guard let owner, let date = frac.date(from: r.timestamp) ?? plain.date(from: r.timestamp),
                   date >= floor, let receipt = try? json.decode(ToolReceipt.self, from: data),
@@ -541,6 +554,8 @@ struct Snapshot {
     var tools = [ToolEvent]()
     // Local annotations only. Billing identity and the sync payload stay unchanged.
     var chatLabels = [Event: ChatLabel]()
+    // Session totals can overlap Codex. Never turn them into priced requests.
+    var openClaw: [OpenClawDay] = []
 
     // Mac-only mode has no account identity. Online, never surface another
     // signed-in person's attributed requests while verifying a switch.

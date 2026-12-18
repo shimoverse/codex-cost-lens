@@ -118,6 +118,7 @@ func testSyncData(_ directory: URL) throws {
     let roundTrip = try PropertyListDecoder().decode(SyncBatch.self, from: serialized)
     assert(roundTrip.details == enriched.details && roundTrip.cacheVersion == enriched.cacheVersion)
     try testPricingSync(event: priced, owner: owner, original: enriched, now: now)
+    try testOpenClawSync(event: priced, owner: owner, original: enriched, now: now)
 
     // Different people, workspaces and unverified sessions are excluded. A separate
     // turn with the very same timestamp and token counts is still a separate call.
@@ -208,6 +209,51 @@ func testSyncData(_ directory: URL) throws {
     let forgotten = try store.load()
     assert(forgotten == nil)
     print("PASS • owner filtering, duplicate archives, independent turns, replay, malformed data and private storage")
+}
+
+private func testOpenClawSync(event: Event, owner: String, original: SyncBatch, now: Date) throws {
+    let midnight = Calendar.billing.startOfDay(for: now)
+    let first = OpenClawDay(date: midnight, tokens: 1_500, cost: 0.002)
+    let revised = OpenClawDay(date: midnight, tokens: 2_100, cost: 0.004)
+    let expired = OpenClawDay(date: midnight.addingTimeInterval(-140 * 86400), tokens: 1, cost: 0.1)
+    let local = Snapshot(events: [event], date: now, openClaw: [expired, first])
+    let off = try SyncBatch(local, device: original.device, scope: owner, includeHermes: true)
+    let on = try SyncBatch(local, device: original.device, scope: owner, includeHermes: false, includeOpenClaw: true)
+    assert(off.openClaw == nil && on.openClaw == [first])
+    assert(on.bytes == original.bytes && on.details == original.details && on.cacheVersion == off.cacheVersion)
+    let wire = try PropertyListEncoder().encode(on)
+    let fields = try PropertyListSerialization.propertyList(from: wire, format: nil) as! [String: Any]
+    let rows = fields["openClaw"] as! [[String: Any]]
+    assert(rows.count == 1 && Set(rows[0].keys) == ["date", "tokens", "cost"])
+    let peer = UUID()
+    let other = try SyncBatch(Snapshot(date: now, openClaw: [first]), device: peer, scope: owner,
+                              includeHermes: false, includeOpenClaw: true)
+    for own in [off, on] {
+        let together = try SyncBatch.combined([own, other, other], local: local, scope: owner, device: original.device)
+        assert(together.openClaw == [first, first])
+        let displayed = OpenClawDay.grouped(together.openClaw, in: together.windows(1)[4])
+        assert(displayed == [OpenClawDay(date: midnight, tokens: 3000, cost: 0.004)])
+        assert(together.events.count == 1 && together.windows(1)[4].total == local.windows(1)[4].total)
+    }
+    var changed = on
+    changed.openClaw = [revised]
+    var cached = off
+    for next in [on, on, changed, off, on, original] {
+        let delta = next.sending(ifNewTo: cached.cacheVersion)
+        assert(delta.bytes == nil && delta.details == nil && delta.openClaw == next.openClaw)
+        cached = try delta.restored(from: cached, now: now)
+        assert(cached.openClaw == next.openClaw && cached.details == original.details && cached.bytes == original.bytes)
+    }
+    for invalid in [[], [first, first], [expired], [OpenClawDay(date: midnight, tokens: 1, cost: .infinity)],
+                    [OpenClawDay(date: midnight, tokens: 1, cost: -1)], [OpenClawDay(date: midnight, tokens: 0, cost: 1)],
+                    [OpenClawDay(date: midnight, tokens: Int.max, cost: 1)],
+                    [OpenClawDay(date: midnight.addingTimeInterval(86400), tokens: 1, cost: 1)]] {
+        var malformed = on
+        malformed.openClaw = invalid
+        assert((try? malformed.restored(from: nil, now: now)) == nil)
+        assert((try? SyncBatch.combined([malformed], now: now, weekly: nil)) == nil)
+    }
+    print("PASS • opt-in OpenClaw day totals, repeated reports, legacy withdrawal, validation and unchanged Codex cost")
 }
 
 private func testPricingSync(event: Event, owner: String, original: SyncBatch, now: Date) throws {

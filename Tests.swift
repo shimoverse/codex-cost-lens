@@ -201,6 +201,8 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         try testHistoryEstimate()
         try testPairing()
         try testHermes(dir)
+        try await openClawTests()
+        try openClawGatewayTests()
         try testSyncData(dir)
         try testChatMetadata(dir)
         try testWorkSync()

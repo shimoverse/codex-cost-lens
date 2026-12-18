@@ -2,8 +2,10 @@ import Foundation
 
 extension SyncBatch {
     // Attach local names only after the final set of bills has been selected.
-    static func combined(_ batches: [Self], local: Snapshot, scope: String) throws -> Snapshot {
-        var result = try combined(batches, now: Date(), weekly: local.weekly)
+    static func combined(_ batches: [Self], local: Snapshot, scope: String, device: UUID) throws -> Snapshot {
+        // Keep this Mac's local report visible even when its sharing switch is off.
+        var result = try combined(batches, now: Date(), weekly: local.weekly,
+                                  localOpenClaw: (device, local.openClaw))
         result.chatLabels = result.matchingLocalChats(from: local, scope: scope)
         return result
     }

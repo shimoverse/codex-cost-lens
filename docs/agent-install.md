@@ -1,6 +1,6 @@
 # Ask an agent to install Cost Lens
 
-Use ChatGPT, Cowork, Hermes or another agent with permission to operate your Mac. Browser-only agents can guide you through [manual setup](setup.md). None of these options imports ordinary ChatGPT conversations.
+Use ChatGPT, Cowork, Hermes, OpenClaw or another agent with permission to operate your Mac. Browser-only agents can guide you through [manual setup](setup.md). None of these options imports ordinary ChatGPT conversations.
 
 ## Copy this request
 
@@ -9,7 +9,8 @@ Install or update Cost Lens on this Mac using
 https://github.com/shimoverse/codex-cost-lens/blob/main/docs/agent-install.md
 Verify the signed release and preserve my settings. On first launch, use this Mac only,
 enable weekly checks and use the last 30 days. Leave sign-in and system prompts to me.
-Only change sync, analytics or Hermes tracking if I ask. Check the menu bar and tell me
+Only change sync or analytics if I ask. Ask before enabling Hermes or OpenClaw tracking
+or sharing their usage unless I have already requested it. Check the menu bar and tell me
 what works and what’s pending.
 ```
 
@@ -18,10 +19,12 @@ Add the lines that apply. Choose one sync method and replace device and profile 
 - **Local network** — Also install on my Mac mini and pair it by code with this Mac as primary. Verify a fresh sync on both.
 - **Google sync** — Also install on my Mac mini. I want Google sync on both Macs and understand the switch is one-way after each Mac’s first successful sync. Leave Google sign-in to me. Verify a fresh sync on both.
 - **Hermes** — Enable Cost Lens tracking in the default Hermes profile on my Mac mini. It uses only this subscription. Restart Hermes when idle and include its usage in sync.
+- **OpenClaw on Telegram** — Install or update Cost Lens on my Mac mini running the local OpenClaw gateway. Enable Telegram usage tracking there. Verify it with existing usage. Leave OpenClaw and Telegram unchanged.
+- **Share OpenClaw estimates** — Also share the mini’s daily OpenClaw dates, token counts and estimated dollars with my already connected Macs. Check the same day on both Macs. Leave tracking off on the viewing Mac.
 
 ## Instructions for the agent
 
-Work only on approved Macs you can already reach. Keep credentials, invoices, session files, pairing codes and screenshots out of chat and reports. Never bypass macOS protections.
+Work only on approved Macs you can already reach. Keep credentials, invoices, session files, pairing codes and screenshots out of chat and reports. Never bypass macOS protections. Leave any GitHub sign-in to the owner. A 404 can mean a private release requires an account with access. Retry the [release page](https://github.com/shimoverse/codex-cost-lens/releases/latest) with the authorized account.
 
 ### Install on each Mac
 
@@ -74,8 +77,25 @@ Choose **Open dashboard** and verify that **Daily costs** opens for the selected
 3. Enter all six digits directly on the secondary Mac or let the owner type them. Click **Connect**. A single-use code expires after five minutes or five failed attempts.
 4. Choose **Sync now** on the linked Mac. Verify the **Primary** and **Linked** roles and a recent **Last update** on both. The primary supplies the plan and billing time zone. See [sync help](sync.md).
 
+### OpenClaw on Telegram
+
+1. Enable [OpenClaw tracking](openclaw.md) only on an approved gateway Mac. Use Cost Lens 0.14.0 or later and the macOS login that runs the local gateway. The default profile must already use local mode on port 18789. Keep OpenClaw settings, plug-ins, permissions and credentials unchanged.
+2. Choose **Open dashboard → Hermes & OpenClaw → Today**. Turn on **Track Telegram usage on this Mac**. If the command is missing, check `command -v openclaw` locally. For a trusted executable named `openclaw`, click **Choose command…**, press **Shift–Command–G** and enter its absolute path. Leave aliases and unfamiliar files alone.
+3. Choose **Refresh today** and check **Last check**. An updated time confirms a report was read. Look for a day with tokens and an estimate under **OpenClaw · Telegram**. Try **Last 30 days** as earlier days load. Use existing activity or the owner’s next normal exchange. Don’t send messages, run a model, inspect chat logs or paste raw reports into chat. If no matching usage appears, mark the usage check pending.
+4. Only if separately requested, enable **Share this Mac’s OpenClaw estimates in sync** on one Mac per gateway. Verify [sync](sync.md#share-openclaw-estimates) on the requested Macs for the same dates. The separate estimate can overlap existing Codex activity. A change in the menu total cannot verify this integration.
+
+#### Gateway Mac without dashboard access
+
+For an authorized install, launch the **verified** copy once under the gateway user’s macOS login while Cost Lens is quit. Use this instead of the ordinary launch step. The normal dashboard controls stay available.
+
+```sh
+open -a "/Applications/Cost Lens.app" --args --track-openclaw
+```
+
+Only with permission to share, append `--share-openclaw` to that same command. This option requires an existing **code pairing** and a successful account match at startup. It cannot create a pairing or turn on Google sync. For Google sync, use the dashboard switch. Check **Hermes & OpenClaw** on the receiving Mac after a fresh sync. A running process by itself does not confirm usage.
+
 ### Finish
 
 Follow the [Hermes steps](../hermes/README.md) only with separate permission for that profile. Sharing Hermes records requires its own switch. Verify tracking after the next normal request.
 
-Report each Mac's installed version, launch, weekly reading status, sync result and any requested Hermes check. Mark untested items as pending and give the smallest next step.
+Report each Mac’s installed version, launch, weekly reading status and sync result. For each requested integration, report local tracking and sharing separately. Mark untested items as pending and give the smallest next step.

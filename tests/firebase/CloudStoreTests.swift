@@ -149,6 +149,42 @@ import Foundation
         let quiet = try await b.sync(token: next.idToken, local: mini, plan: plan, zone: zone)
         precondition(quiet.snapshot.events.count == 3 && !quiet.remotes.isEmpty)
         print("PASS • explicit edits, Hermes opt-in and removal, refreshed remote parts")
+
+        let today = Calendar.billing.startOfDay(for: now)
+        let report = OpenClawDay(date: today, tokens: 25074, cost: 0.0051)
+        let revised = OpenClawDay(date: today, tokens: 27000, cost: 0.0062)
+        let prior = OpenClawDay(date: today.addingTimeInterval(-172800), tokens: 40, cost: 0.00012)
+        var source = laptop
+        source.openClaw = [report, prior]
+        let privateOnly = try await a.sync(token: first.idToken, local: source, plan: plan, zone: zone)
+        precondition(privateOnly.snapshot.openClaw == [prior, report])
+        let hidden = try await b.sync(token: next.idToken, local: mini, plan: plan, zone: zone)
+        precondition(hidden.snapshot.openClaw.isEmpty)
+        func share(_ data: Snapshot) async throws -> CloudStore.Result {
+            try await a.sync(token: first.idToken, local: data, plan: plan, zone: zone, includeOpenClaw: true)
+        }
+        let shared = try await share(source)
+        precondition(shared.snapshot.openClaw == privateOnly.snapshot.openClaw)
+        let published = try await readIndex(first)
+        source.openClaw.reverse()
+        _ = try await share(source)
+        let same = try await readIndex(first)
+        precondition(same == published)
+        let received = try await b.sync(token: next.idToken, local: mini, plan: plan, zone: zone)
+        precondition(received.snapshot.openClaw == [prior, report] && received.snapshot.events.count == 3)
+        precondition(received.snapshot.windows(plan.day)[4].total == quiet.snapshot.windows(plan.day)[4].total)
+        // A partial scan with no local Codex events may never erase priced history.
+        let standalone = Snapshot(date: now, openClaw: [revised])
+        var partial = standalone
+        partial.issues = 1
+        try await denied(.unavailable) { _ = try await share(partial) }
+        _ = try await share(standalone)
+        let changedReport = try await b.sync(token: next.idToken, local: mini, plan: plan, zone: zone)
+        precondition(changedReport.snapshot.openClaw == [revised] && changedReport.snapshot.events.count == 2)
+        _ = try await a.sync(token: first.idToken, local: partial, plan: plan, zone: zone)
+        let withdrawn = try await b.sync(token: next.idToken, local: mini, plan: plan, zone: zone)
+        precondition(withdrawn.snapshot.openClaw.isEmpty && withdrawn.remotes.isEmpty)
+        print("PASS • Google OpenClaw private view, opt-in, unchanged reports, replacement and withdrawal")
         try await b.delete(token: next.idToken)
         try await denied(.deleted) {
             _ = try await a.sync(token: first.idToken, local: laptop, plan: plan, zone: zone)

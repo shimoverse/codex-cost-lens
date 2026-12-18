@@ -24,7 +24,7 @@ import AppKit
     var lastDevice: UUID?
     var lastGeneration: UUID?
     var lastPlan: Plan?
-    var sharingHermes = false, explicitRestart = false
+    var sharingHermes = false, sharingOpenClaw = false, explicitRestart = false
 
     private func suspend() async {
         await withCheckedContinuation { suspended = $0 }
@@ -51,12 +51,13 @@ import AppKit
     func signOut() throws { stored = nil }
 
     func sync(token: String, local: Snapshot, plan: Plan?, zone: String, editPlan: Bool,
-              includeHermes: Bool, restartAfterDelete: Bool) async throws -> CloudStore.Result {
+              includeHermes: Bool, includeOpenClaw: Bool, restartAfterDelete: Bool) async throws -> CloudStore.Result {
         precondition(token == owner.idToken)
         writes += 1
         lastPlan = plan
         explicitRestart = restartAfterDelete
         sharingHermes = includeHermes
+        sharingOpenClaw = includeOpenClaw
         if holdUpload { await suspend() }
         if let failedExchange { throw failedExchange }
         uploaded.insert(lastDevice!)
@@ -94,7 +95,7 @@ import AppKit
     let host = UUID()
     try paired.save(SyncState(id: host, primary: host, owner: user,
                               secrets: [UUID(): Data(repeating: 5, count: 16)], sources: [],
-                              plan: plan, zone: "UTC", includeHermes: true))
+                              plan: plan, zone: "UTC", includeHermes: true, includeOpenClaw: true))
     let local = LocalSync(store: paired, discovery: false)
     let sample = Snapshot(date: Date())
     local.update(scope: user, snapshot: sample, plan: plan)
@@ -181,6 +182,7 @@ import AppKit
     local.showCode()
     precondition(!local.available && !local.pending && !local.joining)
     precondition(sync.committed && sync.signedIn && mock.lastPlan == plan && !mock.sharingHermes)
+    precondition(!mock.sharingOpenClaw && !sync.includeOpenClaw && binding.includeOpenClaw == nil)
     precondition(mock.events.suffix(2).map(\.0) == ["cl_connection", "cl_multi_mac"])
     precondition(mock.events.dropLast().last?.1["outcome"] == "success")
     precondition(mock.events.filter { $0.0 == "cl_connection" }.allSatisfy { $0.1["entry_point"] == "upgrade" })
@@ -193,7 +195,15 @@ import AppKit
 
     sync.setHermes(true)
     try await finish()
-    precondition(mock.sharingHermes)
+    precondition(mock.sharingHermes && !mock.sharingOpenClaw)
+    sync.setOpenClaw(true)
+    try await finish()
+    precondition(mock.sharingHermes && mock.sharingOpenClaw && sync.includeOpenClaw)
+    sync.setOpenClaw(false)
+    try await finish()
+    precondition(mock.sharingHermes && !mock.sharingOpenClaw)
+    sync.setOpenClaw(true)
+    try await finish()
     precondition(mock.events.suffix(2).map(\.0) == ["cl_sync", "cl_multi_mac"])
     precondition(mock.events.dropLast().last?.1["outcome"] == "success")
     sync.pause(true)
@@ -202,6 +212,11 @@ import AppKit
     observe(user)
     sync.syncNow()
     precondition(sync.committed && sync.paused && mock.writes == beforePause && sync.combined == nil)
+    precondition(sync.includeOpenClaw)
+    sync.setOpenClaw(false)
+    let stopped = try disk.read()
+    precondition(stopped.includeOpenClaw == false && mock.writes == beforePause)
+    sync.setOpenClaw(true)
     sync.pause(false)
     try await finish()
     precondition(mock.writes == beforePause + 1 && mock.lastDevice == binding.device && mock.lastGeneration == binding.generation)
@@ -231,6 +246,7 @@ import AppKit
     try await until { mock.resumed == 3 }
     mock.holdUpload = false
     precondition(sync.committed && !sync.signedIn && sync.combined == nil && mock.stored == nil)
+    precondition(!sync.includeOpenClaw)
     let oldRestores = mock.restores, oldWrites = mock.writes
     sync = mock.launch(disk)
     observe(user)
@@ -241,7 +257,7 @@ import AppKit
     mock.useStranger = false
     signIn(user)
     try await finish()
-    precondition(sync.signedIn && !mock.sharingHermes && !mock.explicitRestart)
+    precondition(sync.signedIn && !mock.sharingHermes && !mock.sharingOpenClaw && !mock.explicitRestart)
     mock.stored = mock.stranger
     sync = mock.launch(disk)
     observe(user)
@@ -251,6 +267,9 @@ import AppKit
     observe(user)
     try await finish()
 
+    sync.setOpenClaw(true)
+    try await finish()
+    precondition(sync.includeOpenClaw && !mock.sharingHermes)
     mock.failedDelete = true
     sync.delete()
     try await finish()
@@ -263,6 +282,7 @@ import AppKit
     observe(user)
     try await finish()
     precondition(mock.deletions == 2 && sync.deleted && sync.committed && !sync.signedIn && mock.stored == nil)
+    precondition(!sync.includeOpenClaw)
     precondition(mock.events.map(\.0) == ["cl_sync"] && mock.events.first?.1["outcome"] == "deleted")
     sync = mock.launch(disk)
     observe(user)

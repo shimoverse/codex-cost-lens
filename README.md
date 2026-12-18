@@ -27,8 +27,11 @@
 | [Account activity](docs/coverage.md#account-activity) | See daily token counts reported by OpenAI, including the latest date available. |
 | [Mac sync](#use-more-than-one-mac) | Combine eligible usage across up to six Macs using a local code or Google sync. |
 | [Hermes plug-in](#hermes-plug-in) | Add new direct Hermes requests to the estimate and choose whether to share them with your other Macs. |
+| [OpenClaw · Telegram](docs/openclaw.md) | See daily OpenAI token counts and estimated cost on the gateway Mac or a synced Mac. No extra plug-in required. |
 
 ## Start on one Mac
+
+If the download returns 404, sign in to GitHub with an account that has access to the release.
 
 1. Open **Cost-Lens.dmg**, drag **Cost Lens** to **Applications** and launch it there.
 2. Choose **Use this Mac only**. For weekly readings, sign in to [a supported Codex client](docs/setup.md#before-you-start) with ChatGPT and leave weekly checks on. No API key is needed.
@@ -45,7 +48,7 @@
 
 Choose **Today** or **Last 30 days** anytime. Saving a plan adds **This cycle** and three past cycles. Changing dates leaves the weekly percentage unchanged. Close the dashboard to keep the menu running. The power icon quits Cost Lens.
 
-**Updates** — Click the version beside the power icon to check for updates. Automatic updates in v0.13.0 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
+**Updates** — Click the version beside the power icon to check for updates. Automatic updates in v0.14.0 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
 
 ## Projects and chats
 
@@ -62,13 +65,21 @@ Click a linked chat to open it in the installed ChatGPT or Codex Mac app. **Open
 
 **Why is the total higher than All chats?** In the [sample breakdown](docs/projects.png), local chats account for $30.73 of the $42.60 estimate. **Including other activity** shows the rest, including Hermes, requests without a matching local chat and estimated account history. [How chats are grouped](docs/coverage.md#projects-and-chats)
 
-## Hermes plug-in
+## Hermes & OpenClaw
+
+Open **Dashboard → Hermes & OpenClaw** to set up either integration. Both are optional. Sharing with other Macs is a separate choice for each.
+
+### OpenClaw on Telegram
+
+On the Mac running your OpenClaw gateway, turn on **Track Telegram usage on this Mac**. Choose **Today** to check a new exchange or **Last 30 days** to compare daily estimates. OpenRouter tokens are excluded, even for OpenAI models. It shows this estimate separately because some usage may already appear in Codex. [Manual setup and troubleshooting](docs/openclaw.md) · [Agent instructions](docs/agent-install.md#openclaw-on-telegram)
+
+<p align="center"><img src="docs/openclaw.png" width="860" alt="Sample OpenClaw Telegram estimates from a synced Mac, including daily dollar and token values and a separate Hermes amount"></p>
+
+### Hermes plug-in
 
 The optional **Hermes Agent** plug-in records new requests made directly through the `openai-codex` provider with a ChatGPT subscription. Cost Lens shows the amount under **All chats → Including other activity → Hermes**. The plug-in saves request totals and leaves out prompts, replies and chat titles.
 
-On a standalone Mac, open **Sync Macs → Connect with a code → Hermes on this Mac**. You can skip both code buttons. If you already sync, open the Mac count or **Google sync** instead. [Set up Hermes and verify a request](hermes/README.md)
-
-**Does this work with OpenClaw?** The bundled plug-in runs only in Hermes. OpenClaw uses a [different plug-in format](https://docs.openclaw.ai/plugins/manifest). Cost Lens has no direct OpenClaw integration.
+Choose **Hermes on this Mac** in the dashboard. The plug-in is specific to Hermes. [Set up Hermes and verify a request](hermes/README.md)
 
 ## Compare costs
 
@@ -102,14 +113,15 @@ Use the same ChatGPT account and workspace in Codex on each Mac. Different Apple
 
 ## Ask an agent to install it
 
-Use an agent with permission to operate your Mac. [Add a second Mac or request Hermes tracking](docs/agent-install.md#copy-this-request) separately.
+Use an agent with permission to operate your Mac. [Add a second Mac or request Hermes or OpenClaw tracking](docs/agent-install.md#copy-this-request) separately.
 
 ```text
 Install or update Cost Lens on this Mac using
 https://github.com/shimoverse/codex-cost-lens/blob/main/docs/agent-install.md
 Verify the signed release and preserve my settings. On first launch, use this Mac only,
 enable weekly checks and use the last 30 days. Leave sign-in and system prompts to me.
-Only change sync, analytics or Hermes tracking if I ask. Check the menu bar and tell me
+Only change sync or analytics if I ask. Ask before enabling Hermes or OpenClaw tracking
+or sharing their usage unless I have already requested it. Check the menu bar and tell me
 what works and what’s pending.
 ```
 
@@ -129,7 +141,7 @@ The default community build uses a local signature and separate preferences and 
 
 The official DMG uses the same source. Its release process adds Firebase client settings and signs the app. Client settings are visible in the distributed app. Signing credentials and backend admin keys stay out of the app and source tree. Set `ZSTD_ROOT` and `OPENSSL_ROOT` for custom Homebrew prefixes. [Build or publish a signed installer](packaging/README.md).
 
-Run `bash test.sh` with Python 3.9 or newer for documentation checks and generated tests covering pricing, invoices, account limits, reset balances and expiry, Hermes, pairing and three simulated Macs. `bash preview.sh` renders the sample screens and installer illustration in `.build/` without using a real account.
+Run `bash test.sh` with Python 3.9 or newer for documentation checks and generated tests covering pricing, invoices, account limits, reset balances and expiry, Hermes, OpenClaw, pairing and three simulated Macs. `bash preview.sh` renders the sample screens and installer illustration in `.build/` without using a real account.
 
 To report a problem, [open an issue](https://github.com/shimoverse/codex-cost-lens/issues) with the app version, macOS version and steps to reproduce it. Use sample data and keep personal screenshots, logs, invoices and pairing codes private.
 

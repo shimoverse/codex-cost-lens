@@ -25,6 +25,15 @@ For example, if 200 supported requests over five qualifying days cost $12 for 4M
 
 The daily report doesn’t say which models ran or how much input was cached. If your earlier work differed from your recent work, the estimate can be high or low. A new report, corrected counts or a change in your recent rate can change earlier estimates. Each Mac calculates this locally. Daily account totals and history estimates stay on that Mac.
 
+## OpenClaw on Telegram
+
+The [optional OpenClaw estimate](openclaw.md) appears in **Hermes & OpenClaw**. OpenClaw’s summaries can overlap recorded Codex work or account history. Cost Lens keeps them out of the main estimate and the recent rate used for account history.
+
+1. Request one day in the billing time zone. For sessions marked Telegram across the local gateway’s agents, use the reported provider and model for each group of calls. Include supported `openai` and `openai-codex` groups. Skip other providers, including OpenRouter, even when the session’s default model is from OpenAI.
+2. Add uncached input, cache reads, cache writes and output. In this report, input already excludes both cache categories. Check that the four counts add up to the reported token total.
+3. Multiply each count by its [Standard rate](../Meter.swift) per million tokens and divide by 1,000,000. Cache writes use 1.25 times the input rate. The summary can combine many requests, so Cost Lens makes no Fast or long-context adjustment. For example, 300,000 input tokens spread across several calls do not establish that any individual call exceeded 272,000.
+4. Sum the unrounded costs for the day. A successful recheck replaces that day’s estimate. If the report is incomplete, Cost Lens keeps the last successful reading and retries. [How the report loads](openclaw.md#on-the-mac-running-openclaw)
+
 ## What does higher effort cost?
 
 Choose **By effort** to see how recorded costs break down. For each level, Cost Lens adds up the full prices of its requests and divides by the request count to show an average. Both views use the same recorded requests.
@@ -93,7 +102,7 @@ In the example above, Fast costs $0.1328 instead of $0.0664. Add two comparable 
 
 ## Verify it independently
 
-Run the first command with Python 3 and curl to check the rates. The second uses the [Mac build prerequisites](../README.md#build-from-source) and synthetic records to test [request pricing](../PricingTests.swift) and [account history](../HistoryEstimateTests.swift). Neither command needs a ChatGPT login or a paid API request.
+Run the first command with Python 3 and curl to check the rates. The second uses the [Mac build prerequisites](../README.md#build-from-source) and synthetic records to test [request pricing](../PricingTests.swift), [OpenClaw estimates](../OpenClawTests.swift) and [account history](../HistoryEstimateTests.swift). Neither command needs a ChatGPT login or a paid API request.
 
 ```sh
 python3 tests/check_prices.py

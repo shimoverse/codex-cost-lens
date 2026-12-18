@@ -181,6 +181,13 @@ import AppKit
                            comparison: ComparisonSession(chat: chat), byEffort: effort, projectID: project, query: query)
                 .frame(width: small ? 800 : 980, height: small ? 490 : 650)
         }
+        let sampleCosts = [0.84, 1.75, 0.36, 1.09, 0.62]
+        meter.snapshot?.openClaw = sampleCosts.enumerated().map { index, cost in
+            let day = calendar.date(byAdding: .day, value: -index, to: now)!
+            return OpenClawDay(date: calendar.startOfDay(for: day), tokens: Int(cost * 500_000), cost: cost)
+        }
+        try render(browser(page: .tool(.integrations)), "openclaw")
+        try render(browser(page: .tool(.integrations), small: true), "openclaw-small", dark: true)
         try render(browser(page: .daily), "daily-costs")
         try render(browser(page: .daily), "daily-dark", dark: true)
         try render(browser(.today, page: .daily), "daily-today")

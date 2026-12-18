@@ -60,7 +60,11 @@ func usageCoreTests(_ root: URL) throws {
         session.replacingOccurrences(of: "openai", with: "other"),
         web.replacingOccurrences(of: "private", with: "other")
     ].joined()
-    let original = session + context + calls + web + web + image + excluded
+    let router = session.replacingOccurrences(of: "openai", with: "openrouter")
+    let routedTurn = context.replacingOccurrences(of: "\"turn_id\"", with: "\"provider\":\"OpenRouter\",\"turn_id\"")
+    let ignored = router + context + request(1, "") + session + routedTurn + request(1, "") + context +
+        request(2, #""model_provider":"openrouter","#)
+    let original = ignored + session + context + calls + web + web + image + excluded
     try Data(original.utf8).write(to: sessions.appendingPathComponent("rollout-main.jsonl"))
     let scan = Scanner()
     let initial = scan.scan(root: dir)

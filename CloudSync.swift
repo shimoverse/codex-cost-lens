@@ -13,6 +13,7 @@ struct CloudBinding: Codable, Equatable {
     var plan: Plan?
     var pendingPlan = false
     var includeHermes = false
+    var includeOpenClaw: Bool?
     var paused = false
     var signedOut = false
     var deleting = false
@@ -86,7 +87,7 @@ extension CloudAuth: CloudLogin {}
 
 protocol CloudBackend: AnyObject {
     func sync(token: String, local: Snapshot, plan: Plan?, zone: String, editPlan: Bool,
-              includeHermes: Bool, restartAfterDelete: Bool) async throws -> CloudStore.Result
+              includeHermes: Bool, includeOpenClaw: Bool, restartAfterDelete: Bool) async throws -> CloudStore.Result
     func delete(token: String) async throws
 }
 extension CloudStore: CloudBackend {}
@@ -135,8 +136,10 @@ extension CloudStore: CloudBackend {}
     var deleted: Bool { binding?.deleted == true }
     var requiresRestart: Bool { deleted || restartKey != nil }
     var includeHermes: Bool { binding?.includeHermes == true }
+    var includeOpenClaw: Bool { binding?.includeOpenClaw == true }
     var matched: Bool { binding != nil && binding?.scope == scope && Date() < validUntil }
     var plan: Plan? { matched && signedIn ? binding?.plan : nil }
+    var savedTimeZone: TimeZone? { binding.flatMap { TimeZone(identifier: $0.zone) } }
     var calendar: Calendar? {
         guard matched, signedIn, let zone = binding?.zone, let tz = TimeZone(identifier: zone) else { return nil }
         var cal = Calendar.billing
@@ -242,7 +245,7 @@ extension CloudStore: CloudBackend {}
         Task {
             let view = try? await Task.detached(priority: .utility) {
                 let own = try SyncBatch(local, device: b.device, scope: b.scope, includeHermes: b.includeHermes)
-                return try SyncBatch.combined([own] + remotes, local: local, scope: b.scope)
+                return try SyncBatch.combined([own] + remotes, local: local, scope: b.scope, device: b.device)
             }.value
             guard serial == rendering, matched else { return }
             combined = view
@@ -380,7 +383,7 @@ extension CloudStore: CloudBackend {}
         }
         let result = try await backend.sync(token: user.idToken, local: input, plan: b.plan, zone: b.zone,
                                             editPlan: b.pendingPlan, includeHermes: b.includeHermes,
-                                            restartAfterDelete: restart)
+                                            includeOpenClaw: b.includeOpenClaw == true, restartAfterDelete: restart)
         guard request == ticket, scope == b.scope, validUntil > Date() else { throw SyncFailure.differentAccount }
         let first = !committed
         if session?.idToken != user.idToken { try auth.save(user) }
@@ -408,7 +411,7 @@ extension CloudStore: CloudBackend {}
         remotes = result.remotes
         combined = result.snapshot
         rendering += 1
-        if input.date != local?.date { merge() }
+        if input.date != local?.date || input.openClaw != local?.openClaw { merge() }
     }
 
     private func finish(_ request: Int) {
@@ -464,6 +467,13 @@ extension CloudStore: CloudBackend {}
         update(b)
     }
 
+    func setOpenClaw(_ enabled: Bool) {
+        guard var b = binding, includeOpenClaw != enabled,
+              !enabled || (matched && signedIn && !b.deleting) else { return }
+        b.includeOpenClaw = enabled
+        update(b)
+    }
+
     func pause(_ paused: Bool) {
         guard var b = binding, signedIn, !b.deleting else { return }
         b.paused = paused
@@ -485,6 +495,7 @@ extension CloudStore: CloudBackend {}
         b.signedOut = true
         b.paused = false
         b.includeHermes = false
+        b.includeOpenClaw = false
         b.plan = nil
         b.pendingPlan = false
         do { try persist(b) }
@@ -511,6 +522,7 @@ extension CloudStore: CloudBackend {}
         b.signedOut = true
         b.plan = nil
         b.includeHermes = false
+        b.includeOpenClaw = false
         b.pendingPlan = false
         try persist(b)
         invalidate()

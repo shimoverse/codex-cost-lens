@@ -44,13 +44,14 @@ import Network
     let privateChat = ChatLabel(id: "thread", projectID: "one", projectName: "Local project", title: "Local chat")
     let first = Snapshot(events: [event("shared"), event("first")],
                          chatLabels: [event("shared").billingKey: privateChat, event("first").billingKey: privateChat])
-    let second = Snapshot(events: [event("shared"), event("second")])
-    func check(_ mac: LocalSync, requests: Int, others: Int = 1) async throws {
+    let report = OpenClawDay(date: Calendar.billing.startOfDay(for: stamp), tokens: 25074, cost: 0.0051)
+    let second = Snapshot(events: [event("shared"), event("second")], openClaw: [report])
+    func check(_ mac: LocalSync, requests: Int, others: Int = 1, reports: [OpenClawDay] = []) async throws {
         guard let state = mac.state else { throw SyncFailure.storage }
         assert(state.sources.count == others && state.secrets.count == (state.hosting ? others : 1))
         // Use the view the menu actually renders. The scan and merge are asynchronous.
         for _ in 0..<200 {
-            if let combined = mac.combined, combined.events.count == requests {
+            if let combined = mac.combined, combined.events.count == requests, combined.openClaw == reports {
                 let period = combined.windows(plan.day, calendar: state.calendar)[4]
                 assert(period.requests == requests && abs(period.total - 0.30 * Double(requests)) < 0.000001)
                 assert(period.efforts[.medium]?.reasoningTokens == Double(requests * 1200))
@@ -88,30 +89,42 @@ import Network
     try await client.exchange(endpoint, host: host.id, code: code)
     assert(host.code == nil && client.state?.primary == host.id && client.state?.plan == plan)
     try await check(host, requests: 3)
-    try await check(client, requests: 3)
+    try await check(client, requests: 3, reports: [report])
+    client.includeOpenClaw(true)
+    for _ in 0..<2 {
+        try await client.exchange(endpoint, host: host.id, code: nil)
+        try await check(host, requests: 3, reports: [report])
+        try await check(client, requests: 3, reports: [report])
+    }
     listener.cancel()
 
     // Both apps restart. New work done while disconnected catches up without another code.
     let resumed = LocalSync(store: primary, discovery: false)
     let rejoined = LocalSync(store: other, discovery: false)
     assert(resumed.id == host.id && rejoined.id == client.id)
-    let more = Snapshot(events: second.events + [event("offline")])
+    assert(rejoined.state?.includeOpenClaw == true)
+    rejoined.includeOpenClaw(false) // Even without a verified account, revocation must persist.
+    let revoked = try other.load()
+    assert(revoked?.includeOpenClaw == false)
+    rejoined.includeOpenClaw(true)
+    assert(rejoined.state?.includeOpenClaw == false)
+    let more = Snapshot(events: second.events + [event("offline")], openClaw: [report])
     resumed.update(scope: scope, snapshot: first, plan: plan)
     rejoined.update(scope: scope, snapshot: more, plan: nil)
-    try await check(resumed, requests: 3)
+    try await check(resumed, requests: 3, reports: [report])
     let (nextListener, next) = try await listen(resumed)
     defer { nextListener.cancel() }
     for _ in 0..<2 {
         try await rejoined.exchange(next, host: resumed.id, code: nil)
         try await check(resumed, requests: 4)
-        try await check(rejoined, requests: 4)
+        try await check(rejoined, requests: 4, reports: [report])
     }
     rejoined.update(scope: syncScope("test-user", "other-workspace"), snapshot: more, plan: nil)
     assert(rejoined.paused && rejoined.combined == nil)
     await rejected(.offline) { try await rejoined.exchange(next, host: resumed.id, code: nil) }
     rejoined.update(scope: scope, snapshot: more, plan: nil)
     try await rejoined.exchange(next, host: resumed.id, code: nil)
-    try await check(rejoined, requests: 4)
+    try await check(rejoined, requests: 4, reports: [report])
     // A third Mac gets both existing origins, but cannot forward their records as its own.
     let third = LocalSync(store:SyncStore(folder:directory.appendingPathComponent("third")), discovery:false)
     third.update(scope:scope,snapshot:Snapshot(events:[event("third"), event("shared")]),plan:nil)
@@ -120,10 +133,10 @@ import Network
     try await check(third,requests:5,others:2)
     try await check(resumed,requests:5,others:2)
     try await rejoined.exchange(next,host:resumed.id,code:nil)
-    try await check(rejoined,requests:5,others:2)
+    try await check(rejoined,requests:5,others:2,reports:[report])
     resumed.forget(third.id)
     try await rejoined.exchange(next,host:resumed.id,code:nil)
-    try await check(rejoined,requests:4)
+    try await check(rejoined,requests:4,reports:[report])
     await rejected { try await third.exchange(next,host:resumed.id,code:nil) }
 
     // Canceled and consumed codes cannot enroll a fresh Mac.
