@@ -31,8 +31,10 @@ struct UpdateSettings: View {
 
 @MainActor final class DashboardWindow: NSWindow, NSWindowDelegate {
     var closed: (() -> Void)?
+    private let meter: Meter
 
     init(meter: Meter, selection: MenuPeriod) {
+        self.meter = meter
         super.init(contentRect: NSRect(x: 0, y: 0, width: 980, height: 650),
                    styleMask: [.titled, .closable, .resizable, .miniaturizable],
                    backing: .buffered, defer: false)
@@ -50,10 +52,12 @@ struct UpdateSettings: View {
 
     func show() {
         if isMiniaturized { deminiaturize(nil) }
+        else { meter.scanOnOpen() }
         NSApp.activate(ignoringOtherApps: true)
         makeKeyAndOrderFront(nil)
     }
 
+    func windowDidDeminiaturize(_ notification: Notification) { meter.scanOnOpen() }
     func windowWillClose(_ notification: Notification) { closed?() }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

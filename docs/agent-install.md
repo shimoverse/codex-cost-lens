@@ -29,7 +29,7 @@ Work only on approved Macs you can already reach. Keep credentials, invoices, se
 ### Install on each Mac
 
 1. Check for Apple silicon and macOS 26 or newer. If a verified copy is up to date, open it and skip to the menu bar check. Avoid downgrading a newer install. Preserve settings and pairings.
-2. Download `Cost-Lens.dmg` and `Cost-Lens.dmg.sha256` from the same [stable release](https://github.com/shimoverse/codex-cost-lens/releases/latest) into a fresh folder. Verify the image before mounting it read-only. Compare the computed SHA-256 with the downloaded checksum.
+2. Download `Cost-Lens.dmg` and `Cost-Lens.dmg.sha256` from the same [stable release](https://github.com/shimoverse/codex-cost-lens/releases/latest) into a fresh folder. Verify the image before mounting it read-only. If checking the stapled notarization ticket, check the new DMG. This release attaches the ticket to the disk image. Compare the computed SHA-256 with the downloaded checksum.
 3. Verify the app before copying. Expect bundle ID `local.costlens.CodexMeter` and the tag without its initial `v` as the app version (for example, `v0.5.3` → `0.5.3`). **Stop on any mismatch or failed check.**
 4. Quit and back up any older copy. Copy **Cost Lens.app** to **Applications**, eject the image and open the installed copy.
 
@@ -60,7 +60,7 @@ plutil -extract CFBundleShortVersionString raw "Cost Lens.app/Contents/Info.plis
 
 On first launch choose **Use this Mac only** unless the owner requested sync. If available, leave **Share app usage** off unless requested. Preserve existing analytics preferences when updating. For local setup, select **Show weekly allowance left in the menu bar** for online checks. Choose **Use last 30 days** or **Save plan** with a confirmed renewal day and monthly USD fee.
 
-Click the `>_` bubble and check the weekly reading. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
+Click the `>_` bubble and check the weekly reading. In 0.14.1 or later, check the version under **Local scan** and confirm that opening the menu starts a fresh scan. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
 
 Choose **Open dashboard** and verify that **Daily costs** opens for the selected dates. A new installation may have no priced records yet. Close the dashboard to leave the app running. The power icon quits Cost Lens.
 

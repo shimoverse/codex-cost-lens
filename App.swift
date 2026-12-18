@@ -254,10 +254,16 @@ struct CostLensTitle: View {
         }
     }
 
-    func reload(force: Bool = true) {
+    var lastLocalScan: Date? { localSnapshot?.date ?? snapshot?.date }
+
+    // Opening a window should pick up local work straight away. Reserve a
+    // forced account-history download and cloud sync for explicit refresh.
+    func scanOnOpen() { reload(force: false, opening: true) }
+
+    func reload(force: Bool = true, opening: Bool = false) {
         if force && cloud.committed { requestCloudRefresh = true }
-        refreshAccount(force: force, refreshHistory: force)
-        openClaw.refresh(calendar: agentCalendar, force: force)
+        refreshAccount(force: force || opening, refreshHistory: force)
+        openClaw.refresh(calendar: agentCalendar, force: force || opening)
         guard !loading else { return }
         loading = true
         queue.async { [scanner] in
@@ -862,18 +868,19 @@ struct Panel: View {
             HStack {
                 Button { meter.reload() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.plain).disabled(meter.loading || meter.checking).accessibilityLabel("Refresh now")
-                if let snap = meter.snapshot {
-                    Text(meter.loading ? "Scanning…" : "Local scan " + time(snap.date)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(meter.loading ? "Scanning…" : meter.lastLocalScan.map { "Local scan " + time($0) } ?? "Local scan")
+                        .foregroundStyle(.secondary)
+                    Button("v" + AppUpdates.version) { navigation.path.open(.updates) }
+                        .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
+                        .help("Version and automatic updates")
+                        .accessibilityLabel("Version " + AppUpdates.version + " and updates")
                 }
                 Spacer()
                 #if FIREBASE_ANALYTICS
                 Button("Privacy") { navigation.path.open(.privacy) }.buttonStyle(.plain)
                 Divider().frame(height: 12)
                 #endif
-                Button("v" + AppUpdates.version) { navigation.path.open(.updates) }
-                    .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
-                    .help("Version and automatic updates")
-                    .accessibilityLabel("Version " + AppUpdates.version + " and updates")
                 Button { NSApp.terminate(nil) } label: {
                     Image(systemName: "power").font(.system(size: 14, weight: .medium))
                         .frame(width: 28, height: 28).contentShape(Rectangle())
@@ -1079,12 +1086,12 @@ struct MenuQuotaLabel: View {
         if let window {
             guard window.attachedSheet == nil, NSApp.modalWindow == nil else { return }
             if window.isVisible { window.close() }
-            else { window.makeKeyAndOrderFront(nil) }
+            else { meter.scanOnOpen(); window.makeKeyAndOrderFront(nil) }
         } else { present(.overview) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if let window { window.makeKeyAndOrderFront(nil) }
+        if let window { meter.scanOnOpen(); window.makeKeyAndOrderFront(nil) }
         else if let dashboard { dashboard.show() }
         else { present(.overview) }
         return false
@@ -1117,7 +1124,7 @@ struct MenuQuotaLabel: View {
         updateLabel()
         panel.makeKeyAndOrderFront(nil)
         ProductAnalytics.shared.track(.engagement, mode: meter.mode, entry: .menu)
-        if meter.online { meter.refreshAccount(force: true) }
+        meter.scanOnOpen()
     }
 }
 

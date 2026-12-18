@@ -48,7 +48,7 @@ If the download returns 404, sign in to GitHub with an account that has access t
 
 Choose **Today** or **Last 30 days** anytime. Saving a plan adds **This cycle** and three past cycles. Changing dates leaves the weekly percentage unchanged. Close the dashboard to keep the menu running. The power icon quits Cost Lens.
 
-**Updates** — Click the version beside the power icon to check for updates. Automatic updates in v0.14.0 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
+**Updates** — Click the version under **Local scan** to check for updates. Automatic updates in v0.14.1 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
 
 ## Projects and chats
 

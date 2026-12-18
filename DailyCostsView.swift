@@ -220,7 +220,9 @@ struct DailyCostsView: View {
                 if days.count > 1 {
                     legend
                     chart.frame(minHeight: 108)
-                        .focusable().onMoveCommand { direction in
+                        // The selected day already shows where the arrow keys act.
+                        .focusable().focusEffectDisabled()
+                        .onMoveCommand { direction in
                             if direction == .left { step(-1) }
                             if direction == .right { step(1) }
                         }

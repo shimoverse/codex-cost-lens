@@ -66,7 +66,7 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 The menu shows your allowance and estimate. **Open dashboard** opens a resizable window for daily costs, projects, prices, comparisons and optional integrations. Close that window to keep Cost Lens running in the menu bar. The power icon quits the app. **Back** or **Esc** leaves an unfinished plan unchanged.
 
-Click the bubble to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to open your plan’s usage page in a browser. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
+Click the bubble to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to open your plan’s usage page in a browser. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** shows the last completed local reading. Cost Lens scans at launch, about once a minute while awake, and whenever you open the menu or dashboard. An in-progress scan can serve both windows. The circular arrow also requests fresh account history and a Google sync if enabled.
 
 Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Choose **Open dashboard → Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
 
@@ -119,9 +119,9 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 ## Update or uninstall
 
-**Automatic updates** are on by default starting in version 0.12.0. Click the version number beside the power icon to check now, see the result or switch off automatic updates. Cost Lens checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
+**Automatic updates** are on by default starting in version 0.12.0. Click the version number under **Local scan** to check now, see the result or switch off automatic updates. Cost Lens checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
 
-In versions 0.12.0 through 0.14.0, each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to the release. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
+In versions 0.12.0 through 0.14.1, each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to the release. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
 
 **Manual update** is available for older versions or Macs without GitHub CLI access. Download the latest [release](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 

@@ -12,7 +12,7 @@ Use the Mac that **runs the OpenClaw gateway**. For example, if you chat on your
 4. Check **Last check**. After your next normal Telegram exchange using a supported OpenAI model, choose **Refresh today**. If the report is still refreshing, give OpenClaw time to finish. A small estimate can appear as **<$0.01**. Hover over a row for precise values.
 5. Select **Last 30 days**. Today is checked first, then past days load in the background while the app and Mac are awake. The longest bar marks the highest estimate in the selected period. Choose **Show all** to expand more than five active days.
 
-The app checks today about every five minutes and fills in up to one previous day per minute. It rechecks the preceding day after midnight. Initial history can take around 40 minutes or longer. A date outside the last 30 days can have no data even if Codex shows activity.
+The app checks today about every five minutes and fills in up to one previous day per minute. Starting in 0.14.1, opening the menu or dashboard also requests an update for today on the gateway Mac. It rechecks the preceding day after midnight. Initial history can take around 40 minutes or longer. A date outside the last 30 days can have no data even if Codex shows activity.
 
 ## On another Mac
 
