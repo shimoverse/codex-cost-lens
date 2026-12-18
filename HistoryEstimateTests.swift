@@ -53,6 +53,13 @@ private struct HistoryFixture {
 private func expectHistory(_ period: Period, _ tokens: Int64, days: Int = 1,
                            rate: Double = 1, file: StaticString = #file, line: UInt = #line) {
     let cost = Double(tokens) * rate / 1_000_000
+    let points = period.dailyCosts
+    precondition(points.count == period.dayCount && points.first?.date == period.from &&
+                 points.last?.date == period.lastDay, "Chart dates", file: file, line: line)
+    precondition(points.reduce(0) { $0 + $1.requests } == period.requests, "Chart requests", file: file, line: line)
+    precondition(points.reduce(0) { $0 + $1.estimatedTokens } == tokens, "History tokens", file: file, line: line)
+    precondition(abs(points.reduce(0) { $0 + $1.total } - period.estimateTotal) < 1e-8,
+                 "Chart total", file: file, line: line)
     precondition(abs(period.estimateTotal - period.total - cost) < 1e-8, "Estimate", file: file, line: line)
     precondition(period.hasEstimate == (tokens > 0 || period.available), "Availability", file: file, line: line)
     if tokens == 0 {
@@ -107,6 +114,8 @@ private func testHistoryCalibration(_ f: HistoryFixture) throws {
                              [2: 400_000, 3: 400_000, 4: 800_000, 10: 1_000_000])
     expectHistory(mixed, 1_000_000, rate: 2.985)
     precondition(abs(mixed.total - 4.776) < 1e-8 && mixed.confirmedFast == 40)
+    let fastDay = mixed.dailyCosts.first { $0.date == f.calendar.startOfDay(for: f.date(4)) }!
+    precondition(abs(fastDay.total - 3.976) < 1e-8 && fastDay.tokens == 800_000 && !fastDay.hasEstimate)
 }
 
 private func testHistoryIsolation(_ f: HistoryFixture) throws {
@@ -252,6 +261,27 @@ private func testHistoryPeriods(_ f: HistoryFixture) throws {
     expectHistory(spring[4], 150_000, days: 2)
 }
 
+private func testDailyCosts() throws {
+    // Both DST transitions and a day that starts at 01:00. The sample is
+    // recorded two to four days ago. History adds a partial and a full day.
+    let fixtures = [HistoryFixture(month: 3, day: 12, zone: "America/Los_Angeles"),
+                    HistoryFixture(month: 11, day: 5, zone: "America/Los_Angeles"),
+                    HistoryFixture(month: 9, day: 10, zone: "America/Santiago")]
+    for f in fixtures {
+        let periods = try f.estimate([4: 450_000, 7: 100_000, 0: 900_000], extra: f.calls(0, count: 1))
+        let points = periods[MenuPeriod.rolling.rawValue].dailyCosts
+        precondition(points.map(\.date) == (0..<30).reversed().map { f.calendar.startOfDay(for: f.date($0)) })
+        let partial = points[25], history = points[22], empty = points[28], today = points[29]
+        precondition(partial.requests == 40 && partial.recordedTokens == 400_000 && partial.estimatedTokens == 50_000)
+        precondition(abs(partial.recordedCost - 0.4) < 1e-8 && abs(partial.estimatedCost - 0.05) < 1e-8)
+        precondition(history.hasEstimate && history.requests == 0 && history.tokens == 100_000)
+        precondition(empty.tokens == 0 && empty.total == 0 && !empty.hasEstimate)
+        precondition(today.tokens == 10_000 && !today.hasEstimate && periods[5].dailyCosts.count == 1)
+        precondition(points.reduce(0) { $0 + $1.tokens } == 1_360_000)
+    }
+    print("PASS • daily costs, priced tokens, history allocation, empty days and billing time zones")
+}
+
 func testHistoryEstimate() throws {
     let fixture = HistoryFixture()
     try testHistoryCalibration(fixture)
@@ -259,5 +289,6 @@ func testHistoryEstimate() throws {
     testHistoryAllocation()
     try testHistoryReconciliation(fixture)
     try testHistoryPeriods(fixture)
+    try testDailyCosts()
     print("PASS • historical calibration, account isolation, reconciliation, replay and billing boundaries")
 }

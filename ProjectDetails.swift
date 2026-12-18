@@ -36,7 +36,7 @@ struct UpdateSettings: View {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 980, height: 650),
                    styleMask: [.titled, .closable, .resizable, .miniaturizable],
                    backing: .buffered, defer: false)
-        title = "Cost Lens — Projects and chats"
+        title = "Cost Lens — Dashboard"
         isReleasedWhenClosed = false
         isRestorable = false
         contentMinSize = NSSize(width: 800, height: 490)
@@ -74,7 +74,12 @@ struct UpdateSettings: View {
 extension Meter {
     var canBrowse: Bool {
         guard online else { return true }
-        return account?.syncID != nil && account?.fresh(Date()) == true
+        #if RENDER
+        let now = snapshot?.date ?? Date()
+        #else
+        let now = Date()
+        #endif
+        return account?.syncID != nil && account?.fresh(now) == true
     }
 }
 
@@ -85,24 +90,11 @@ struct Dashboard: View {
 
     var body: some View {
         Group {
-            if !meter.canBrowse {
-                if meter.checking {
-                    ProgressView("Checking account…")
-                } else {
-                    ContentUnavailableView {
-                        Label("Check your Codex account", systemImage: "person.crop.circle")
-                    } description: {
-                        Text("Verify your signed-in workspace to see chats on this Mac.")
-                    } actions: { Button("Try again") { meter.reload() } }
-                }
-            } else if meter.periods.count == 7 {
-                let checking = meter.online && meter.checking
+            if meter.periods.count == 7 {
                 ProjectDetails(meter: meter, destinations: destinations, selection: selection)
                     .id(meter.account?.syncID)
                     .id(meter.cloud.signedIn)
                     .id(meter.online)
-                    .opacity(checking ? 0 : 1).accessibilityHidden(checking).disabled(checking)
-                    .overlay { if checking { ProgressView("Checking account…") } }
             } else {
                 ProgressView("Reading local usage…")
             }
@@ -114,10 +106,17 @@ private func count(_ n: Int, _ unit: String) -> String {
     compactCount(n) + " " + unit + (n == 1 ? "" : "s")
 }
 
+enum DashboardPage: Equatable {
+    case daily, chats, tool(DashboardTool)
+}
+
 struct ProjectDetails: View {
     @ObservedObject var meter: Meter
     let destinations: Destinations
     @State var selection: MenuPeriod?
+    @State var page: DashboardPage = .daily
+    @StateObject var comparison = ComparisonSession()
+    @State var byEffort = false
     @State var projectID: String?
     @State var query = ""
     @State var recent = false
@@ -125,12 +124,16 @@ struct ProjectDetails: View {
     @FocusState private var searching: Bool
 
     private var period: Period {
-        guard let selection else { return archive }
-        return meter.periods[MenuPeriod.selection(selection, plan: meter.plan).rawValue]
+        let selected = selection.map { meter.periods[MenuPeriod.selection($0, plan: meter.plan).rawValue] } ?? archive
+        // Withhold a previous account's numbers even if a check expires
+        // before the filtered snapshot arrives. Manual comparisons still work.
+        guard meter.canBrowse else { return Period(from: selected.from, to: selected.to, calendar: selected.calendar) }
+        return selected
     }
     private var archive: Period { meter.periods[6] }
     private var work: WorkBreakdown { period.work }
     private var project: WorkProject? { work.projects.first { $0.id == projectID } }
+    private var checking: Bool { meter.online && meter.checking }
     private var filter: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func price(_ amount: Double) -> some View {
@@ -139,11 +142,12 @@ struct ProjectDetails: View {
     }
 
     private func sidebarRow(_ item: WorkProject?) -> some View {
-        let selected = project?.id == item?.id
+        let selected = page == .chats && project?.id == item?.id
         let title = item?.name ?? "All chats"
         let total = item?.total ?? work.total
-        let detail = count(item?.chats.count ?? work.chats.count, "chat")
+        let detail = count(item?.chats.count ?? work.chats.count, "chat") + (item == nil ? " · This Mac" : "")
         return Button {
+            page = .chats
             projectID = item?.id
             query = ""
             searching = false
@@ -165,9 +169,25 @@ struct ProjectDetails: View {
             .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            CostLensTitle().padding(.horizontal, 10).padding(.bottom, 6)
+    private func link(_ destination: DashboardPage, _ title: String, _ symbol: String) -> some View {
+        let selected = page == destination
+        return Button {
+            searching = false
+            page = destination
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).frame(width: 20).foregroundStyle(selected ? accent : .secondary)
+                Text(title).fontWeight(selected ? .semibold : .medium)
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 10).frame(height: 33)
+                .background(selected ? accent.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(title)
+            .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    private var projects: some View {
+        VStack(alignment: .leading, spacing: 7) {
             sidebarRow(nil)
             HStack {
                 Text("Projects")
@@ -181,18 +201,18 @@ struct ProjectDetails: View {
                     }
                 }.scrollBounceBehavior(.basedOnSize)
                     .onChange(of: selection) {
-                        if let project { proxy.scrollTo(project.id) }
+                        if page == .chats, let project { proxy.scrollTo(project.id) }
                         else if let first = work.projects.first { proxy.scrollTo(first.id, anchor: .top) }
                     }
             }
-            Divider()
             if selection != nil && archive.work.chats.count > work.chats.count {
                 Button {
                     selection = nil
+                    page = .chats
                     query = ""
                     projectID = nil
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Label("Show all available", systemImage: "clock.arrow.circlepath")
                             .fontWeight(.medium).foregroundStyle(accent)
                         Text(count(archive.work.projects.count, "project") + " · " + count(archive.work.chats.count, "chat"))
@@ -200,14 +220,42 @@ struct ProjectDetails: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }.buttonStyle(.plain).padding(.horizontal, 10)
             }
+        }
+    }
+
+    private var tools: [DashboardTool] {
+        DashboardTool.allCases.filter { meter.online || $0 != .activity }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CostLensTitle().padding(.horizontal, 10).padding(.bottom, 4)
+            link(.daily, "Daily costs", "chart.bar.fill")
+            if meter.canBrowse {
+                projects.opacity(checking ? 0 : 1).accessibilityHidden(checking).disabled(checking)
+                    .overlay { if checking { ProgressView("Checking account…").controlSize(.small) } }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    if checking { ProgressView("Checking account…") }
+                    else {
+                        Text("Verify your Codex account to see projects and chats.").foregroundStyle(.secondary)
+                        Button("Try again") { meter.reload() }
+                    }
+                }.padding(10).frame(maxHeight: .infinity, alignment: .top)
+            }
+            Divider()
+            VStack(spacing: 1) {
+                ForEach(tools) { tool in link(.tool(tool), tool.title, tool.symbol) }
+            }
+            Divider()
             HStack {
                 Text("v" + AppUpdates.version)
                 Spacer()
                 Button { meter.reload() } label: {
                     Label(meter.loading ? "Scanning…" : "Refresh", systemImage: "arrow.clockwise")
-                }.buttonStyle(.plain).disabled(meter.loading || meter.checking)
+                }.buttonStyle(.plain).disabled(meter.loading || meter.checking || meter.checkingActivity)
             }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 10)
-        }.padding(.horizontal, 12).padding(.vertical, 18).frame(width: 255)
+        }.padding(.horizontal, 12).padding(.vertical, 16).frame(width: 255)
             .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -384,23 +432,61 @@ struct ProjectDetails: View {
         }
     }
 
+    private func heading(_ title: String) -> some View {
+        HStack(alignment: .top) {
+            Text(title).font(.title2.weight(.semibold))
+            Spacer()
+            rangePicker
+        }.padding(.horizontal, 24).padding(.top, 22)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch page {
+        case .daily:
+            heading("Daily costs")
+            DailyCostsView(period: period) { selection = .rolling }
+                .id(ComparisonScope(period: period, account: meter.account?.syncID))
+        case .tool(let tool):
+            heading(tool.title)
+            DashboardTools(meter: meter, period: period, tool: tool, selection: selection,
+                           comparison: comparison, byEffort: $byEffort)
+                .id(tool)
+        case .chats:
+            if meter.canBrowse {
+                VStack(spacing: 0) {
+                    header
+                    rows.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    sources
+                }.opacity(checking ? 0 : 1).accessibilityHidden(checking).disabled(checking)
+                    .overlay { if checking { ProgressView("Checking account…") } }
+            } else {
+                ContentUnavailableView("Check your Codex account", systemImage: "person.crop.circle")
+            }
+        }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             sidebar
             Divider()
-            VStack(spacing: 0) {
-                header
-                rows.frame(maxWidth: .infinity, maxHeight: .infinity)
-                sources
-            }.background(Color(nsColor: .textBackgroundColor))
+            VStack(spacing: 0) { content }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(nsColor: .textBackgroundColor))
+        }
+        .onChange(of: meter.dashboardPeriod) {
+            // A new choice in the menu carries into an existing window.
+            // Bringing the window back alone keeps its own dates and drafts.
+            if let requested = meter.dashboardPeriod { selection = requested }
         }
         .onChange(of: selection) {
             if project == nil { projectID = nil }
         }
+        .onChange(of: ComparisonScope(period: period, account: meter.account?.syncID)) { comparison.reset() }
         .onChange(of: meter.plan) {
             if meter.plan == nil && selection?.isCycle == true { selection = .rolling }
         }
         .onExitCommand {
+            guard page == .chats else { return }
             if !query.isEmpty { query = "" }
             else if projectID != nil { projectID = nil }
         }

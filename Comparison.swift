@@ -1,21 +1,30 @@
 import SwiftUI
 
+// Ephemeral per dashboard window. A sidebar visit keeps both drafts.
+@MainActor final class ComparisonSession: ObservableObject {
+    @Published var chat: Bool
+    @Published var recorded = ComparisonDraft()
+    @Published var text = ComparisonDraft()
+    @Published var importSession = UUID()
+
+    init(chat: Bool = false) { self.chat = chat }
+
+    func reset() {
+        importSession = UUID()
+        chat = false
+        recorded = ComparisonDraft()
+        text = ComparisonDraft()
+    }
+}
+
 struct ComparisonView: View {
     let period: Period
     let mode: ProductAnalytics.Mode
-    @State private var chat = false
-    @State private var recorded = ComparisonDraft()
-    @State private var text = ComparisonDraft()
+    @ObservedObject var session: ComparisonSession
     @FocusState private var editing: String?
-    @State private var importSession = UUID()
 
-    init(period: Period, chat: Bool = false, mode: ProductAnalytics.Mode = .local) {
-        self.mode = mode
-        self.period = period
-        _chat = State(initialValue: chat)
-    }
-
-    private var draft: Binding<ComparisonDraft> { chat ? $text : $recorded }
+    private var chat: Bool { session.chat }
+    private var draft: Binding<ComparisonDraft> { chat ? $session.text : $session.recorded }
 
     private func amount(_ value: Double) -> String {
         usd(value, detailed: value < 1)
@@ -26,7 +35,7 @@ struct ComparisonView: View {
         return VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.callout.weight(.medium))
             Text(value.map(amount) ?? "—")
-                .font(.system(size: 23, weight: .semibold, design: .rounded))
+                .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(accent).monospacedDigit().lineLimit(1).minimumScaleFactor(0.64)
         }.frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
@@ -58,13 +67,13 @@ struct ComparisonView: View {
     private func number(_ title: String, _ binding: Binding<String>) -> some View {
         TextField(title, text: binding, prompt: Text("0"))
             .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
-            .monospacedDigit().frame(width: 96).focused($editing, equals: title)
+            .monospacedDigit().frame(minWidth: 100, idealWidth: 112, maxWidth: 140).focused($editing, equals: title)
             .accessibilityLabel(title)
     }
 
     private func manual(_ binding: Binding<String>) -> Binding<String> {
         Binding(get: { binding.wrappedValue }, set: {
-            importSession = UUID()
+            session.importSession = UUID()
             binding.wrappedValue = $0
         })
     }
@@ -82,7 +91,7 @@ struct ComparisonView: View {
 
     private var chatText: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("Price as", selection: $text.model) {
+            Picker("Price as", selection: $session.text.model) {
                 ForEach(prices.keys.filter { fastPrices[$0] != nil }.sorted().reversed(), id: \.self) {
                     Text($0).tag($0)
                 }
@@ -91,21 +100,21 @@ struct ComparisonView: View {
                 GridRow {
                     Text("Prompt tokens")
                     Spacer()
-                    number("Prompt tokens", manual($text.input))
+                    number("Prompt tokens", manual($session.text.input))
                 }
                 GridRow {
                     Text("Reply tokens")
                     Spacer()
-                    number("Reply tokens", manual($text.output))
+                    number("Reply tokens", manual($session.text.output))
                 }
             }
-            let session = importSession
+            let attempt = session.importSession
             ExportButton(period: period) { values in
-                guard session == importSession else { return }
+                guard attempt == session.importSession else { return }
                 editing = nil
-                text.input = String(values.input)
-                text.output = String(values.output)
-            }.id(session)
+                session.text.input = String(values.input)
+                session.text.output = String(values.output)
+            }.id(attempt)
             Text("Visible text at short-context rates with fresh input.")
                 .font(.caption).foregroundStyle(.secondary)
         }
@@ -157,43 +166,35 @@ struct ComparisonView: View {
 
     var body: some View {
         let result = draft.wrappedValue.quote(recorded: chat ? nil : period)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Compare API costs").font(.headline)
-                Spacer()
-                Text(range(period)).font(.callout).foregroundStyle(.secondary)
-            }
-            HStack {
-                Picker("Compare costs for", selection: $chat) {
+                Picker("Compare costs for", selection: $session.chat) {
                     Text("Recorded work").tag(false)
                     Text("Chat text").tag(true)
-                }.labelsHidden().pickerStyle(.segmented)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 320)
                     .onChange(of: chat) {
                         editing = nil
-                        importSession = UUID()
+                        session.importSession = UUID()
                         if chat { ProductAnalytics.shared.track(.featureOpened, mode: mode, feature: .chatText) }
                     }
                 Spacer()
                 Button("Reset") {
                     editing = nil
-                    importSession = UUID()
+                    session.importSession = UUID()
                     draft.wrappedValue = ComparisonDraft()
                 }.controlSize(.small).disabled(draft.wrappedValue == ComparisonDraft())
                     .accessibilityLabel("Reset this comparison")
             }
             comparison(result)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if chat { chatText }
-                    else { recordedWork(try? result.get()).padding(.vertical, 11) }
-                    Divider()
-                    extras
-                }.padding(.horizontal, 3).padding(.vertical, 4)
-            }.frame(height: 318).scrollBounceBehavior(.basedOnSize).id(chat)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 325), spacing: 24, alignment: .topLeading)], spacing: 18) {
+                if chat { chatText }
+                else { recordedWork(try? result.get()) }
+                extras
+            }
             Text(!chat && period.history != nil
                  ? "Recorded requests only. Account history estimates stay separate."
                  : "Your tracked estimate stays the same as you compare.")
                 .font(.caption).foregroundStyle(.secondary)
-        }.fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

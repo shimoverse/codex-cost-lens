@@ -31,6 +31,7 @@ struct CostLensTitle: View {
 @MainActor final class Meter: ObservableObject {
     @Published var snapshot: Snapshot?
     @Published var periods: [Period] = []
+    @Published var dashboardPeriod: MenuPeriod?
     @Published var plan: Plan?
     @Published var loading = false
     @Published var checking = false
@@ -476,55 +477,54 @@ struct ActivityDetails: View {
     let period: Period
     let now: Date
 
-    private func result(_ report: AccountActivity.Summary) -> some View {
+    private func result(_ report: AccountActivity.Summary, checked: Date) -> some View {
         let peak = max(1, report.days.map(\.tokens).max() ?? 0)
         return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Tokens reported by OpenAI").font(.callout.weight(.medium))
-                Text(compactCount(report.total))
-                    .font(.system(size: 31, weight: .semibold, design: .rounded))
-                    .foregroundStyle(accent)
-                    .fullValue(report.total.formatted() + " tokens")
-                if let latest = report.days.first {
-                    Text("Through " + stamp(latest.date, calendar: period.calendar))
-                        .font(.callout).foregroundStyle(.secondary)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Tokens reported by OpenAI").font(.callout.weight(.medium))
+                    Text(compactCount(report.total))
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(accent)
+                        .fullValue(report.total.formatted() + " tokens")
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) {
+                    if let latest = report.days.first {
+                        Text("Through " + stamp(latest.date, calendar: period.calendar))
+                    }
+                    let day = Calendar.billing.isDate(checked, inSameDayAs: now) ? "" : stamp(checked) + " at "
+                    Text("Account checked " + day + time(checked))
+                }.font(.callout).foregroundStyle(.secondary)
+            }.padding(14)
                 .background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
             Text("Daily tokens").font(.headline)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(report.days) { day in
-                        let label = stamp(day.date, calendar: period.calendar)
-                        HStack(spacing: 10) {
-                            Text(label).frame(width: 58, alignment: .leading)
-                            GeometryReader { box in
-                                Capsule().fill(Color.secondary.opacity(0.12))
-                                Capsule().fill(accent).frame(width: box.size.width * CGFloat(day.tokens) / CGFloat(peak))
-                            }.frame(height: 6).accessibilityHidden(true)
-                            Text(compactCount(day.tokens)).monospacedDigit()
-                                .frame(width: 76, alignment: .trailing)
-                        }.frame(height: 29).contentShape(Rectangle())
-                            .accessibilityElement(children: .ignore)
-                            .fullValue(label + " · " + day.tokens.formatted() + " tokens")
-                    }
-                }.padding(.trailing, 8)
-            }.frame(height: CGFloat(min(9, report.days.count)) * 29)
+            LazyVStack(spacing: 0) {
+                ForEach(report.days) { day in
+                    let label = stamp(day.date, calendar: period.calendar)
+                    HStack(spacing: 10) {
+                        Text(label).frame(width: 70, alignment: .leading)
+                        GeometryReader { box in
+                            Capsule().fill(Color.secondary.opacity(0.12))
+                            Capsule().fill(accent).frame(width: box.size.width * CGFloat(day.tokens) / CGFloat(peak))
+                        }.frame(height: 8).accessibilityHidden(true)
+                        Text(compactCount(day.tokens)).monospacedDigit()
+                            .frame(width: 80, alignment: .trailing)
+                    }.frame(height: 32).contentShape(Rectangle())
+                        .accessibilityElement(children: .ignore)
+                        .fullValue(label + " · " + day.tokens.formatted() + " tokens")
+                }
+            }
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("ChatGPT account activity").font(.headline)
-                Spacer()
-                Text(range(period)).font(.callout).foregroundStyle(.secondary)
-            }
             if !meter.online {
                 Text("Enable weekly checks to see account activity.")
             } else if let activity = meter.visibleActivity(at: now) {
                 if let report = activity.summary(period: period, through: now, activeScope: activity.scope) {
-                    result(report)
+                    result(report, checked: activity.checked)
                 } else {
                     Text("No daily totals yet for these dates.").foregroundStyle(.secondary)
                 }
@@ -533,7 +533,7 @@ struct ActivityDetails: View {
             } else {
                 Text("Daily activity unavailable. Check your Codex sign-in and refresh.").foregroundStyle(.secondary)
             }
-        }.fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -564,10 +564,8 @@ struct PricingDetails: View {
             HStack {
                 Text(level.title).fontWeight(.semibold)
                 Spacer()
-                if period.efforts.count > 1 {
-                    Text(amount(usage.total)).fontWeight(.medium).monospacedDigit()
-                        .fullValue(exactUSD(usage.total, detailed: true))
-                }
+                Text(amount(usage.total)).fontWeight(.medium).monospacedDigit()
+                    .fullValue(exactUSD(usage.total, detailed: true))
             }.foregroundStyle(accent)
             let unit = usage.requests == 1 ? " request" : " requests"
             let average = usage.total / Double(usage.requests)
@@ -590,23 +588,22 @@ struct PricingDetails: View {
                 if let usage = period.efforts[level] { effortCard(level, usage) }
             }
         } else {
-            ForEach(period.bills.keys.sorted(), id: \.self) { key in
-                if let bill = period.bills[key] {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(key).fontWeight(.semibold)
-                            Spacer()
-                            if period.bills.count > 1 {
-                                Text(amount(bill.total)).fontWeight(.medium)
-                                    .fullValue(exactUSD(bill.total, detailed: true))
-                            }
-                        }.foregroundStyle(accent)
-                        line("Regular input", bill.input)
-                        if bill.reads.tokens > 0 { line("Cache reads", bill.reads) }
-                        if bill.writes.tokens > 0 { line("Cache writes · 30 min", bill.writes) }
-                        line("Output incl. reasoning", bill.output)
-                    }.padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
-                }
+            let bills = period.bills.values.sorted {
+                $0.total == $1.total ? $0.key < $1.key : $0.total > $1.total
+            }
+            ForEach(bills, id: \.key) { bill in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(bill.key).fontWeight(.semibold)
+                        Spacer()
+                        Text(amount(bill.total)).fontWeight(.medium).monospacedDigit()
+                            .fullValue(exactUSD(bill.total, detailed: true))
+                    }.foregroundStyle(accent)
+                    line("Regular input", bill.input)
+                    if bill.reads.tokens > 0 { line("Cache reads", bill.reads) }
+                    if bill.writes.tokens > 0 { line("Cache writes · 30 min", bill.writes) }
+                    line("Output incl. reasoning", bill.output)
+                }.padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
             }
         }
     }
@@ -634,35 +631,32 @@ struct PricingDetails: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text("Models and pricing").font(.headline)
-                Spacer()
-                Text(period.estimateLabel).font(.headline).fullValue(period.estimateDescription)
-            }
-            if let monthlyFee, period.hasEstimate {
-                HStack {
-                    Text("Monthly fee")
+        VStack(alignment: .leading, spacing: 14) {
+            if period.hasEstimate {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(period.estimateLabel).font(.system(size: 26, weight: .semibold))
+                        .fullValue(period.estimateDescription)
+                    Text("at API rates").foregroundStyle(.secondary)
                     Spacer()
-                    Text(usd(monthlyFee)).monospacedDigit()
-                }.font(.callout).foregroundStyle(.secondary)
+                    if let monthlyFee {
+                        Text("Monthly fee " + usd(monthlyFee)).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
             }
             if let history = period.history { historyBreakdown(history) }
             if period.available {
                 let unit = period.requests == 1 ? " priced request" : " priced requests"
-                let dateAndRequests = range(period) + " · " + compactCount(period.requests) + unit
                 let active = period.dayCount > 1 ? " · " + days(period.active.count) : ""
-                Text(dateAndRequests + active)
+                Text(compactCount(period.requests) + unit + active)
                     .font(.callout).foregroundStyle(.secondary)
-                    .fullValue(range(period) + " · " + period.requests.formatted() + unit + active)
+                    .fullValue(period.requests.formatted() + unit + active)
                 Picker("Group costs", selection: $byEffort) {
                     Text("By model").tag(false)
                     Text("By effort").tag(true)
-                }.labelsHidden().pickerStyle(.segmented)
-                if byEffort ? period.efforts.count > 3 : period.bills.count > 1 {
-                    ScrollView { VStack(spacing: 9) { rows }.padding(.trailing, 6) }
-                        .frame(height: 310).id(byEffort)
-                } else { rows }
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 320)
+                let count = byEffort ? period.efforts.count : period.bills.count
+                let width: GridItem.Size = count == 1 ? .flexible() : .adaptive(minimum: 310)
+                LazyVGrid(columns: [GridItem(width, spacing: 12, alignment: .topLeading)], spacing: 12) { rows }
                 if byEffort {
                     Text("Higher effort can use more tokens. Reasoning is included at the output rate. Averages also depend on the model and task.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -671,7 +665,6 @@ struct PricingDetails: View {
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                Text(range(period)).font(.callout).foregroundStyle(.secondary)
                 Text(period.history == nil ? "No priced requests for these dates." : "Model and effort details are available for recorded requests only.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -689,19 +682,11 @@ struct Panel: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @ObservedObject var meter: Meter
     @ObservedObject var navigation: PanelRouter
-    @State var byEffort = false
-
-    init(meter: Meter, navigation: PanelRouter, byEffort: Bool = false) {
-        self.meter = meter
-        self.navigation = navigation
-        _byEffort = State(initialValue: byEffort)
-    }
 
     private var selected: MenuPeriod? {
         get { navigation.path.selected }
         nonmutating set { navigation.path.selected = newValue }
     }
-    private var showingActivity: Bool { navigation.path.page == .activity }
     private var selection: MenuPeriod { .selection(selected, plan: meter.plan) }
     private var index: Int { selection.rawValue }
 
@@ -774,46 +759,15 @@ struct Panel: View {
                 Text(detail).font(.callout.weight(.medium)).foregroundStyle(accent)
             }
             Divider()
-            Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .pricing); navigation.path.open(.pricing) } label: {
-                HStack {
-                    Text("Models and pricing").fontWeight(.medium)
-                    Spacer()
-                    if !p.available && p.history != nil {
-                        Text("Estimate details").font(.callout).foregroundStyle(.secondary)
-                    } else {
-                        let unit = p.requests == 1 ? " request" : " requests"
-                        Text(compactCount(p.requests) + unit).font(.callout).foregroundStyle(.secondary)
-                            .fullValue(p.requests.formatted() + unit)
-                    }
-                    Image(systemName: "chevron.right").font(.caption)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
             Button { navigation.openDashboard?(selection) } label: {
-                HStack {
-                    Text("Projects and chats").fontWeight(.medium)
-                    Spacer()
-                    Text("Dashboard").font(.callout).foregroundStyle(.secondary)
+                HStack(spacing: 9) {
+                    Label("Open dashboard", systemImage: "chart.bar.fill").fontWeight(.semibold)
+                    Spacer(minLength: 0)
+                    Text("Daily costs, projects & more").font(.callout).foregroundStyle(.secondary)
                     Image(systemName: "arrow.up.right").font(.caption)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .comparison); navigation.path.open(.comparison) } label: {
-                HStack {
-                    Text("Compare API costs").fontWeight(.medium)
-                    Spacer()
-                    Text("Fast, chat & extras").font(.callout).foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.caption)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            if meter.online {
-                Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .accountActivity); navigation.path.open(.activity) } label: {
-                    HStack {
-                        Text("ChatGPT account activity").fontWeight(.medium)
-                        Spacer()
-                        Text("Daily tokens").font(.callout).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.caption)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain)
-            }
+                }.frame(minHeight: 28).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("Open dashboard")
+                .accessibilityHint("Daily costs, projects, chats, pricing and account activity")
         }
     }
 
@@ -843,7 +797,6 @@ struct Panel: View {
             .frame(width: panelWidth)
             .fixedSize(horizontal: false, vertical: true)
             .onChange(of: meter.plan) { selected = nil }
-            .onChange(of: byEffort) { if byEffort { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .effort) } }
     }
 
     @ViewBuilder private var page: some View {
@@ -854,8 +807,6 @@ struct Panel: View {
         case .welcome, .sync:
             SyncChoices(meter: meter, sync: meter.sync, cloud: meter.cloud,
                         firstRun: navigation.path.page == .welcome, showPlan: openPlan, close: leaveSync)
-        case .comparison:
-            ComparisonScreen(meter: meter, selection: selection, back: { navigation.path.back() })
         case .privacy:
             VStack(alignment: .leading, spacing: 14) {
                 BackButton { navigation.path.back() }
@@ -865,71 +816,45 @@ struct Panel: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
         case .updates:
             UpdateSettings { navigation.path.back() }
-        case .overview, .pricing, .activity:
-            #if RENDER
-            content(at: meter.snapshot?.date ?? Date())
-            #else
-            if showingActivity {
-                TimelineView(.periodic(from: .now, by: 1)) { context in content(at: context.date) }
-            } else {
-                content(at: Date())
-            }
-            #endif
+        case .overview:
+            overview
         }
     }
 
-    private func content(at now: Date) -> some View {
+    private var overview: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                if showingActivity || navigation.path.page == .pricing {
-                    BackButton { navigation.path.back() }
-                    Spacer()
-                } else {
-                    CostLensTitle()
-                    Spacer()
-                    Button(meter.cloud.committed ? "Google sync" : meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action: openSync)
-                        .controlSize(.small)
-                    if meter.canEditPlan {
-                        Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: openPlan).controlSize(.small)
-                    }
+                CostLensTitle()
+                Spacer()
+                Button(meter.cloud.committed ? "Google sync" : meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action: openSync)
+                    .controlSize(.small)
+                if meter.canEditPlan {
+                    Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: openPlan).controlSize(.small)
                 }
             }
             if let snap = meter.snapshot, meter.periods.count >= 6 {
-                if showingActivity {
-                    ActivityDetails(meter: meter, period: meter.periods[index], now: now)
-                } else if navigation.path.page == .pricing {
-                    PricingDetails(period: meter.periods[index],
-                                   monthlyFee: selection.isCycle ? meter.plan?.price : nil,
-                                   byEffort: $byEffort)
-                } else { summary(snap, meter.periods) }
+                summary(snap, meter.periods)
             } else { Text("Checking local usage…").padding(.vertical, 12) }
             Divider()
             HStack {
                 Button { meter.reload() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.plain).disabled(meter.loading || meter.checking || (showingActivity && meter.checkingActivity)).accessibilityLabel("Refresh now")
-                if showingActivity {
-                    if let activity = meter.visibleActivity(at: now) {
-                        let day = Calendar.billing.isDate(activity.checked, inSameDayAs: now)
-                            ? "" : stamp(activity.checked) + " at "
-                        Text("Account checked " + day + time(activity.checked)).foregroundStyle(.secondary)
-                    }
-                } else if let snap = meter.snapshot {
+                    .buttonStyle(.plain).disabled(meter.loading || meter.checking).accessibilityLabel("Refresh now")
+                if let snap = meter.snapshot {
                     Text(meter.loading ? "Scanning…" : "Local scan " + time(snap.date)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 #if FIREBASE_ANALYTICS
-                if navigation.path.page == .overview {
-                    Button("Privacy") { navigation.path.open(.privacy) }.buttonStyle(.plain)
-                    Divider().frame(height: 12)
-                }
+                Button("Privacy") { navigation.path.open(.privacy) }.buttonStyle(.plain)
+                Divider().frame(height: 12)
                 #endif
-                if navigation.path.page == .overview {
-                    Button("v" + AppUpdates.version) { navigation.path.open(.updates) }
-                        .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
-                        .help("Version and automatic updates")
-                        .accessibilityLabel("Version " + AppUpdates.version + " and updates")
-                }
-                Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
+                Button("v" + AppUpdates.version) { navigation.path.open(.updates) }
+                    .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
+                    .help("Version and automatic updates")
+                    .accessibilityLabel("Version " + AppUpdates.version + " and updates")
+                Button { NSApp.terminate(nil) } label: {
+                    Image(systemName: "power").font(.system(size: 14, weight: .medium))
+                        .frame(width: 28, height: 28).contentShape(Rectangle())
+                }.buttonStyle(.plain).help("Quit Cost Lens").accessibilityLabel("Quit Cost Lens")
             }.font(.callout)
         }.padding(18).frame(width: panelWidth)
     }
@@ -983,25 +908,6 @@ struct MenuQuotaLabel: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(quota.accessibility)
         .help(quota.accessibility)
-    }
-}
-
-struct ComparisonScreen: View {
-    @ObservedObject var meter: Meter
-    let selection: MenuPeriod
-    var back: () -> Void = {}
-    var body: some View {
-        let index = MenuPeriod.selection(selection, plan: meter.plan).rawValue
-        VStack(alignment: .leading, spacing: 12) {
-            BackButton(action: back)
-            if meter.periods.indices.contains(index) {
-                let period = meter.periods[index]
-                ComparisonView(period: period, mode: meter.mode)
-                    .id(ComparisonScope(period: period, account: meter.account?.syncID))
-            } else {
-                Text("Checking local usage…")
-            }
-        }.padding(18).frame(width: panelWidth)
     }
 }
 
@@ -1092,8 +998,8 @@ struct ComparisonScreen: View {
             guard let self, self.isVisible, !self.isKeyWindow, self.attachedSheet == nil,
                   NSApp.modalWindow == nil, !self.meter.cloud.authorizing else { return }
             if self.meter.sync.pending { return }
-            if self.router.path.page == .plan || self.router.path.page == .comparison {
-                // Users can follow the billing/export links and come back
+            if self.router.path.page == .plan {
+                // Users can follow billing links and come back
                 // without losing their draft or covering the browser.
                 self.orderOut(nil)
             } else {
@@ -1169,6 +1075,7 @@ struct ComparisonScreen: View {
         router.openDashboard = { [weak self] period in
             guard let self else { return }
             self.window?.close()
+            self.meter.dashboardPeriod = period
             if self.dashboard == nil {
                 let browser = DashboardWindow(meter: self.meter, selection: period)
                 browser.closed = { [weak self] in self?.dashboard = nil }

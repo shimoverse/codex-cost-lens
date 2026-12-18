@@ -9,5 +9,5 @@ swift -module-cache-path "$CACHE" packaging/Artwork.swift "$OUT/preview-art" --d
 # Give the preview its own bundle identity and the actual release version.
 cp Info.plist "$OUT/preview.plist"
 plutil -replace CFBundleIdentifier -string local.costlens.CodexMeter.preview "$OUT/preview.plist"
-swiftc "${FLAGS[@]}" -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$OUT/preview.plist" -D RENDER "${CORE[@]}" App.swift ProjectDetails.swift SyncView.swift SyncChoices.swift Comparison.swift ExportButton.swift Preview.swift "${OBJECTS[@]}" -o "$OUT/preview"
+swiftc "${FLAGS[@]}" -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$OUT/preview.plist" -D RENDER "${CORE[@]}" App.swift ProjectDetails.swift DailyCostsView.swift DashboardTools.swift SyncView.swift SyncChoices.swift Comparison.swift ExportButton.swift Preview.swift "${OBJECTS[@]}" -o "$OUT/preview"
 "$OUT/preview"

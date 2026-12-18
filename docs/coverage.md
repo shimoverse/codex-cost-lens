@@ -1,6 +1,6 @@
 # What Cost Lens counts
 
-**Weekly Codex allowance** tells you how much of a limit your account has left. **API estimate** prices detailed records and can estimate additional tokens from **ChatGPT account activity** for past days. There’s no fixed conversion from the weekly percentage to dollars.
+**Weekly Codex allowance** tells you how much of a limit your account has left. **API estimate** prices detailed records and can estimate additional tokens from **Account activity** for past days. There’s no fixed conversion from the weekly percentage to dollars.
 
 ## Phone and browser
 
@@ -20,11 +20,20 @@ You need [Cost Lens on a Mac](setup.md) to use the menu bar. You can check your 
 
 The app displays the weekly Codex window only. A five-hour or feature-specific limit can apply separately. The panel shows the next reset time. Hover over the weekly percentage to see when Codex checked it. A reading expires after five minutes or at its reset, whichever comes first. **Last local record** is an older observation from a session file. It won’t replace a missing live percentage in the menu bar.
 
+## Daily costs
+
+**Open dashboard** shows the estimate for the dates selected in the menu. Change dates in the dashboard to review another period. For a single day, choose **Show last 30 days** to see the trend.
+
+- Each bar shows one calendar day in your billing time zone. **Recorded usage** includes priced requests from this Mac, eligible synced records and Hermes. **Estimated history** adds the value of unmatched account tokens to the date they were reported. [How we estimate history](methodology.md#account-history).
+- Hover over a day to inspect it. Click to keep it selected when you move away. Use the arrows below the chart to move one day at a time. Empty dates have no priced activity in the available records.
+- **Tokens** counts input and output for priced requests, plus tokens in the history estimate. Cache reads and reasoning are already included. **Daily average** divides the full estimate by the number of calendar dates in the period, including days without a recorded cost.
+- The dollar values estimate what the work would cost at API rates. Your subscription fee and actual charges are separate. The chart and menu use the same total before rounding.
+
 ## Account activity
 
-With online checks enabled, select a period and open **ChatGPT account activity**. **Through** shows the latest day with reported usage. **Account checked** shows when Cost Lens last received the report. A longer bar means more tokens that day.
+With online checks enabled, select a period and choose **Open dashboard → Account activity**. **Through** shows the latest day with reported usage. **Account checked** shows when Cost Lens last received the report. A longer bar means more tokens that day.
 
-<p align="center"><img src="activity.png" width="368" alt="Example OpenAI account token total and daily token counts, with a bar for each reported day"></p>
+<p align="center"><img src="activity.png" width="760" alt="Example OpenAI account token total and daily token counts, with a bar for each reported day"></p>
 
 - **Daily tokens** come from the [Codex account activity report](https://learn.chatgpt.com/docs/app-server). The app checks about every 15 minutes when running and awake, and on manual refresh. It catches up at the next successful check without needing another device nearby. Cost Lens keeps up to 135 days of reported totals on this Mac. Corrections replace the previous value for that date, even when it changes to zero. The report can lag and some accounts omit dates. The account check time and the latest reported day can differ.
 - **Counts** use K for thousands, M for millions and B for billions. Hover over a count to see its full value. Dollar totals show the full amount, such as $1,234.56.
@@ -32,7 +41,7 @@ With online checks enabled, select a period and open **ChatGPT account activity*
 
 ## Projects and chats
 
-**Projects and chats** opens a separate dashboard. It starts on the menu’s dates. Use the date picker or **Show all available** to browse up to 135 days. Closing the window leaves Cost Lens in the menu bar.
+Choose **Open dashboard**, then **All chats** or a project in the sidebar. Use the date picker or **Show all available** to browse up to 135 days. Closing the dashboard leaves Cost Lens in the menu bar.
 
 - Select a project to see its chats. Cost Lens groups chats by their starting folder. Different paths with the same folder name get short suffixes. **No project** collects chats without a usable folder. **Open folder** appears when the selected project has a verified local folder.
 - Search **All chats** by title, project or displayed date. The results have their own subtotal. Sort by **Highest cost** or **Most recent**. If a title is missing, the last activity date helps identify the chat.
@@ -44,7 +53,7 @@ With online checks enabled, select a period and open **ChatGPT account activity*
 
 ## Compare API costs
 
-Choose **This cycle**, **Today** or another period, then **Compare API costs**. Try different quantities in the comparison panel. Your changes stay out of the tracked estimate. **Reset** restores the selected tab. Choosing **Back** or closing the panel discards your inputs.
+Choose **Open dashboard → Compare API costs** to try different quantities. Your changes stay out of the tracked estimate. **Reset** restores the selected tab. You can switch sidebar sections and keep your inputs. Closing the dashboard or changing the date range or account clears them.
 
 - **Recorded work** compares the same token counts at Standard and Fast. It excludes the estimated account history portion, so the comparison can be lower than the main estimate. The search field starts with unique completed hosted searches in supported records. Page opens, in-page finds and links are excluded. Edit the count to model a different number of calls.
 - **Extras** adds the same optional fees to either speed. Enter active GPT-Live-1.1 minutes for the connection cost. A task launched by voice can use additional tokens. Image output uses billable GPT-Image-2.6 tokens. The app can show completed generation counts but a count alone cannot establish output tokens. Photo uploads and images found on the web are different. See [rates and assumptions](methodology.md#speed-and-extras).
@@ -53,7 +62,7 @@ Choose **This cycle**, **Today** or another period, then **Compare API costs**. 
 ### Estimate chats from your phone or browser
 
 1. On your Mac, follow [OpenAI’s export instructions](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) for the account you want to estimate. Export availability varies by plan. You can use ChatGPT on the web. There is no phone setup.
-2. In Cost Lens choose the dates, then **Compare API costs → Chat text → Open ChatGPT export**. Select the downloaded ZIP or a conversations JSON file. The comparison uses the file you choose regardless of the Mac’s current sign-in.
+2. In Cost Lens choose the dates, then **Open dashboard → Compare API costs → Chat text → Open ChatGPT export**. Select the downloaded ZIP or a conversations JSON file. The comparison uses the file you choose regardless of the Mac’s current sign-in.
 3. Review the prompt and reply counts and choose a model for the comparison. The app estimates one token per four visible characters, rounded up per message. [This is an English approximation](https://help.openai.com/en/articles/4936856-understanding-and-counting). Other languages and code can differ substantially.
 
 Cost Lens follows the selected conversation branch and counts dated user and assistant text once per message ID. It skips hidden messages, tools and other branches. It cannot reconstruct cache use, repeated context, hidden reasoning or the model that served every request. Each import replaces the two token fields. Choose a new export to include later chats. Supported ZIPs contain conversations.json or numbered conversation JSON files, up to 64 MiB each and 256 MiB in total. Selecting an individual part estimates only that part.
@@ -62,7 +71,7 @@ Cost Lens follows the selected conversation branch and counts dated user and ass
 
 Cost Lens scans supported session files about once a minute while the app is running and the Mac is awake. It calculates costs locally. With online checks enabled, it reads [existing Codex account data](https://learn.chatgpt.com/docs/app-server) for the weekly balance about every two minutes and daily activity about every 15 minutes. Opening the menu also checks the balance. The refresh arrow requests all three updates. Neither automatic nor manual checks send prompts or generate model tokens.
 
-**≈** means the total includes an estimate from account history. Select **Models and pricing** to see the split. New records or corrections can raise or lower the estimate for a past period.
+**≈** means the total includes an estimate from account history. Choose **Open dashboard → Models and pricing** to see the split. New records or corrections can raise or lower the estimate for a past period.
 
 - **This cycle** starts on your saved [renewal day](setup.md#find-your-renewal-day) and shows usage through the latest scan. **Edit plan** shows the full cycle and next renewal. **Past cycles** lists the previous three cycles. For any cycle with an estimate, **Models and pricing** shows your currently saved monthly fee.
 - **Last 30 days** includes today and the previous 29 days. With a saved plan, the difference from **This cycle** comes from the dates that only one period includes. On day 31 of a cycle, the first day of that cycle drops out of the rolling window.
@@ -96,7 +105,7 @@ For recorded requests, Cost Lens prices uncached input, cached input and output 
 
 - **Local use** — The session index lives in memory. Cost Lens reads folder and thread metadata and available titles from the local Codex session index. It never uses a prompt or reply as a missing title. With account checks off, the list can include work from multiple accounts on this Mac. Project names, paths, chat titles, thread IDs and search text stay out of sync and analytics. Plan settings stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
 - **Online checks** — The installed Codex client handles authentication and requests limits, identity and daily token totals from OpenAI. Local preferences hold the check time, a hashed account and workspace identifier and daily totals for one identity. Switching to another verified identity replaces that history. Turning off checks clears it and pauses Mac sync. Cost Lens needs no API key.
-- **App updates** — The signed app uses GitHub CLI to check the private release and download updates. It sends no usage records, project names or chat data to GitHub. This setting is separate from Codex account checks. [Turn off automatic updates](setup.md#update-or-uninstall) by clicking the version beside **Quit**.
+- **App updates** — The signed app uses GitHub CLI to check the private release and download updates. It sends no usage records, project names or chat data to GitHub. This setting is separate from Codex account checks. [Turn off automatic updates](setup.md#update-or-uninstall) by clicking the version beside the power icon.
 - **Optional chat comparison** — The app reads only an export you select. It processes conversation text on this Mac, without extracting archive files to disk, saving the chat text or sending it to another device. The original file remains wherever you saved it.
 
 ### What sync shares

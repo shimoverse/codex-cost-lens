@@ -2,11 +2,13 @@ import Foundation
 
 // Presentation only. Never save these amounts as usage or send them to other Macs.
 struct HistoryEstimate {
-    let tokens: Int64
-    let days: Int
+    let tokensByDay: [Date: Int64]
+    var tokens: Int64 { tokensByDay.values.reduce(0, +) }
+    var days: Int { tokensByDay.count }
     let ratePerMillion: Double
     let sampleRequests: Int
-    var cost: Double { Double(tokens) / 1_000_000 * ratePerMillion }
+    func cost(for tokens: Int64) -> Double { Double(tokens) / 1_000_000 * ratePerMillion }
+    var cost: Double { cost(for: tokens) }
 
     // Account dates have no specified time zone. Match identical dates first.
     // A surplus may cover the previous/next date. Across a run of matched dates
@@ -98,14 +100,13 @@ extension Snapshot {
         let missing = HistoryEstimate.unmatched(reported: reported, recorded: recorded)
         for i in periods.indices {
             let period = periods[i]
-            var tokens: Int64 = 0, days = 0
+            var tokensByDay = [Date: Int64]()
             for j in missing.indices where missing[j] > 0 && dates[j] >= period.from && dates[j] < period.to {
                 // summary() has already checked the sum of the entire report.
-                tokens += missing[j]
-                days += 1
+                tokensByDay[dates[j]] = missing[j]
             }
-            if tokens > 0 {
-                periods[i].history = HistoryEstimate(tokens: tokens, days: days, ratePerMillion: rate,
+            if !tokensByDay.isEmpty {
+                periods[i].history = HistoryEstimate(tokensByDay: tokensByDay, ratePerMillion: rate,
                                                      sampleRequests: requests)
             }
         }

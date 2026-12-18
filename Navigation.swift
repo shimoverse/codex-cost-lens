@@ -3,7 +3,7 @@ import Foundation
 // Only the current page is rendered. Back never commits an unfinished form.
 struct PanelNavigation: Equatable {
     enum Page: Equatable {
-        case overview, welcome, sync, plan, comparison, pricing, activity, privacy, updates
+        case overview, welcome, sync, plan, privacy, updates
     }
 
     private(set) var page: Page

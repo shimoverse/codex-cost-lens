@@ -72,6 +72,12 @@ func testWorkSync() throws {
     let archive = combined.windows(8, calendar: calendar, includeArchive: true).last!
     precondition(archive.dayCount == 135 && archive.requests == 6 && archive.work.requests == 3)
     expect(archive.total, archive.work.total + archive.hermesCost + archive.unmatchedCost)
+    let points = archive.dailyCosts
+    precondition(points.count == 135 && points.dropLast(2).allSatisfy { $0.requests == 0 && $0.total == 0 })
+    precondition(points[134].date == midnight && points[134].requests == 5 && points[134].tokens == 53_750)
+    expect(points[134].recordedCost, 0.1972 + 3 * 0.0664)
+    expect(points[133].total, 0.0664)
+    expect(points.reduce(0) { $0 + $1.total }, archive.estimateTotal)
     var older = local
     older.events = [-135, -134, -31, -1, 1].map { delta in
         call("day-\(delta)", at: calendar.date(byAdding: .day, value: delta, to: now)!)
@@ -84,7 +90,7 @@ func testWorkSync() throws {
     expect(windows[MenuPeriod.current.rawValue].work.total, today.work.total)
     expect(windows[MenuPeriod.previous.rawValue].work.total, 0.0664)
     expect(windows[MenuPeriod.rolling.rawValue].work.total, today.work.total + 0.0664)
-    today.history = HistoryEstimate(tokens: 1500000, days: 1, ratePerMillion: 3, sampleRequests: 150)
+    today.history = HistoryEstimate(tokensByDay: [midnight: 1500000], ratePerMillion: 3, sampleRequests: 150)
     expect(today.estimateTotal, 0.1972 + 3 * 0.0664 + 4.5)
     expect(today.work.total, 0.1972)
 
@@ -132,10 +138,12 @@ func testWorkSync() throws {
     for event in mixed.events { mixed.chatLabels[event.billingKey] = label }
     let allowed = mixed.localView(online: true, scope: owner).windows(8, calendar: calendar)[4]
     precondition(allowed.unknown == 1 && allowed.work.requests == 1)
+    precondition(allowed.dailyCosts.reduce(0) { $0 + $1.tokens } == 10_750)
     expect(allowed.work.total, 0.0664)
     for workspace in [nil, other] {
         let view = mixed.localView(online: true, scope: workspace)
-        precondition(view.windows(8, calendar: calendar)[4].work.chats.isEmpty)
+        let hidden = view.windows(8, calendar: calendar)[4]
+        precondition(hidden.work.chats.isEmpty && hidden.dailyCosts.allSatisfy { $0.tokens == 0 && $0.total == 0 })
     }
     print("PASS • private chat labels, merged pricing, unique matches, billing boundaries and history")
 }

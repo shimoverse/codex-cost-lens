@@ -451,6 +451,26 @@ private final class Reader {
     }
 }
 
+// A recorded token is counted once, including cache and reasoning within
+// input and output. History contributes only the unmatched account tokens.
+struct DailyCost: Identifiable {
+    let date: Date
+    var id: Date { date }
+    var requests = 0
+    var recordedCost = 0.0, estimatedCost = 0.0
+    var recordedTokens: Int64 = 0, estimatedTokens: Int64 = 0
+    var total: Double { recordedCost + estimatedCost }
+    var hasEstimate: Bool { estimatedTokens > 0 }
+    var tokens: Int64 { recordedTokens + min(Int64.max - recordedTokens, estimatedTokens) }
+
+    mutating func add(_ bill: TokenBill, tokens: Int64) {
+        requests += 1
+        recordedCost += bill.total
+        // Even valid individual counts from a malformed log can overflow a day.
+        recordedTokens += min(Int64.max - recordedTokens, tokens)
+    }
+}
+
 struct Period: Identifiable {
     let from:Date,to:Date
     var calendar: Calendar = .billing
@@ -460,7 +480,9 @@ struct Period: Identifiable {
     var searchCount = 0, imageCount = 0
     var bills = [String:TokenBill]()
     var efforts = [ReasoningEffort:EffortUsage]()
-    var active=Set<Date>(), models=[String:Double]()
+    var models = [String: Double]()
+    private(set) var recordedDays = [Date: DailyCost]()
+    var active: Dictionary<Date, DailyCost>.Keys { recordedDays.keys }
     var work = WorkBreakdown()
     var hermesRequests = 0, hermesCost = 0.0
     var unmatchedRequests: Int { requests - work.requests - hermesRequests }
@@ -470,6 +492,25 @@ struct Period: Identifiable {
     var history: HistoryEstimate?
     var estimateTotal: Double { total + (history?.cost ?? 0) }
     var hasEstimate: Bool { available || history != nil }
+
+    // Keep gaps visible and step in the billing calendar, including short
+    // and long days. No extra scan or repricing is needed to change dates.
+    var dailyCosts: [DailyCost] {
+        var days = [DailyCost]()
+        var day = calendar.startOfDay(for: from)
+        while day < to {
+            var point = recordedDays[day] ?? DailyCost(date: day)
+            if let history, let tokens = history.tokensByDay[day] {
+                point.estimatedTokens = tokens
+                point.estimatedCost = history.cost(for: tokens)
+            }
+            days.append(point)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = calendar.startOfDay(for: next)
+        }
+        return days
+    }
+
     mutating func add(_ event:Event, calendar:Calendar, chat: ChatLabel? = nil) {
         guard event.date >= from && event.date < to else{return}
         guard let standard = event.counts.bill(event.model) else {unknown+=1;return}
@@ -482,7 +523,10 @@ struct Period: Identifiable {
             hermesCost += bill.total
         } else if let chat { work.add(chat, amount: bill.total, at: event.date) }
         if bill.speed == .fast { confirmedFast += 1 }
-        active.insert(calendar.startOfDay(for:event.date))
+        let day = calendar.startOfDay(for: event.date)
+        // Counts.bill already validated this sum and excluded unsupported models.
+        let tokens = Int64(event.counts.input_tokens + event.counts.output_tokens)
+        recordedDays[day, default: DailyCost(date: day)].add(bill, tokens: tokens)
         total+=bill.total;requests+=1;models[event.model,default:0]+=bill.total
         efforts[event.effort, default: EffortUsage()].add(bill, reasoning:event.validReasoning)
         let key = bill.key

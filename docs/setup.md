@@ -63,21 +63,21 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 <p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with a chat bubble and 65% left"></p>
 
-**One panel, one screen at a time.** Setup, sync, comparisons and usage details open in place. Choose **Back** or press **Esc** to return. Your selected period stays in place. Back leaves an unfinished plan unchanged. Click the menu bar icon again to close the panel.
+The menu shows your allowance and estimate. **Open dashboard** opens a resizable window for daily costs, projects, prices and comparisons. Close that window to keep Cost Lens running in the menu bar. The power icon quits the app. Setup and sync stay in the menu. **Back** or **Esc** leaves an unfinished plan unchanged.
 
 Click the bubble to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to check the usage page for your plan. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
 
-Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Open **Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
+Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Choose **Open dashboard → Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
 
-**What does ≈ mean?** Cost Lens estimated part of the total from daily account tokens for past days. Open **Models and pricing** to see how much came from recorded requests and how much came from [account history](methodology.md#account-history). **Today** always uses recorded requests only.
+**What does ≈ mean?** Cost Lens estimated part of the total from daily account tokens for past days. Choose **Open dashboard → Models and pricing** to see how much came from recorded requests and how much came from [account history](methodology.md#account-history). **Today** always uses recorded requests only.
 
 Cost Lens provides best-effort estimates for informational purposes only. In version 0.10.6 or later, hover over the estimated cost to see this reminder.
 
-<p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, weekly reading, saved resets, refresh arrow and Quit button"></p>
+<p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, weekly reading, saved resets, refresh arrow and power icon"></p>
 
-Select **Last 30 days**, then **ChatGPT account activity** to [see daily token counts](coverage.md#account-activity). Daily totals can be several days behind. Select **Back** to return to your selected period.
+Select **Last 30 days → Open dashboard** for the [daily cost chart](coverage.md#daily-costs). Hover over a bar to inspect that day or click to keep it selected. Choose **Account activity** in the sidebar for [daily token counts](coverage.md#account-activity) reported by OpenAI. Those totals can lag by several days.
 
-Choose **Compare API costs** to [try Fast, web search, voice, image output or a ChatGPT export](coverage.md#compare-api-costs). You can use the comparison on a Mac without any phone software.
+Choose **Compare API costs** in the dashboard to [try Fast, web search, voice, image output or a ChatGPT export](coverage.md#compare-api-costs).
 
 ## Troubleshooting
 
@@ -87,7 +87,7 @@ Choose **Compare API costs** to [try Fast, web search, voice, image output or a 
 | `…` or `—` beside the bubble | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
 | A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and hover over the percentage to check the time. **Last local record** is historical. |
 | No estimate for these dates | Check the dates and refresh. With weekly checks on, verify the Codex sign-in and workspace. An unavailable account can temporarily hide local Codex records even when Hermes records appear. [Check coverage and missing records](coverage.md#api-estimates). |
-| **This cycle** and **Last 30 days** look similar | Compare the start dates. Only the extra days change the difference. Check **ChatGPT account activity** for those dates and **Models and pricing** for any estimated history. |
+| **This cycle** and **Last 30 days** look similar | Compare the start dates. Only the extra days change the difference. Check **Account activity** for those dates and **Models and pricing** for any estimated history. |
 | **Save plan** is unavailable | Choose a renewal day and enter a positive USD amount with up to two decimal places. For a linked Mac, edit the plan on the primary Mac. |
 | No account activity for today | Leave weekly checks on, switch to **Last 30 days** and click the refresh arrow. OpenAI can omit dates or the entire daily report. The live balance works independently. |
 | A second Mac or Hermes is missing | [Check both Macs](sync.md#troubleshooting) or [verify a new Hermes request](../hermes/README.md#check-it-worked). |
@@ -108,12 +108,12 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 ## Update or uninstall
 
-**Automatic updates** are on by default starting in version 0.12.0. Click the version number beside **Quit** to check now, see the result or switch off automatic updates. Cost Lens checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
+**Automatic updates** are on by default starting in version 0.12.0. Click the version number beside the power icon to check now, see the result or switch off automatic updates. Cost Lens checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
 
 Each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to this private repository. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
 
-**Manual update** is available for older versions or Macs without GitHub CLI access. Download the latest [release](https://github.com/shimoverse/codex-cost-lens/releases/latest), choose **Quit** in Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
+**Manual update** is available for older versions or Macs without GitHub CLI access. Download the latest [release](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 
-**Uninstall** by [disconnecting this Mac](sync.md#disconnect-a-mac) and [disabling Hermes tracking](../hermes/README.md#privacy-and-removal) if used. With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose **Quit**, then move Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
+**Uninstall** by [disconnecting this Mac](sync.md#disconnect-a-mac) and [disabling Hermes tracking](../hermes/README.md#privacy-and-removal) if used. With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose the power icon, then move Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
 
 Still stuck? [Report an issue](https://github.com/shimoverse/codex-cost-lens/issues) with the macOS and Cost Lens versions, the steps and the symptom. Omit invoices, account details, usage files, codes and private screenshots.

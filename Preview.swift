@@ -168,38 +168,42 @@ import AppKit
         try render(Panel(meter: meter, navigation: PanelRouter()), "panel")
         try render(Panel(meter: meter, navigation: PanelRouter()), "panel-dark", dark: true)
         let destinations = Destinations()
-        func browser(_ selection: MenuPeriod? = .current, project: String? = nil, query: String = "") -> some View {
-            ProjectDetails(meter: meter, destinations: destinations, selection: selection, projectID: project, query: query)
-                .frame(width: 960, height: 664)
+        func browser(_ selection: MenuPeriod? = .current, page: DashboardPage = .chats, project: String? = nil,
+                     query: String = "", effort: Bool = false, chat: Bool = false, small: Bool = false) -> some View {
+            ProjectDetails(meter: meter, destinations: destinations, selection: selection, page: page,
+                           comparison: ComparisonSession(chat: chat), byEffort: effort, projectID: project, query: query)
+                .frame(width: small ? 800 : 980, height: small ? 490 : 650)
         }
+        try render(browser(page: .daily), "daily-costs")
+        try render(browser(page: .daily), "daily-dark", dark: true)
+        try render(browser(.today, page: .daily), "daily-today")
+        try render(browser(.rolling, page: .daily, small: true), "daily-small")
+        try render(browser(nil, page: .daily, small: true), "daily-archive", dark: true)
         try render(browser(), "projects")
         try render(browser(nil), "projects-expanded")
         try render(browser(project: "Cost Lens"), "project-chats")
         try render(browser(project: "Cost Lens"), "project-chats-dark", dark: true)
         try render(browser(query: "store"), "chat-search")
         try render(browser(query: "absent"), "empty-search")
-        try render(ProjectDetails(meter: meter, destinations: destinations, selection: .current)
-            .frame(width: 800, height: 490), "projects-small")
+        try render(browser(small: true), "projects-small")
         try render(Setup(meter: meter, close: {}), "edit-plan")
         try render(Panel(meter: meter, navigation: PanelRouter(selected: .today)), "today")
         try render(Panel(meter: meter, navigation: PanelRouter(selected: .previous)), "past")
         try render(Panel(meter: meter, navigation: PanelRouter(selected: .rolling)), "rolling-plan")
-        try render(Panel(meter: meter, navigation: PanelRouter(.activity, selected: .today)), "empty-activity")
-        try render(Panel(meter: meter, navigation: PanelRouter(.pricing, selected: .today)), "today-pricing")
-        try render(ComparisonScreen(meter: meter, selection: .current), "comparison")
-        try render(VStack(alignment: .leading, spacing: 12) {
-            BackButton {}
-            ComparisonView(period: meter.periods[0], chat: true)
-        }.padding(18).frame(width: panelWidth), "chat-text")
-        try render(Panel(meter: meter, navigation: PanelRouter(.activity)), "activity")
-        try render(Panel(meter: meter, navigation: PanelRouter(.pricing)), "pricing")
-        try render(Panel(meter: meter, navigation: PanelRouter(.pricing), byEffort: true), "effort")
+        try render(browser(.today, page: .tool(.activity)), "empty-activity")
+        try render(browser(.today, page: .tool(.pricing)), "today-pricing")
+        try render(browser(page: .tool(.comparison)), "comparison")
+        try render(browser(page: .tool(.comparison), chat: true), "chat-text")
+        try render(browser(page: .tool(.activity)), "activity")
+        try render(browser(page: .tool(.pricing)), "pricing")
+        try render(browser(page: .tool(.pricing), effort: true), "effort")
         let fullSnapshot = meter.snapshot
         let cutoff = meter.periods[0].from
         meter.snapshot?.events.removeAll { $0.date < cutoff }
         meter.rebuild(at: now)
         precondition(meter.periods[1].history != nil && !meter.periods[1].available)
-        try render(Panel(meter: meter, navigation: PanelRouter(.pricing, selected: .previous)), "history-only")
+        try render(browser(.previous, page: .tool(.pricing)), "history-only")
+        try render(browser(.previous, page: .daily), "daily-history")
         try render(browser(.previous), "projects-history")
         meter.snapshot = fullSnapshot
         meter.rebuild(at: now)
@@ -235,6 +239,7 @@ import AppKit
         precondition(meter.quota(at: now).title == "50%" && !meter.periods[0].available)
         try render(Panel(meter: meter, navigation: PanelRouter()), "no-estimate")
         try render(browser(), "projects-empty")
+        try render(browser(page: .daily), "daily-empty")
         meter.account = nil
         meter.readFailed = true
         try render(Panel(meter: meter, navigation: PanelRouter()), "unavailable")

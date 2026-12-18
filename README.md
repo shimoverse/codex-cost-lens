@@ -18,8 +18,9 @@ Cost Lens runs on a Mac. You can keep using ChatGPT on your phone or in a browse
 | --- | --- |
 | **Weekly % left** | The balance your signed-in Codex account reports. On plans with [shared limits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits), eligible phone, web and other device activity can lower it. |
 | **API estimate in USD** | Recorded Codex and ChatGPT Work requests on this Mac, [connected Macs](docs/sync.md) and optionally [Hermes](hermes/README.md). **≈** means the estimate also includes [account history](docs/methodology.md#account-history) for past days. |
+| **[Daily costs](docs/coverage.md#daily-costs)** | Compare estimated dollars and token counts by day. |
 | **[Projects and chats](docs/coverage.md#projects-and-chats)** | See the estimated API cost of each project and chat Cost Lens can identify on this Mac. |
-| **[ChatGPT account activity](docs/coverage.md#account-activity)** | See the total tokens OpenAI reported for your account and a breakdown by day. |
+| **[Account activity](docs/coverage.md#account-activity)** | See the total tokens OpenAI reported for your account and a breakdown by day. |
 | **[Compare API costs](docs/coverage.md#compare-api-costs)** | Compare Standard with Fast and try search, voice and image costs. Estimate visible chat text separately from a ChatGPT export. |
 
 For example, generating an image on your iPhone can lower a shared allowance while the estimate stays the same. Cost Lens checks the balance while it runs. Opening ChatGPT on the web doesn’t import earlier chats or trigger a refresh.
@@ -31,28 +32,34 @@ For example, generating an image on your iPhone can lower a shared allowance whi
 1. Open **Cost-Lens.dmg**, drag **Cost Lens** into **Applications**, then open it from there.
 2. Choose **Use this Mac only**. For the percentage, sign in to **Codex with ChatGPT** and leave **Show weekly allowance left in the menu bar** on. The [supported Mac apps or Codex CLI](docs/setup.md#before-you-start) can provide this connection. No API key is needed.
 3. Choose **Use last 30 days** to start immediately, **or** enter your renewal day and monthly fee in USD and choose **Save plan** for a monthly comparison.
-4. Click the `>_` bubble in the menu bar to see your weekly balance and estimated API cost. Open **Models and pricing** for the breakdown.
+4. Click the `>_` bubble in the menu bar to see your weekly balance and estimated API cost. Choose **Open dashboard → Models and pricing** for the breakdown.
 
 <p align="center"><img src="docs/menu-bar.png" width="150" alt="Cost Lens chat bubble with 65% remaining in light and dark menu bars"></p>
 <p align="center"><img src="docs/menu.png" width="346" alt="Light mode with the weekly Codex allowance, ChatGPT usage link and estimate at OpenAI API rates"> <img src="docs/menu-dark.png" width="346" alt="Cost Lens menu in dark mode showing the same sample allowance and API estimate"></p>
 
 *Screenshots use sample data.* A dash means a reading is missing or switched off. A separate five-hour limit can still apply when weekly allowance remains. [Troubleshoot a missing or different balance](docs/setup.md#troubleshooting).
 
-**What did another period cost?** Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, choose **This cycle** or a past cycle and open **Models and pricing** to see your monthly fee alongside the estimate. The weekly balance stays the same as you switch dates.
+**What did another period cost?** Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, choose **This cycle** or a past cycle and choose **Open dashboard → Models and pricing** to see your monthly fee alongside the estimate. The weekly balance stays the same as you switch dates.
 
 **Does refreshing use AI tokens?** No. Cost Lens scans existing records about once a minute and calculates prices on your Mac. Online checks read your account balance and usage history without starting an AI request. [How often each number updates](docs/coverage.md#api-estimates).
 
-**Which days were busiest?** Choose **Last 30 days → ChatGPT account activity**. Token and request counts use **K** for thousands, **M** for millions and **B** for billions. Hover over a count to see the full value. Dollar totals show the full amount, including cents.
+## Which days cost the most?
+
+Choose **Last 30 days → Open dashboard**. The dashboard opens on **Daily costs**. Hover over a bar to see that day’s dollar estimate, token count and priced requests. Click to keep a day selected. Use the arrows to step through dates. The small power icon in the menu quits Cost Lens.
+
+<p align="center"><img src="docs/daily-costs.png" width="840" alt="Daily API cost chart with recorded usage, estimated account history, total tokens and daily average"></p>
+
+The bars use the [same estimate](docs/coverage.md#daily-costs) as the menu. Choose **Account activity** to see daily token counts reported by OpenAI. Counts use **K** for thousands, **M** for millions and **B** for billions.
 
 ## Which project or chat cost the most?
 
-Open **Projects and chats** from the menu bar. A resizable dashboard shows projects by estimated API cost. Select a project for its chats or search **All chats** across folders. Choose **All available** to look back up to 135 days.
+Choose **Open dashboard**. The sidebar lists local projects by estimated API cost. Select a project for its chats or search **All chats** across folders. Choose **All available** to look back up to 135 days.
 
 <p align="center"><img src="docs/projects.png" width="840" alt="Example dashboard with a project sidebar, searchable chat costs and a separate total including other activity"></p>
 
 Click a linked chat to [open it in the Mac app](docs/coverage.md#projects-and-chats). **Open folder** takes you to the project in Finder. The [project view](docs/project-chats.png) includes agent work under the chat that started it. Names and titles stay local. Your monthly subscription fee stays separate.
 
-Click the small version number beside **Quit** to check for [automatic updates](docs/setup.md#update-or-uninstall).
+Click the small version number beside the power icon to check for [automatic updates](docs/setup.md#update-or-uninstall).
 
 ## Using more than one Mac?
 
@@ -68,17 +75,19 @@ Click the small version number beside **Quit** to check for [automatic updates](
 
 ## Can I check the math?
 
-Choose a period and open **Models and pricing**. If you see **≈**, you’ll find a split between priced requests and account history. With weekly checks on and enough recent records, Cost Lens uses your average cost per million tokens to estimate additional tokens reported on completed days. Different models or cache use can change the result. [How account history works](docs/methodology.md#account-history).
+Choose a period and choose **Open dashboard → Models and pricing**. If you see **≈**, you’ll find a split between priced requests and account history. With weekly checks on and enough recent records, Cost Lens uses your average cost per million tokens to estimate additional tokens reported on completed days. Different models or cache use can change the result. [How account history works](docs/methodology.md#account-history).
 
 For recorded requests, **By model** shows token counts and rates. **By effort** shows total and average cost per request, plus the reasoning cost already included. One prompt can make several requests. [See a worked example](docs/methodology.md#what-does-higher-effort-cost).
 
-<p align="center"><img src="docs/effort.png" width="368" alt="Sample costs by reasoning effort, with totals, averages and included reasoning tokens"></p>
+<p align="center"><img src="docs/effort.png" width="760" alt="Sample costs by reasoning effort, with totals, averages and included reasoning tokens"></p>
 
 [Weekly price checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) compare the bundled Standard, Fast, search, voice and image output rates with OpenAI’s published prices. The Mac uses the table shipped with your version.
 
-Choose **Compare API costs** for a side-by-side estimate. Try service speeds, change the extras, or switch to **Chat text** to open an optional export on this Mac. The comparison leaves the tracked total unchanged.
+In the dashboard, choose **Compare API costs** for a side-by-side estimate. Try service speeds, change the extras, or switch to **Chat text** to open an optional export on this Mac. The comparison leaves the tracked total unchanged.
 
-<p align="center"><img src="docs/comparison.png" width="344" alt="Comparing the same recorded work at Standard and Fast prices"><img src="docs/chat-text.png" width="344" alt="Chat text with price model, token fields and Open ChatGPT export"></p>
+<p align="center"><img src="docs/comparison.png" width="760" alt="Comparing the same recorded work at Standard and Fast prices"></p>
+
+[See the Chat text example](docs/chat-text.png)
 
 ## Ask an agent to install it
 
