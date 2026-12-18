@@ -46,11 +46,13 @@ For example, generating an image on your iPhone can lower a shared allowance whi
 
 ## Which project or chat cost the most?
 
-Choose a period and open **Projects and chats**. Projects appear in order of estimated API cost. Select one to see its chats, or switch to **Chats** to search across projects. Choose **Most recent** to find the chat you just worked on.
+Open **Projects and chats** from the menu bar. A resizable dashboard shows projects by estimated API cost. Select a project for its chats or search **All chats** across folders. Choose **All available** to look back up to 135 days.
 
-<p align="center"><img src="docs/projects.png" width="346" alt="Example ranked projects on this Mac with their chat counts and API estimates"> <img src="docs/project-chats.png" width="346" alt="Four example chats in the Cost Lens project sorted by estimated API cost"></p>
+<p align="center"><img src="docs/projects.png" width="840" alt="Example dashboard with a project sidebar, searchable chat costs and a separate total including other activity"></p>
 
-Project names and chat titles stay on this Mac. If the subtotal differs from the overview, expand **How this fits into…** for [the breakdown](docs/coverage.md#projects-and-chats). Your monthly subscription fee stays separate.
+Click a linked chat to [open it in the Mac app](docs/coverage.md#projects-and-chats). **Open folder** takes you to the project in Finder. The [project view](docs/project-chats.png) includes agent work under the chat that started it. Names and titles stay local. Your monthly subscription fee stays separate.
+
+Click the small version number beside **Quit** to check for [automatic updates](docs/setup.md#update-or-uninstall).
 
 ## Using more than one Mac?
 

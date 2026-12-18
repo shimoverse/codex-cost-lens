@@ -32,15 +32,15 @@ With online checks enabled, select a period and open **ChatGPT account activity*
 
 ## Projects and chats
 
-Select dates on the overview, then open **Projects and chats**. Each price includes only the requests in that period. One chat can span several billing cycles. A single message can trigger many requests.
+**Projects and chats** opens a separate dashboard. It starts on the menu’s dates. Use the date picker or **Show all available** to browse up to 135 days. Closing the window leaves Cost Lens in the menu bar.
 
-- **Projects** groups chats by their starting folder. Different paths with the same folder name have a short suffix. Separate checkouts count as separate projects. **No project** includes known chats without a usable folder.
-- **Chats** shows matching chats across all folders. Find a chat by its local title, project or displayed date. When a title is missing or ambiguous, look for the last activity time in the selected period. Search shows a separate subtotal for matches.
-- **Highest cost** and **Most recent** change the order of the chats. Click **Projects** to return to the previous list or **Overview** to change dates. Escape clears a search first, then goes back one level.
+- Select a project to see its chats. Cost Lens groups chats by their starting folder. Different paths with the same folder name get short suffixes. **No project** collects chats without a usable folder. **Open folder** appears when the selected project has a verified local folder.
+- Search **All chats** by title, project or displayed date. The results have their own subtotal. Sort by **Highest cost** or **Most recent**. If a title is missing, the last activity date helps identify the chat.
+- Click a linked row to open the conversation in the signed ChatGPT or Codex Mac app. Cost Lens sends the [local thread link](https://learn.chatgpt.com/docs/reference/commands#deep-links) to that app. Rows without a verified destination have no arrow. Daily web activity does not provide conversation links.
 
-The app counts clearly linked agent work with its parent chat. A fork gets its own new work. Shared requests count once. The app adds [unrounded request costs](methodology.md) and rounds each displayed amount separately, so the rows can differ from their subtotal by a few cents.
+**Why only one chat?** Each chat needs a priced request in the selected dates. A single conversation can include many agent runs. The agent count shows distinct agents with recorded work in that period, included in the parent cost. A fork gets its own new work. Shared requests count once. Cost Lens adds [unrounded request costs](methodology.md) and rounds each displayed amount separately.
 
-**How this fits into…** explains any difference from the overview. **Other recorded requests** includes priced work without a reliable match to a local chat, such as remote-only records or Hermes requests. **Estimated account history** comes from daily totals without chat details. Neither amount is distributed across projects. Different Macs can show different project lists for the same combined estimate.
+**Including other activity** shows the total across all sources. Hermes sends request totals. Synced requests without a local match and account history estimated from daily totals have no reliable chat details. These amounts stay separate from projects. Each Mac can show different project lists for the same combined estimate. When account checks are enabled, only local chats tied to the verified workspace appear.
 
 ## Compare API costs
 
@@ -96,6 +96,7 @@ For recorded requests, Cost Lens prices uncached input, cached input and output 
 
 - **Local use** — The session index lives in memory. Cost Lens reads folder and thread metadata and available titles from the local Codex session index. It never uses a prompt or reply as a missing title. With account checks off, the list can include work from multiple accounts on this Mac. Project names, paths, chat titles, thread IDs and search text stay out of sync and analytics. Plan settings stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
 - **Online checks** — The installed Codex client handles authentication and requests limits, identity and daily token totals from OpenAI. Local preferences hold the check time, a hashed account and workspace identifier and daily totals for one identity. Switching to another verified identity replaces that history. Turning off checks clears it and pauses Mac sync. Cost Lens needs no API key.
+- **App updates** — The signed app uses GitHub CLI to check the private release and download updates. It sends no usage records, project names or chat data to GitHub. This setting is separate from Codex account checks. [Turn off automatic updates](setup.md#update-or-uninstall) by clicking the version beside **Quit**.
 - **Optional chat comparison** — The app reads only an export you select. It processes conversation text on this Mac, without extracting archive files to disk, saving the chat text or sending it to another device. The original file remains wherever you saved it.
 
 ### What sync shares

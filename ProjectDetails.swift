@@ -1,222 +1,411 @@
+import AppKit
 import SwiftUI
 
+struct UpdateSettings: View {
+    @ObservedObject private var updates = AppUpdates.shared
+    let back: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            BackButton(action: back)
+            HStack {
+                CostLensTitle()
+                Spacer()
+                Text("v" + AppUpdates.version).foregroundStyle(.secondary)
+            }
+            Toggle("Automatic updates", isOn: $updates.automatic)
+                .toggleStyle(.switch).controlSize(.small).disabled(!updates.supported)
+            Text("Cost Lens checks private releases on GitHub and installs signed updates when its windows are closed. Requires GitHub CLI access on this Mac.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !updates.status.isEmpty {
+                Text(updates.status).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("Check for Updates") { updates.checkNow() }.disabled(updates.busy || !updates.supported)
+                Spacer()
+                Link("Releases ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/releases/latest")!)
+            }
+        }.padding(18)
+    }
+}
+
+@MainActor final class DashboardWindow: NSWindow, NSWindowDelegate {
+    var closed: (() -> Void)?
+
+    init(meter: Meter, selection: MenuPeriod) {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 980, height: 650),
+                   styleMask: [.titled, .closable, .resizable, .miniaturizable],
+                   backing: .buffered, defer: false)
+        title = "Cost Lens — Projects and chats"
+        isReleasedWhenClosed = false
+        isRestorable = false
+        contentMinSize = NSSize(width: 800, height: 490)
+        delegate = self
+        let host = NSHostingView(rootView: Dashboard(meter: meter, selection: selection))
+        host.sizingOptions = []
+        contentView = host
+        center()
+        setFrameAutosaveName("ProjectsDashboard")
+    }
+
+    func show() {
+        if isMiniaturized { deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) { closed?() }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           let key = event.charactersIgnoringModifiers {
+            if key == "w" { performClose(nil); return true }
+            if key == "m" { performMiniaturize(nil); return true }
+            if firstResponder is NSTextView,
+               let action = ["x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)),
+                             "v": #selector(NSText.paste(_:)), "a": #selector(NSText.selectAll(_:))][key] {
+                return NSApp.sendAction(action, to: firstResponder, from: self)
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+extension Meter {
+    var canBrowse: Bool {
+        guard online else { return true }
+        return account?.syncID != nil && account?.fresh(Date()) == true
+    }
+}
+
+struct Dashboard: View {
+    @ObservedObject var meter: Meter
+    let selection: MenuPeriod
+    private let destinations = Destinations()
+
+    var body: some View {
+        Group {
+            if !meter.canBrowse {
+                if meter.checking {
+                    ProgressView("Checking account…")
+                } else {
+                    ContentUnavailableView {
+                        Label("Check your Codex account", systemImage: "person.crop.circle")
+                    } description: {
+                        Text("Verify your signed-in workspace to see chats on this Mac.")
+                    } actions: { Button("Try again") { meter.reload() } }
+                }
+            } else if meter.periods.count == 7 {
+                let checking = meter.online && meter.checking
+                ProjectDetails(meter: meter, destinations: destinations, selection: selection)
+                    .id(meter.account?.syncID)
+                    .id(meter.cloud.signedIn)
+                    .id(meter.online)
+                    .opacity(checking ? 0 : 1).accessibilityHidden(checking).disabled(checking)
+                    .overlay { if checking { ProgressView("Checking account…") } }
+            } else {
+                ProgressView("Reading local usage…")
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private func count(_ n: Int, _ unit: String) -> String {
+    compactCount(n) + " " + unit + (n == 1 ? "" : "s")
+}
+
 struct ProjectDetails: View {
-    let period: Period
-    @Binding var path: PanelNavigation
-    @FocusState private var focusedProject: String?
+    @ObservedObject var meter: Meter
+    let destinations: Destinations
+    @State var selection: MenuPeriod?
+    @State var projectID: String?
+    @State var query = ""
+    @State var recent = false
+    @State private var failed = false
     @FocusState private var searching: Bool
 
-    private var term: String { path.work.query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var period: Period {
+        guard let selection else { return archive }
+        return meter.periods[MenuPeriod.selection(selection, plan: meter.plan).rawValue]
+    }
+    private var archive: Period { meter.periods[6] }
+    private var work: WorkBreakdown { period.work }
+    private var project: WorkProject? { work.projects.first { $0.id == projectID } }
+    private var filter: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private func count(_ n: Int, _ unit: String, exact: Bool = false) -> String {
-        (exact ? n.formatted() : compactCount(n)) + " " + unit + (n == 1 ? "" : "s")
+    private func price(_ amount: Double) -> some View {
+        Text(usd(amount)).monospacedDigit().lineLimit(1).fixedSize()
+            .help(exactUSD(amount, detailed: true))
     }
 
-    private func amount(_ value: Double, estimated: Bool = false) -> some View {
-        let full = (estimated ? "About " : "") + exactUSD(value, detailed: true)
-        return Text(estimateUSD(value, modeled: estimated)).monospacedDigit().lineLimit(1)
-            .minimumScaleFactor(0.7).layoutPriority(1).help(estimateHelp(full)).accessibilityLabel(full)
+    private func sidebarRow(_ item: WorkProject?) -> some View {
+        let selected = project?.id == item?.id
+        let title = item?.name ?? "All chats"
+        let total = item?.total ?? work.total
+        let detail = count(item?.chats.count ?? work.chats.count, "chat")
+        return Button {
+            projectID = item?.id
+            query = ""
+            searching = false
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: item == nil ? "bubble.left.and.bubble.right" : "folder")
+                    .frame(width: 20).foregroundStyle(selected ? accent : .secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                price(total).font(.callout.weight(.medium))
+            }.padding(.horizontal, 10).frame(height: 50)
+                .background(selected ? accent.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).help(title)
+            .accessibilityLabel(title + ", " + detail + ", " + usd(total))
+            .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
-    private func explanation(_ work: WorkBreakdown) -> some View {
-        let other = period.requests > work.requests
-        return VStack(alignment: .leading, spacing: 5) {
-            if work.requests > 0 {
-                HStack { Text("Chats on this Mac"); Spacer(); amount(work.total) }
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CostLensTitle().padding(.horizontal, 10).padding(.bottom, 6)
+            sidebarRow(nil)
+            HStack {
+                Text("Projects")
+                Spacer()
+                Text(compactCount(work.projects.count))
+            }.font(.callout.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 10)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(work.projects) { sidebarRow($0) }
+                    }
+                }.scrollBounceBehavior(.basedOnSize)
+                    .onChange(of: selection) {
+                        if let project { proxy.scrollTo(project.id) }
+                        else if let first = work.projects.first { proxy.scrollTo(first.id, anchor: .top) }
+                    }
             }
-            if other {
-                HStack { Text("Other recorded requests"); Spacer(); amount(max(0, period.total - work.total)) }
+            Divider()
+            if selection != nil && archive.work.chats.count > work.chats.count {
+                Button {
+                    selection = nil
+                    query = ""
+                    projectID = nil
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Show all available", systemImage: "clock.arrow.circlepath")
+                            .fontWeight(.medium).foregroundStyle(accent)
+                        Text(count(archive.work.projects.count, "project") + " · " + count(archive.work.chats.count, "chat"))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }.buttonStyle(.plain).padding(.horizontal, 10)
             }
-            if let history = period.history {
-                HStack { Text("Estimated account history"); Spacer(); amount(history.cost, estimated: true) }
-            }
-            if other {
-                Text("Other requests have no matching chat on this Mac.").foregroundStyle(.secondary)
-            }
-            if period.history != nil {
-                Text("Account history provides daily totals only.").foregroundStyle(.secondary)
-            }
-        }.font(.callout).padding(12)
-            .background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+            HStack {
+                Text("v" + AppUpdates.version)
+                Spacer()
+                Button { meter.reload() } label: {
+                    Label(meter.loading ? "Scanning…" : "Refresh", systemImage: "arrow.clockwise")
+                }.buttonStyle(.plain).disabled(meter.loading || meter.checking)
+            }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 10)
+        }.padding(.horizontal, 12).padding(.vertical, 18).frame(width: 255)
+            .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private func heading(_ work: WorkBreakdown, project: WorkProject?) -> some View {
+    private var rangePicker: some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            Picker("Dates", selection: $selection) {
+                ForEach(MenuPeriod.choices(plan: meter.plan), id: \.self) { item in
+                    Text(item.label).tag(Optional(item))
+                }
+                if meter.plan != nil {
+                    ForEach(MenuPeriod.past, id: \.self) { item in
+                        Text(range(meter.periods[item.rawValue])).tag(Optional(item))
+                    }
+                }
+                Divider()
+                Text("All available").tag(nil as MenuPeriod?)
+            }.labelsHidden().fixedSize().accessibilityLabel("Dates")
+            Text(range(period)).font(.callout).foregroundStyle(.secondary)
+                .help(selection == nil ? "Up to 135 days of recorded usage" : range(period))
+        }
+    }
+
+    private var header: some View {
+        let title = project?.name ?? "All chats"
         let chats = project?.chats.count ?? work.chats.count
         let requests = project?.requests ?? work.requests
-        let title = project?.name ?? "Local chat costs"
-        func detail(_ exact: Bool) -> String {
-            "At API rates · This Mac · " + count(chats, "chat", exact: exact) + " · " +
-                count(requests, "request", exact: exact)
-        }
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title).font(.system(size: 16, weight: .semibold)).lineLimit(1).help(title)
-                Spacer()
-                amount(project?.total ?? work.total).font(.system(size: 20, weight: .semibold))
-            }
-            Text(detail(false)).font(.callout).foregroundStyle(.secondary)
-                .help(detail(true)).accessibilityLabel(detail(true))
-            if project == nil && (period.requests > requests || period.history != nil) {
-                Button { path.work.expanded.toggle() } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: path.work.expanded ? "chevron.down" : "chevron.right")
-                            .font(.caption).frame(width: 11).accessibilityHidden(true)
-                        Text("How this fits into " + period.estimateLabel)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain).font(.callout.weight(.medium)).foregroundStyle(accent)
-                    .accessibilityValue(path.work.expanded ? "Expanded" : "Collapsed")
-                    .help(period.estimateDescription)
-                if path.work.expanded { explanation(work) }
-            }
-        }
-    }
-
-    private func search(projects: Bool) -> some View {
-        let placeholder = projects ? "Find a project" :
-            (path.work.projectID == nil ? "Find a chat, project or date" : "Find a chat or date")
-        return HStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField(placeholder, text: Binding(get: { path.work.query }, set: {
-                    path.work.query = $0
-                    path.work.scrollID = nil
-                })).textFieldStyle(.plain).autocorrectionDisabled().focused($searching)
-                if !path.work.query.isEmpty {
-                    Button {
-                        path.work.query = ""
-                        path.work.scrollID = nil
-                        searching = true
-                    } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.plain).accessibilityLabel("Clear search")
-                }
-            }.padding(.horizontal, 8).frame(height: 28)
-                .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 7))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7).strokeBorder(searching ? accent : Color.secondary.opacity(0.35),
-                                                                  lineWidth: searching ? 2 : 1)
-                }
-            if !projects {
-                Picker("Sort chats", selection: Binding(get: { path.work.recent }, set: {
-                    path.work.recent = $0
-                    path.work.scrollID = nil
-                })) {
-                    Text("Highest cost").tag(false)
-                    Text("Most recent").tag(true)
-                }.labelsHidden().pickerStyle(.menu).fixedSize().controlSize(.small)
-            }
-        }
-    }
-
-    private func row(_ name: String, detail: String, requests: Int, total: Double, project: Bool) -> some View {
-        let full = [name, detail, count(requests, "request", exact: true), exactUSD(total, detailed: true)]
-            .filter { !$0.isEmpty }.joined(separator: " · ")
-        return HStack(spacing: 10) {
-            Image(systemName: project ? "folder" : "bubble.left").foregroundStyle(accent).frame(width: 18)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).fontWeight(.medium)
-                Text((detail.isEmpty ? "" : detail + " · ") + count(requests, "request"))
-                    .font(.callout).foregroundStyle(.secondary).truncationMode(.middle)
-            }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            Text(usd(total)).fontWeight(.semibold).monospacedDigit().lineLimit(1)
-                .minimumScaleFactor(0.7).layoutPriority(1)
-            if project { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary) }
-        }.padding(.horizontal, 2).frame(height: 52).contentShape(Rectangle())
-            .accessibilityElement(children: .ignore).accessibilityLabel(full).help(estimateHelp(full))
-    }
-
-    @ViewBuilder private func results<Item: Identifiable, Cell: View>(
-        _ items: [Item], cost: KeyPath<Item, Double>, @ViewBuilder cell: @escaping (Item) -> Cell
-    ) -> some View where Item.ID == String {
-        if items.isEmpty {
-            Text("No matches. Try a different search.").foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 52)
-        } else {
-            if !term.isEmpty {
-                let subtotal = items.reduce(0) { $0 + $1[keyPath: cost] }
-                HStack(spacing: 5) {
-                    Text(items.count == 1 ? "1 match" : compactCount(items.count) + " matches")
-                        .accessibilityLabel(items.count == 1 ? "1 match" : items.count.formatted() + " matches")
-                    Text("·")
-                    amount(subtotal)
-                }.font(.callout).foregroundStyle(.secondary)
-            }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(items) { item in
-                        cell(item).overlay(alignment: .bottom) {
-                            if item.id != items.last?.id { Divider() }
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text(title).font(.title2.weight(.semibold)).lineLimit(1).truncationMode(.middle).help(title)
+                        if let path = project?.folderPath, destinations.canOpenFolder(path) {
+                            Button {
+                                guard meter.canBrowse, !meter.checking, project?.folderPath == path else { return }
+                                destinations.openFolder(path) { failed = !$0 }
+                            } label: { Label("Open folder", systemImage: "folder") }
+                                .controlSize(.small).fixedSize().help("Open folder in Finder")
                         }
                     }
-                }.scrollTargetLayout().padding(.trailing, items.count > 5 ? 8 : 0)
-            }.frame(height: CGFloat(min(items.count, 5)) * 52)
-                .scrollBounceBehavior(.basedOnSize).scrollPosition(id: $path.work.scrollID, anchor: .top)
-        }
-    }
-
-    private func projects(_ all: [WorkProject]) -> some View {
-        let query = term
-        let matches = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) }
-        return results(matches, cost: \.total) { project in
-            Button { path.work.openProject(project.id) } label: {
-                row(project.name, detail: count(project.chats.count, "chat"), requests: project.requests,
-                    total: project.total, project: true)
-            }.buttonStyle(.plain).focused($focusedProject, equals: project.id)
-                .overlay {
-                    if focusedProject == project.id {
-                        RoundedRectangle(cornerRadius: 6).strokeBorder(accent, lineWidth: 2)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        price(project?.total ?? work.total).font(.system(size: 25, weight: .semibold))
+                        Text("at API rates").foregroundStyle(.secondary)
                     }
+                    Text(count(chats, "chat") + " · " + count(requests, "request") + " · This Mac")
+                        .foregroundStyle(.secondary)
                 }
+                Spacer()
+                rangePicker
+            }
+            HStack(spacing: 12) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField(project == nil ? "Find a chat, project or date" : "Find a chat or date", text: $query)
+                        .textFieldStyle(.plain).autocorrectionDisabled().focused($searching)
+                    if !query.isEmpty {
+                        Button { query = ""; searching = true } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }.buttonStyle(.plain).accessibilityLabel("Clear search")
+                    }
+                }.padding(.horizontal, 9).frame(height: 30)
+                    .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 7))
+                    .overlay { if searching { RoundedRectangle(cornerRadius: 7).strokeBorder(accent, lineWidth: 2) } }
+                Picker("Sort", selection: $recent) {
+                    Text("Highest cost").tag(false)
+                    Text("Most recent").tag(true)
+                }.labelsHidden().fixedSize().accessibilityLabel("Sort chats")
+            }
+        }.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 14)
+    }
+
+    @ViewBuilder private func chatRow(_ chat: WorkChat) -> some View {
+        let opens = destinations.canOpenChat(chat.threadID)
+        let source = opens ? "Open in " + destinations.appName : "This Mac · No link"
+        let agents = chat.agentCount == 0 ? "" : " · " + count(chat.agentCount, "agent")
+        let details = (project == nil ? chat.projectName + " · " : "") + chat.dateLabel + " · " + count(chat.requests, "request") + agents
+        let row = HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(chat.name).font(.body.weight(.medium)).lineLimit(1).truncationMode(.tail)
+                Text(details).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    .help("Requests from linked agents are included in the parent chat.")
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 4) {
+                Text(source)
+                if opens { Image(systemName: "arrow.up.right").font(.caption) }
+            }.font(.callout).foregroundStyle(opens ? accent : .secondary).fixedSize()
+            price(chat.total).fontWeight(.medium).frame(minWidth: 72, alignment: .trailing)
+        }.padding(.vertical, 12).contentShape(Rectangle())
+        if opens {
+            Button {
+                guard meter.canBrowse, !meter.checking,
+                      work.chats.contains(where: { $0.id == chat.id && $0.threadID == chat.threadID }) else { return }
+                destinations.openChat(chat.threadID) { failed = !$0 }
+            } label: { row }.buttonStyle(.plain).help(chat.name + " · " + source)
+                .accessibilityLabel([chat.name, details, usd(chat.total), source].joined(separator: ", "))
+        } else {
+            row.accessibilityElement(children: .combine).help(chat.name)
         }
     }
 
-    private func chats(_ all: [WorkChat], includeProject: Bool) -> some View {
-        let query = term
-        var matches = query.isEmpty ? all : all.filter {
-            $0.name.localizedStandardContains(query) || $0.dateLabel.localizedStandardContains(query)
-                || (includeProject && $0.projectName.localizedStandardContains(query))
+    private var rows: some View {
+        let input = project?.chats ?? work.chats
+        let term = filter
+        var result = term.isEmpty ? input : input.filter {
+            $0.name.localizedCaseInsensitiveContains(term) || $0.dateLabel.localizedCaseInsensitiveContains(term) ||
+                (project == nil && $0.projectName.localizedCaseInsensitiveContains(term))
         }
-        if path.work.recent { matches.sort { $0.last > $1.last } }
-        return results(matches, cost: \.total) { chat in
-            let detail = [includeProject ? chat.projectName : "", chat.hasTitle ? chat.dateLabel : ""]
-                .filter { !$0.isEmpty }.joined(separator: " · ")
-            row(chat.name, detail: detail, requests: chat.requests, total: chat.total, project: false)
+        if recent { result.sort { $0.last == $1.last ? $0.id < $1.id : $0.last > $1.last } }
+        return VStack(spacing: 0) {
+            if !term.isEmpty {
+                HStack {
+                    Text(result.count == 1 ? "1 match" : compactCount(result.count) + " matches")
+                    Spacer()
+                    price(result.reduce(0) { $0 + $1.total })
+                }.font(.callout).foregroundStyle(.secondary).padding(.bottom, 8)
+            }
+            Divider()
+            if result.isEmpty {
+                VStack(spacing: 10) {
+                    Text(term.isEmpty ? "No local chat costs for these dates" : "No matching chats").font(.headline)
+                    if !term.isEmpty {
+                        Button("Clear search") { query = "" }
+                    } else if selection != nil && !archive.work.chats.isEmpty {
+                        Button("Show all available") { selection = nil }
+                    } else {
+                        Text("Chat details appear when this Mac records priced Codex requests.")
+                            .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(result) { chat in
+                            chatRow(chat)
+                            Divider()
+                        }
+                    }
+                }.scrollBounceBehavior(.basedOnSize)
+                    .id(projectID).id(selection).id(recent).id(term)
+            }
+        }.padding(.horizontal, 24)
+    }
+
+    private func other(_ name: String, _ description: String, cost: Double, estimated: Bool = false) -> some View {
+        HStack {
+            Text(name).fontWeight(.medium)
+            Text(description).foregroundStyle(.secondary)
+            Spacer()
+            Text(estimateUSD(cost, modeled: estimated)).monospacedDigit().help(exactUSD(cost, detailed: true))
+        }.font(.callout).accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var sources: some View {
+        if project == nil && (period.requests > work.requests || period.history != nil) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text("Including other activity").fontWeight(.semibold)
+                    Spacer()
+                    Text(period.estimateLabel).fontWeight(.semibold).monospacedDigit().help(period.estimateDescription)
+                }
+                if period.hermesRequests > 0 {
+                    other("Hermes", "Request totals only", cost: period.hermesCost)
+                }
+                if period.unmatchedRequests > 0 {
+                    let synced = meter.linked != nil || (meter.cloud.matched && meter.cloud.combined != nil && !meter.cloud.paused && meter.cloud.signedIn)
+                    other(synced ? "Synced usage" : "Other requests", "No matching chat on this Mac", cost: period.unmatchedCost)
+                }
+                if let history = period.history {
+                    other("Account history", "Estimated from daily totals", cost: history.cost, estimated: true)
+                }
+            }.padding(.horizontal, 16).padding(.vertical, 12)
+                .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 24).padding(.vertical, 16)
         }
     }
 
     var body: some View {
-        let work = period.work
-        VStack(alignment: .leading, spacing: 10) {
-            if !period.hasEstimate {
-                Text("No estimate for these dates.").foregroundStyle(.secondary)
-            } else if work.chats.isEmpty {
-                Text("No matching chats for these dates").font(.headline)
-                explanation(work)
-            } else if let id = path.work.projectID {
-                if let project = work.projects.first(where: { $0.id == id }) {
-                    heading(work, project: project)
-                    search(projects: false)
-                    chats(project.chats, includeProject: false)
-                } else {
-                    Text("This project has no chats for these dates.").foregroundStyle(.secondary)
-                }
-            } else {
-                heading(work, project: nil)
-                Picker("Group local chats", selection: Binding(get: { path.work.tab }, set: {
-                    path.work.switchTab($0)
-                })) {
-                    Text("Projects").tag(WorkTab.projects)
-                    Text("Chats").tag(WorkTab.chats)
-                }.labelsHidden().pickerStyle(.segmented)
-                search(projects: path.work.tab == .projects)
-                if path.work.tab == .projects { projects(work.projects) }
-                else { chats(work.chats, includeProject: true) }
-            }
-        }.fixedSize(horizontal: false, vertical: true)
-            .onChange(of: path.work.returnFocus, initial: true) { _, id in
-                if let id {
-                    focusedProject = id
-                    path.work.returnFocus = nil
-                }
-            }
+        HStack(spacing: 0) {
+            sidebar
+            Divider()
+            VStack(spacing: 0) {
+                header
+                rows.frame(maxWidth: .infinity, maxHeight: .infinity)
+                sources
+            }.background(Color(nsColor: .textBackgroundColor))
+        }
+        .onChange(of: selection) {
+            if project == nil { projectID = nil }
+        }
+        .onChange(of: meter.plan) {
+            if meter.plan == nil && selection?.isCycle == true { selection = .rolling }
+        }
+        .onExitCommand {
+            if !query.isEmpty { query = "" }
+            else if projectID != nil { projectID = nil }
+        }
+        .alert("Couldn’t open this item", isPresented: $failed) {
+            Button("OK", role: .cancel) {}
+        } message: { Text("Check that the app or folder is still available on this Mac.") }
     }
 }

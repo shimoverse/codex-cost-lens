@@ -40,8 +40,8 @@ extension Snapshot {
     // Run once on the same deduplicated snapshot used for recorded pricing.
     // Each date contributes the same amount regardless of the selected tab.
     func estimatedWindows(_ renewalDay: Int, calendar cal: Calendar, activity: AccountActivity?,
-                          scope: String?, now: Date, verifiedSync: Bool = false) -> [Period] {
-        var periods = windows(renewalDay, calendar: cal, throughToday: true)
+                          scope: String?, now: Date, verifiedSync: Bool = false, includeArchive: Bool = false) -> [Period] {
+        var periods = windows(renewalDay, calendar: cal, throughToday: true, includeArchive: includeArchive)
         guard let scope, !scope.isEmpty, let activity, activity.scope == scope,
               activity.checked <= now, date <= now else { return periods }
         let today = cal.startOfDay(for: date)

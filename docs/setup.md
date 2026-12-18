@@ -108,7 +108,11 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 ## Update or uninstall
 
-**Update** by checking [Releases](https://github.com/shimoverse/codex-cost-lens/releases/latest). In the Cost Lens panel choose **Quit**, then repeat the download steps and replace the app in Applications. Updates are manual. A previously copied Hermes plug-in is separate.
+**Automatic updates** are on by default starting in version 0.12.0. Click the version number beside **Quit** to check now, see the result or switch off automatic updates. Cost Lens checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
+
+Each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to this private repository. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
+
+**Manual update** is available for older versions or Macs without GitHub CLI access. Download the latest [release](https://github.com/shimoverse/codex-cost-lens/releases/latest), choose **Quit** in Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 
 **Uninstall** by [disconnecting this Mac](sync.md#disconnect-a-mac) and [disabling Hermes tracking](../hermes/README.md#privacy-and-removal) if used. With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose **Quit**, then move Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
 

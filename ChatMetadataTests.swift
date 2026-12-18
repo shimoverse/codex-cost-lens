@@ -63,6 +63,9 @@ func testChatMetadata(_ root: URL) throws {
     let usage = original.windows(1)[4]
     precondition(usage.requests == 12 && usage.work.requests == 10 && abs(usage.total - 12 * 0.00221) < 1e-10)
     precondition(usage.work.projects.filter { $0.name.hasPrefix("app") }.count == 2)
+    precondition(usage.work.chats.first { $0.id == base.id }?.agentCount == 2)
+    precondition(usage.work.chats.allSatisfy { $0.threadID == nil }) // Non-UUID metadata
+    precondition(usage.work.projects.allSatisfy { $0.folderPath == nil })
 
     // Reuse the real compressed reader and independently change only the title index.
     let zstd = Process()
@@ -132,5 +135,59 @@ func testChatMetadata(_ root: URL) throws {
     try Data(#"{"id":"legacy","thread_name":"Unverified"}"#.utf8).write(to: index)
     let unknown = label(scanner.scan(root: home), "legacy")!
     precondition(unknown.projectID.isEmpty && unknown.title == nil)
+
+    // Only a unique, verified root can be opened. A child contributes just
+    // once in a period even when it serves several requests for its parent.
+    let uuid = UUID(uuidString: "019abcde-baaa-7ccc-8888-000000000001")!
+    let rawID = uuid.uuidString.lowercased()
+    let folder = #","cwd":"/work/./sample/../private-folder/""#
+    let local = session(rawID, folder)
+    func forkedAgent() -> String {
+        session(UUID().uuidString, #","thread_source":"subagent","parent_thread_id":"\#(rawID)","forked_from_id":"\#(rawID)""#)
+            + local + call("parent")
+    }
+    let oldStamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-35 * 86400))
+    let past = (session(UUID().uuidString, #","thread_source":"subagent","parent_thread_id":"\#(rawID)""#)
+        + call("older")).replacingOccurrences(of: stamp, with: oldStamp)
+    try write("openable", local + call("parent") + past)
+    try write("agent-with-usage", forkedAgent() + call("agent-now", 2) + call("agent-again", 3))
+    try write("replayed-only", forkedAgent())
+    let eligible = scanner.scan(root: home).localView(online: true, scope: account)
+    let parent = label(eligible, "parent")!
+    let contributor = label(eligible, "agent-now", 2)!
+    precondition(parent.threadID == uuid && contributor.threadID == uuid)
+    precondition(parent == contributor && Set([parent, contributor]).count == 1)
+    let summary = eligible.windows(1)[MenuPeriod.rolling.rawValue].work
+    let project = summary.projects.first { $0.id == parent.projectID }!
+    precondition(project.folderPath == "/work/private-folder" && project.chats.count == 1)
+    precondition(project.chats[0].threadID == uuid && project.chats[0].agentCount == 1)
+    precondition(project.chats[0].requests == 3)
+    let history = eligible.windows(1, includeArchive: true).last!.work
+    precondition(history.chats.first { $0.id == parent.id }?.agentCount == 2)
+    let device = UUID()
+    let withActions = try SyncBatch(eligible, device: device, scope: account, includeHermes: false)
+    var stripped = eligible
+    stripped.chatLabels.removeAll()
+    let withoutActions = try SyncBatch(stripped, device: device, scope: account, includeHermes: false)
+    precondition(withActions.bytes == withoutActions.bytes)
+
+    let unverified = session(UUID().uuidString, folder).replacingOccurrences(of: "person", with: "")
+    try write("unverified", unverified + call("without-owner"))
+    let unavailable = label(scanner.scan(root: home), "without-owner")!
+    precondition(unavailable.threadID == nil && unavailable.folderPath == nil)
+    try write("alternate-case", session(uuid.uuidString, folder).replacingOccurrences(of: "team", with: "other"))
+    let collision = scanner.scan(root: home).localView(online: true, scope: account)
+    precondition(label(collision, "parent")?.threadID == nil && label(collision, "agent-now", 2)?.folderPath == nil)
+    try write("alternate-case", local.replacingOccurrences(of: "team", with: "other"))
+    let duplicateID = scanner.scan(root: home).localView(online: true, scope: account)
+    precondition(label(duplicateID, "parent")?.threadID == nil && label(duplicateID, "parent")?.folderPath == nil)
+    try write("alternate-case", local.replacingOccurrences(of: "person", with: ""))
+    let ambiguousOwner = scanner.scan(root: home).localView(online: true, scope: account)
+    precondition(label(ambiguousOwner, "parent")?.threadID == nil && label(ambiguousOwner, "agent-now", 2)?.folderPath == nil)
+    try fm.removeItem(at: sessions.appendingPathComponent("rollout-alternate-case.jsonl"))
+    try write("other-folder", session(rawID, #","cwd":"/work/other""#))
+    let unclear = label(scanner.scan(root: home), "parent")!
+    precondition(unclear.folderPath == nil && unclear.threadID == nil && unclear.projectID.isEmpty)
+    print("PASS • account-scoped destinations, local-only metadata and distinct agents within a period")
     print("PASS • scoped chat labels, renamed and missing indexes, folder fallback, archives, forks and nested agents")
 }

@@ -62,6 +62,7 @@ private struct Reply: Codable {
         return state
     }
     var pending: Bool { code != nil || joining }
+    var exchanging: Bool { busy || !connections.isEmpty }
     var available: Bool { scope != nil && Date() < validUntil && local != nil }
     var paused: Bool { state != nil && active == nil }
 

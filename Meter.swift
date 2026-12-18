@@ -462,6 +462,9 @@ struct Period: Identifiable {
     var efforts = [ReasoningEffort:EffortUsage]()
     var active=Set<Date>(), models=[String:Double]()
     var work = WorkBreakdown()
+    var hermesRequests = 0, hermesCost = 0.0
+    var unmatchedRequests: Int { requests - work.requests - hermesRequests }
+    var unmatchedCost: Double { max(0, total - work.total - hermesCost) }
     // Recorded-only fields remain the source for model, effort and Fast comparisons.
     var available:Bool {requests>0}
     var history: HistoryEstimate?
@@ -474,7 +477,10 @@ struct Period: Identifiable {
         standardTotal += standard.total
         fastTotal += fast.total
         let bill = event.speed == .fast ? fast : standard
-        if let chat { work.add(chat, amount: bill.total, at: event.date) }
+        if event.hermes {
+            hermesRequests += 1
+            hermesCost += bill.total
+        } else if let chat { work.add(chat, amount: bill.total, at: event.date) }
         if bill.speed == .fast { confirmedFast += 1 }
         active.insert(calendar.startOfDay(for:event.date))
         total+=bill.total;requests+=1;models[event.model,default:0]+=bill.total
@@ -506,7 +512,7 @@ struct Snapshot {
         }
         return view
     }
-    func windows(_ day:Int, calendar cal:Calendar = .billing, throughToday: Bool = false) -> [Period] {
+    func windows(_ day:Int, calendar cal:Calendar = .billing, throughToday: Bool = false, includeArchive: Bool = false) -> [Period] {
         let today=cal.startOfDay(for:date)
         // A DST transition can make the first instant of a day 01:00. Do
         // not carry that time into the boundaries of other calendar days.
@@ -529,6 +535,8 @@ struct Snapshot {
         }
         result.append(Period(from:start(today, offset: -29),to:tomorrow,calendar:cal))
         result.append(Period(from:today,to:tomorrow,calendar:cal))
+        // The dashboard may request one extra range. Never sum the overlapping menu periods.
+        if includeArchive { result.append(Period(from:start(today, offset: -134),to:tomorrow,calendar:cal)) }
         for event in events where event.date<=date {
             let chat = event.hermes || chatLabels.isEmpty ? nil : chatLabels[event.billingKey]
             for j in result.indices {result[j].add(event,calendar:cal,chat:chat)}

@@ -9,6 +9,8 @@ struct WorkChat: Identifiable {
     let last: Date
     let dateLabel: String
     let hasTitle: Bool
+    let threadID: UUID?
+    let agentCount: Int
 }
 
 struct WorkProject: Identifiable {
@@ -17,6 +19,7 @@ struct WorkProject: Identifiable {
     let total: Double
     let requests: Int
     let chats: [WorkChat]
+    let folderPath: String?
 }
 
 // One pass over the same priced requests as the overview. Materialize both
@@ -24,9 +27,17 @@ struct WorkProject: Identifiable {
 struct WorkBreakdown {
     private struct Usage {
         let label: ChatLabel
+        var agents = Set<String>()
         var total = 0.0
         var requests = 0
         var last = Date.distantPast
+
+        mutating func add(_ amount: Double, at date: Date, agentID: String?) {
+            if let agentID { agents.insert(agentID) }
+            requests += 1
+            total += amount
+            last = max(last, date)
+        }
     }
     private var usage = [String: Usage]()
     private(set) var total = 0.0
@@ -37,11 +48,7 @@ struct WorkBreakdown {
     mutating func add(_ label: ChatLabel, amount: Double, at date: Date) {
         total += amount
         requests += 1
-        var entry = usage[label.id] ?? Usage(label: label)
-        entry.requests += 1
-        entry.total += amount
-        entry.last = max(entry.last, date)
-        usage[label.id] = entry
+        usage[label.id, default: Usage(label: label)].add(amount, at: date, agentID: label.agentID)
     }
 
     mutating func finish(calendar: Calendar) {
@@ -65,16 +72,19 @@ struct WorkBreakdown {
             let label = entry.label
             let chat = WorkChat(id: id, name: distinctNames[id]!, projectName: distinctFolders[label.projectID]!,
                                 total: entry.total, requests: entry.requests, last: entry.last,
-                                dateLabel: dates[id]!, hasTitle: label.title != nil)
+                                dateLabel: dates[id]!, hasTitle: label.title != nil,
+                                threadID: label.threadID, agentCount: entry.agents.count)
             chats.append(chat)
             groups[label.projectID, default: []].append(chat)
         }
-        usage.removeAll()
         chats.sort(by: Self.byCost)
         projects = groups.map { id, rows in
-            WorkProject(id: id, name: distinctFolders[id]!, total: rows.reduce(0) { $0 + $1.total },
-                        requests: rows.reduce(0) { $0 + $1.requests }, chats: rows.sorted(by: Self.byCost))
+            let paths = Set(rows.map { usage[$0.id]?.label.folderPath })
+            return WorkProject(id: id, name: distinctFolders[id]!, total: rows.reduce(0) { $0 + $1.total },
+                               requests: rows.reduce(0) { $0 + $1.requests }, chats: rows.sorted(by: Self.byCost),
+                               folderPath: paths.count == 1 ? paths.first! : nil)
         }.sorted { $0.total == $1.total ? $0.id < $1.id : $0.total > $1.total }
+        usage.removeAll()
     }
 
     private static func byCost(_ a: WorkChat, _ b: WorkChat) -> Bool {

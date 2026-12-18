@@ -66,6 +66,21 @@ func testWorkSync() throws {
     // Fast $0.1328 plus Standard $0.0644 when there is no cache write.
     expect(today.work.total, 0.1972)
     expect(today.total - today.work.total, 3 * 0.0664)
+    precondition(today.hermesRequests == 1 && today.unmatchedRequests == 2)
+    expect(today.hermesCost, 0.0664)
+    expect(today.unmatchedCost, 2 * 0.0664)
+    let archive = combined.windows(8, calendar: calendar, includeArchive: true).last!
+    precondition(archive.dayCount == 135 && archive.requests == 6 && archive.work.requests == 3)
+    expect(archive.total, archive.work.total + archive.hermesCost + archive.unmatchedCost)
+    var older = local
+    older.events = [-135, -134, -31, -1, 1].map { delta in
+        call("day-\(delta)", at: calendar.date(byAdding: .day, value: delta, to: now)!)
+    }
+    for event in older.events { older.chatLabels[event.billingKey] = label }
+    let ranges = older.estimatedWindows(8, calendar: calendar, activity: nil, scope: owner,
+                                         now: now, includeArchive: true)
+    precondition(ranges.count == 7 && ranges[4].work.requests == 1 && ranges[6].work.requests == 3)
+    expect(ranges[6].work.chats.first!.total, 3 * 0.0664)
     expect(windows[MenuPeriod.current.rawValue].work.total, today.work.total)
     expect(windows[MenuPeriod.previous.rawValue].work.total, 0.0664)
     expect(windows[MenuPeriod.rolling.rawValue].work.total, today.work.total + 0.0664)

@@ -7,6 +7,23 @@ struct ChatLabel: Hashable {
     let projectID: String
     let projectName: String
     let title: String?
+    var threadID: UUID?
+    var folderPath: String?
+    var agentID: String?
+
+    // Local actions and the contributing agent don't change the identity of
+    // a conversation. A replay in a child can still match its parent.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.projectID == rhs.projectID &&
+            lhs.projectName == rhs.projectName && lhs.title == rhs.title
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(projectID)
+        hasher.combine(projectName)
+        hasher.combine(title)
+    }
 }
 
 private func displayName(_ raw: String) -> String? {
@@ -18,6 +35,7 @@ private func displayName(_ raw: String) -> String? {
 private struct ProjectFolder: Hashable {
     let id: String
     let name: String
+    let path: String?
 
     init?(_ path: String?, owner: String?) {
         guard let path, path.hasPrefix("/"), path.utf8.count <= 4096, !path.contains("\0") else { return nil }
@@ -28,8 +46,11 @@ private struct ProjectFolder: Hashable {
         }
         guard let leaf = parts.last, let name = displayName(String(leaf)),
               !(parts.count == 2 && parts.first == "Users") else { return nil }
+        let normalized = "/" + parts.joined(separator: "/")
         self.name = name
-        self.id = digest((owner ?? "") + "\0/" + parts.joined(separator: "/"))
+        self.id = digest((owner ?? "") + "\0" + normalized)
+        self.path = owner != nil && !path.hasPrefix("//") &&
+            path.rangeOfCharacter(from: .controlCharacters) == nil ? normalized : nil
     }
 }
 
@@ -84,7 +105,17 @@ struct ChatLog {
     }
 
     mutating func recordRequest() {
-        requestIDs.append(current.map { sessions[$0].key })
+        requestIDs.append(current.map { index in
+            let key = sessions[index].key
+            // A forked agent's log starts with the agent, then replays the
+            // parent's header and history before its own turns. Keep the
+            // agent for new work. Duplicate turns resolve to the original
+            // below. Both links already include the verified account.
+            if index == 1, sessions[0].parent == key, sessions[0].fork == key {
+                return sessions[0].key
+            }
+            return key
+        })
     }
 }
 
@@ -132,6 +163,9 @@ struct ChatCatalog {
             scopes.count == 1 && !scopes.contains("") && !blocked.contains(id) ? id : nil
         })
         let names = readTitles(root: root, eligible: eligible)
+        // The native app resolves a UUID independently of casing or account.
+        // Multiple spellings in the catalog must never bypass the ownership check.
+        let spellings = Dictionary(grouping: owners.keys.compactMap(UUID.init(uuidString:)), by: { $0 })
         let multipleScopes = Set(owners.values.flatMap { $0 }).count > 1
         var labels = [String: ChatLabel]()
         for id in sessions.keys {
@@ -140,20 +174,31 @@ struct ChatCatalog {
             let folders = Set(copies.compactMap(\.folder))
             let hide = thread.owner == nil && multipleScopes
             let folder = folders.count == 1 && !hide ? folders.first : nil
+            var destination: UUID?
+            if copies.count == 1, thread.parent == nil, eligible.contains(thread.rawID),
+               thread.rawID.utf8.count == 36, let uuid = UUID(uuidString: thread.rawID),
+               uuid.uuidString.lowercased() == thread.rawID.lowercased(),
+               uuid.uuidString != "00000000-0000-0000-0000-000000000000",
+               spellings[uuid]?.count == 1 {
+                destination = uuid
+            }
             labels[id] = ChatLabel(id: rootID, projectID: folder?.id ?? "", projectName: folder?.name ?? "No project",
-                                   title: names[thread.rawID])
+                                   title: names[thread.rawID], threadID: destination,
+                                   folderPath: destination == nil ? nil : folder?.path,
+                                   agentID: rootID == id ? nil : id)
         }
         var result = requests.compactMapValues { labels[$0] }
         // A request replayed in a fork belongs to the original when that copy is present.
         // Unrelated conflicting copies stay in the recorded total without an invented owner.
         for (key, ids) in conflicts {
-            let candidates = Set(ids.compactMap { labels[$0] })
-            if candidates.count == 1 { continue }
             // A request may have been created after the first fork. Only an
             // ancestor with its own copy of the request can be its origin.
             let originals = Set(ids.map { ancestor($0, links: forks, among: ids) })
             if originals.count == 1, let original = originals.first {
                 result[key] = labels[original]
+            } else if Set(ids.compactMap { labels[$0] }).count == 1 {
+                // The chat is known but the contributing agent isn't.
+                result[key]?.agentID = nil
             } else {
                 result.removeValue(forKey: key)
             }

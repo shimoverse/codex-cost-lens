@@ -129,15 +129,20 @@ import AppKit
             ("Cost Lens", "Fix onboarding"), ("Cost Lens", "Check Fast pricing"),
             ("Cost Lens", "Update the weekly meter"), ("Cost Lens", nil),
             ("Storefront", "Simplify checkout"), ("Storefront", "Adjust product photos"),
-            ("Field Notes", "Review offline changes"), ("No project", "Plan a workshop")
+            ("Field Notes", "Review offline changes"), ("No project", "Plan a workshop"),
+            ("Atlas", "Prepare a trip map")
         ]
         var labels = [Event: ChatLabel]()
         for (i, event) in events.enumerated() where i % 6 != 1 {
-            let index = [0, 1, 0, 4, 2, 0, 6, 3, 5, 1, 7][i % 11]
+            let index = (40...56).contains(i) ? 8 : [0, 1, 0, 4, 2, 0, 6, 3, 5, 1, 7][i % 11]
             let sample = sampleChats[index]
             labels[event.billingKey] = ChatLabel(id: String(index), projectID: sample.folder,
-                                                  projectName: sample.folder, title: sample.name)
+                                                  projectName: sample.folder, title: sample.name,
+                                                  threadID: UUID(uuidString: "00000000-0000-4000-8000-00000000000" + String(index)),
+                                                  folderPath: sample.folder == "Cost Lens" ? "/Applications" : nil,
+                                                  agentID: index == 0 && i % 3 == 0 ? String(i % 4) : nil)
         }
+        events[1].hermes = true
         meter.snapshot = Snapshot(events: events, files: 1, date: now, chatLabels: labels)
         meter.rebuild(at: now)
         meter.plan = Plan(day: 18, price: 20)
@@ -162,22 +167,19 @@ import AppKit
         precondition(meter.periods[0].estimateTotal == estimated)
         try render(Panel(meter: meter, navigation: PanelRouter()), "panel")
         try render(Panel(meter: meter, navigation: PanelRouter()), "panel-dark", dark: true)
-        let browser = PanelRouter(.work)
-        let workPage = Panel(meter: meter, navigation: browser)
-        try render(workPage, "projects")
-        browser.path.work.expanded = true
-        try render(workPage, "projects-expanded")
-        browser.path.work.openProject("Cost Lens")
-        try render(workPage, "project-chats")
-        try render(workPage, "project-chats-dark", dark: true)
-        browser.path.back()
-        browser.path.work.switchTab(.chats)
-        browser.path.work.expanded = false
-        try render(workPage, "all-chats")
-        browser.path.work.query = "store"
-        try render(workPage, "chat-search")
-        browser.path.work.query = "absent"
-        try render(workPage, "empty-search")
+        let destinations = Destinations()
+        func browser(_ selection: MenuPeriod? = .current, project: String? = nil, query: String = "") -> some View {
+            ProjectDetails(meter: meter, destinations: destinations, selection: selection, projectID: project, query: query)
+                .frame(width: 960, height: 664)
+        }
+        try render(browser(), "projects")
+        try render(browser(nil), "projects-expanded")
+        try render(browser(project: "Cost Lens"), "project-chats")
+        try render(browser(project: "Cost Lens"), "project-chats-dark", dark: true)
+        try render(browser(query: "store"), "chat-search")
+        try render(browser(query: "absent"), "empty-search")
+        try render(ProjectDetails(meter: meter, destinations: destinations, selection: .current)
+            .frame(width: 800, height: 490), "projects-small")
         try render(Setup(meter: meter, close: {}), "edit-plan")
         try render(Panel(meter: meter, navigation: PanelRouter(selected: .today)), "today")
         try render(Panel(meter: meter, navigation: PanelRouter(selected: .previous)), "past")
@@ -198,7 +200,7 @@ import AppKit
         meter.rebuild(at: now)
         precondition(meter.periods[1].history != nil && !meter.periods[1].available)
         try render(Panel(meter: meter, navigation: PanelRouter(.pricing, selected: .previous)), "history-only")
-        try render(Panel(meter: meter, navigation: PanelRouter(.work, selected: .previous)), "projects-history")
+        try render(browser(.previous), "projects-history")
         meter.snapshot = fullSnapshot
         meter.rebuild(at: now)
         let quota = meter.quota(at: now)
@@ -232,7 +234,7 @@ import AppKit
         meter.rebuild(at: now)
         precondition(meter.quota(at: now).title == "50%" && !meter.periods[0].available)
         try render(Panel(meter: meter, navigation: PanelRouter()), "no-estimate")
-        try render(Panel(meter: meter, navigation: PanelRouter(.work)), "projects-empty")
+        try render(browser(), "projects-empty")
         meter.account = nil
         meter.readFailed = true
         try render(Panel(meter: meter, navigation: PanelRouter()), "unavailable")
