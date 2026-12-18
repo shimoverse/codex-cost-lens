@@ -21,13 +21,31 @@ private func testDisplayNumbers() {
 
 private func testSinglePanelNavigation() {
     var path = PanelNavigation(selected: .today)
-    for page in [PanelNavigation.Page.plan, .sync, .activity, .pricing, .comparison, .privacy] {
+    for page in [PanelNavigation.Page.plan, .sync, .activity, .pricing, .comparison, .privacy, .work] {
         path.open(page)
         path.open(page)
         precondition(path.page == page)
         path.back()
         precondition(path.page == .overview && path.selected == .today)
     }
+    path.open(.work)
+    path.work.expanded = true
+    path.work.query = "folder"
+    path.work.scrollID = "first"
+    path.work.openProject("third")
+    precondition(path.work.query.isEmpty && path.work.scrollID == nil)
+    path.work.recent = true
+    path.work.query = "private search"
+    path.escape()
+    precondition(path.work.query.isEmpty && path.work.projectID == "third")
+    path.escape()
+    precondition(path.page == .work && path.work.projectID == nil && !path.work.recent)
+    precondition(path.work.query == "folder" && path.work.expanded)
+    precondition(path.work.returnFocus == "third" && path.work.scrollID == "first")
+    path.work.switchTab(.chats)
+    precondition(path.work.query.isEmpty && path.work.scrollID == nil && path.work.returnFocus == nil)
+    path.back()
+    precondition(path.page == .overview && path.selected == .today && path.work == WorkNavigation())
     path.open(.sync)
     path.open(.plan)
     path.back()
@@ -202,6 +220,8 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         try testPairing()
         try testHermes(dir)
         try testSyncData(dir)
+        try testChatMetadata(dir)
+        try testWorkSync()
         let s=Scanner()
         let base=s.scan(root:dir)
         assert(base.files==3 && base.events.count==3 && base.issues==1, "Unexpected fixture results")

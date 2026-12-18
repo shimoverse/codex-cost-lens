@@ -199,7 +199,7 @@ actor CloudStore {
                 let peers = state.sources.filter { $0.device != device }
                 let received = try await fetch(peers, generation: current, db: db)
                 let remotes = peers.flatMap(\.parts).compactMap { received[$0] }
-                let merged = try SyncBatch.combined(own.batches + remotes, now: Date(), weekly: local.weekly)
+                let merged = try SyncBatch.combined(own.batches + remotes, local: local, scope: scope)
                 // Validate all existing contents before publishing this Mac's data.
                 if state != original || doc?.status != "active" {
                     try await publish(state, original: original, own: own, revision: doc?.revision,

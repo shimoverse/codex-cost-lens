@@ -105,13 +105,17 @@ import Foundation
         excluded.owner = syncScope("synthetic-owner", "different")
         hermes.hermes = true
         let search = ToolEvent(date: now, kind: .search, identity: digest("example-search"), owner: scope)
-        let laptop = Snapshot(events: [event(1), event(2), excluded, hermes], date: now, tools: [search])
+        let label = ChatLabel(id: "local-thread", projectID: "local-folder", projectName: "Local", title: "Sample")
+        let laptop = Snapshot(events: [event(1), event(2), excluded, hermes], date: now, tools: [search],
+                              chatLabels: [event(1).billingKey: label, event(2).billingKey: label])
         let mini = Snapshot(events: [event(1), event(3)], date: now, tools: [search])
         let initial = try await a.sync(token: first.idToken, local: laptop, plan: plan, zone: zone)
         precondition(initial.devices == 1 && initial.plan == plan && initial.snapshot.events.count == 2)
+        precondition(initial.snapshot.chatLabels.count == 2)
         try await rules(first, other: other, epoch: initial.generation)
         let unchanged = try await readIndex(first)
         var rescan = laptop
+        rescan.chatLabels.removeAll()
         rescan.date = now.addingTimeInterval(1)
         rescan.events.reverse()
         _ = try await a.sync(token: first.idToken, local: rescan, plan: plan, zone: zone)
@@ -121,6 +125,7 @@ import Foundation
         let peer = try await b.sync(token: next.idToken, local: mini, plan: Plan(day: 5, price: 99), zone: "UTC")
         precondition(peer.devices == 2 && peer.zone == zone && peer.plan == plan)
         let bill = peer.snapshot.windows(plan.day)[MenuPeriod.rolling.rawValue]
+        precondition(peer.snapshot.chatLabels.isEmpty && bill.work.chats.isEmpty)
         precondition(bill.requests == 3 && bill.confirmedFast == 1 && bill.searchCount == 1)
         precondition(abs(bill.total - 0.048) < 1e-8 && bill.efforts[.high]?.requests == 3)
         print("PASS • two Macs, deduplicated Fast, effort and tool receipts, shared billing plan")
@@ -136,6 +141,8 @@ import Foundation
         let edited = try await b.sync(token: next.idToken, local: mini, plan: changed, zone: "UTC", editPlan: true)
         let current = try await a.sync(token: first.idToken, local: laptop, plan: plan, zone: zone, includeHermes: true)
         precondition(edited.plan == changed && current.plan == changed && current.snapshot.events.count == 4)
+        let localWork = current.snapshot.windows(plan.day)[MenuPeriod.rolling.rawValue].work
+        precondition(localWork.requests == 2 && localWork.chats.first?.name == "Sample")
         let refreshed = try await b.sync(token: next.idToken, local: mini, plan: plan, zone: zone)
         precondition(refreshed.snapshot.events.filter(\.hermes).count == 1)
         _ = try await a.sync(token: first.idToken, local: laptop, plan: plan, zone: zone)

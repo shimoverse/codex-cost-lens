@@ -123,7 +123,7 @@ private struct Reply: Codable {
             do {
                 let own = try await localBatch()
                 let view = try await Task.detached(priority:.utility) {
-                    try SyncBatch.combined([own] + current.sources, now:Date(), weekly:snapshot.weekly)
+                    try SyncBatch.combined([own] + current.sources, local: snapshot, scope: current.owner)
                 }.value
                 guard rendering == token, active != nil else { return }
                 combined = view

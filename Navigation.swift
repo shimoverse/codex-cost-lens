@@ -1,14 +1,55 @@
 import Foundation
 
+enum WorkTab: Hashable { case projects, chats }
+
+struct WorkNavigation: Equatable {
+    var tab: WorkTab = .projects
+    var projectID: String?
+    var query = ""
+    var recent = false
+    var expanded = false
+    var scrollID: String?
+    var returnFocus: String?
+    private var projectQuery = ""
+    private var projectScroll: String?
+
+    mutating func switchTab(_ next: WorkTab) {
+        guard tab != next else { return }
+        let wasExpanded = expanded
+        self = WorkNavigation()
+        tab = next
+        expanded = wasExpanded
+    }
+
+    mutating func openProject(_ id: String) {
+        projectQuery = query
+        projectScroll = scrollID
+        projectID = id
+        returnFocus = nil
+        query = ""
+        scrollID = nil
+        recent = false
+    }
+
+    mutating func leaveProject() {
+        returnFocus = projectID
+        projectID = nil
+        query = projectQuery
+        scrollID = projectScroll
+        recent = false
+    }
+}
+
 // Only the current page is rendered. Back never commits an unfinished form.
 struct PanelNavigation: Equatable {
     enum Page: Equatable {
-        case overview, welcome, sync, plan, comparison, pricing, activity, privacy
+        case overview, welcome, sync, plan, comparison, pricing, activity, privacy, work
     }
 
     private(set) var page: Page
     private var planParent: Page = .overview
     var selected: MenuPeriod?
+    var work = WorkNavigation()
 
     init(_ page: Page = .overview, selected: MenuPeriod? = nil) {
         self.page = page
@@ -22,8 +63,19 @@ struct PanelNavigation: Equatable {
     }
 
     mutating func back() {
+        if page == .work {
+            if work.projectID != nil { work.leaveProject(); return }
+            work = WorkNavigation()
+        }
         page = page == .plan ? planParent : .overview
         planParent = .overview
+    }
+
+    mutating func escape() {
+        if page == .work && !work.query.isEmpty {
+            work.query = ""
+            work.scrollID = nil
+        } else { back() }
     }
 
     mutating func finishPlan() {

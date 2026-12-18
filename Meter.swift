@@ -220,13 +220,25 @@ private struct Record: Decodable {
     }
 }
 private struct Metadata: Decodable {
+    struct Identity: Decodable {
+        let type: String
+        let id: String?
+        enum Key: CodingKey { case type, payload, id }
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Key.self)
+            type = try fields.decode(String.self, forKey: .type)
+            id = try? fields.nestedContainer(keyedBy: Key.self, forKey: .payload).decode(String.self, forKey: .id)
+        }
+    }
     struct Source: Decodable {
         let creator_user_id, creator_account_id, model_provider, id, session_id, turn_id: String?
+        let cwd, parent, fork: String?
         // Older rollouts omit this flag. An explicit false, null or malformed
         // flag must never fall back to the legacy path.
         let eligible: Bool
         enum Keys: String, CodingKey {
             case creator_user_id, creator_account_id, model_provider, id, session_id, turn_id, account_scoped
+            case cwd, source, subagent, thread_spawn, thread_source, parent_thread_id, forked_from_id
         }
         init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
@@ -237,6 +249,20 @@ private struct Metadata: Decodable {
             session_id = try fields.decodeIfPresent(String.self, forKey: .session_id)
             turn_id = try fields.decodeIfPresent(String.self, forKey: .turn_id)
             eligible = fields.contains(.account_scoped) ? try fields.decode(Bool.self, forKey: .account_scoped) : true
+            // Broken optional display metadata must never invalidate a price or owner.
+            cwd = try? fields.decode(String.self, forKey: .cwd)
+            fork = try? fields.decode(String.self, forKey: .forked_from_id)
+            let spawn = try? fields.nestedContainer(keyedBy: Keys.self, forKey: .source)
+                .nestedContainer(keyedBy: Keys.self, forKey: .subagent)
+                .nestedContainer(keyedBy: Keys.self, forKey: .thread_spawn)
+            let spawnedBy = try? spawn?.decode(String.self, forKey: .parent_thread_id)
+            let relation = try? fields.decode(String.self, forKey: .parent_thread_id)
+            let agent = (try? fields.decode(String.self, forKey: .thread_source)) == "subagent"
+            if let spawnedBy {
+                parent = relation == nil || relation == spawnedBy ? spawnedBy : nil
+            } else {
+                parent = agent ? relation : nil
+            }
         }
     }
     let payload: Source
@@ -320,6 +346,7 @@ private final class Reader {
     let frac=ISO8601DateFormatter(), plain=ISO8601DateFormatter()
     let floor:Date
     var events=[Event](), model="unknown", previous:Counts?, issue=false
+    var chats = ChatLog()
     var tools = [ToolEvent]()
     var latest:WeeklyUsage?
     var owner: String?
@@ -331,7 +358,21 @@ private final class Reader {
     init(_ cutoff:Date) {floor=cutoff; frac.formatOptions=[.withInternetDateTime,.withFractionalSeconds]}
     func parse(_ bytes:UnsafePointer<UInt8>,_ n:Int) {
         let data=Data(bytesNoCopy:UnsafeMutableRawPointer(mutating:bytes), count:n, deallocator:.none)
-        guard let r=try? json.decode(Record.self, from:data) else {issue=true;return}
+        guard let r=try? json.decode(Record.self, from:data) else {
+            if let record = try? json.decode(Metadata.Identity.self, from: data), record.type == "session_meta" {
+                chats.start(id: nil, owner: nil, cwd: nil, parent: nil, fork: nil)
+                if let id = record.id { chats.blockTitle(id) }
+                owner = nil
+                session = ""
+                turn = ""
+                model = "unknown"
+                effort = .unreported
+                previous = nil
+                seen.removeAll()
+            }
+            issue = true
+            return
+        }
         if r.type=="session_meta" {
             effort = .unreported
             seen.removeAll()
@@ -343,6 +384,10 @@ private final class Reader {
             if source?.model_provider == "openai", source?.eligible == true {
                 owner = syncScope(source?.creator_user_id, source?.creator_account_id)
             } else { owner = nil }
+            chats.start(id: source?.id, owner: owner, cwd: source?.cwd, parent: source?.parent, fork: source?.fork)
+            if source == nil, let id = try? json.decode(Metadata.Identity.self, from: data).id {
+                chats.blockTitle(id)
+            }
             return
         }
         if r.type == "response_item" {
@@ -355,7 +400,9 @@ private final class Reader {
         if r.type=="turn_context" {
             model=r.payload.model ?? "unknown"
             effort = r.payload.effort ?? .unreported
-            turn = (try? json.decode(Metadata.self, from:data).payload.turn_id) ?? ""
+            let context = try? json.decode(Metadata.self, from:data).payload
+            turn = context?.turn_id ?? ""
+            chats.context(context?.cwd)
             return
         }
         guard r.type=="event_msg",r.payload.type=="token_count" else{return}
@@ -390,6 +437,7 @@ private final class Reader {
         let id = origin.isEmpty ? "" : digest("\(origin)|\(r.timestamp)|\(wireCount)")
         let localID = origin.isEmpty || wireCount == cumulative ? nil : digest("\(origin)|\(r.timestamp)|\(cumulative)")
         seen[counter] = .recorded(events.count)
+        chats.recordRequest()
         events.append(Event(date:date,model:name,counts:last,cumulative:cumulative,identity:id,owner:owner,
                             effort:r.payload.effort ?? effort, reasoningTokens:info.reasoning, localIdentity:localID,
                             speed:r.payload.speed))
@@ -413,18 +461,20 @@ struct Period: Identifiable {
     var bills = [String:TokenBill]()
     var efforts = [ReasoningEffort:EffortUsage]()
     var active=Set<Date>(), models=[String:Double]()
+    var work = WorkBreakdown()
     // Recorded-only fields remain the source for model, effort and Fast comparisons.
     var available:Bool {requests>0}
     var history: HistoryEstimate?
     var estimateTotal: Double { total + (history?.cost ?? 0) }
     var hasEstimate: Bool { available || history != nil }
-    mutating func add(_ event:Event, calendar:Calendar) {
+    mutating func add(_ event:Event, calendar:Calendar, chat: ChatLabel? = nil) {
         guard event.date >= from && event.date < to else{return}
         guard let standard = event.counts.bill(event.model) else {unknown+=1;return}
         let fast = event.counts.bill(event.model, speed: .fast) ?? standard
         standardTotal += standard.total
         fastTotal += fast.total
         let bill = event.speed == .fast ? fast : standard
+        if let chat { work.add(chat, amount: bill.total, at: event.date) }
         if bill.speed == .fast { confirmedFast += 1 }
         active.insert(calendar.startOfDay(for:event.date))
         total+=bill.total;requests+=1;models[event.model,default:0]+=bill.total
@@ -439,6 +489,8 @@ struct Snapshot {
     var date=Date()
     var weekly:WeeklyUsage?
     var tools = [ToolEvent]()
+    // Local annotations only. Billing identity and the sync payload stay unchanged.
+    var chatLabels = [Event: ChatLabel]()
 
     // Mac-only mode has no account identity. Online, never surface another
     // signed-in person's attributed requests while verifying a switch.
@@ -447,6 +499,11 @@ struct Snapshot {
         var view = self
         view.events.removeAll { !$0.hermes && ($0.owner == nil || $0.owner != scope) }
         view.tools.removeAll { $0.owner == nil || $0.owner != scope }
+        if scope == nil {
+            view.chatLabels.removeAll()
+        } else if chatLabels.keys.contains(where: { $0.owner != scope }) {
+            view.chatLabels = chatLabels.filter { $0.key.owner == scope }
+        }
         return view
     }
     func windows(_ day:Int, calendar cal:Calendar = .billing, throughToday: Bool = false) -> [Period] {
@@ -473,8 +530,10 @@ struct Snapshot {
         result.append(Period(from:start(today, offset: -29),to:tomorrow,calendar:cal))
         result.append(Period(from:today,to:tomorrow,calendar:cal))
         for event in events where event.date<=date {
-            for j in result.indices {result[j].add(event,calendar:cal)}
+            let chat = event.hermes || chatLabels.isEmpty ? nil : chatLabels[event.billingKey]
+            for j in result.indices {result[j].add(event,calendar:cal,chat:chat)}
         }
+        for j in result.indices { result[j].work.finish(calendar: cal) }
         // Counts support the comparison only. Search content may already be in
         // the token bill, and a generation ID cannot establish image cost.
         for tool in tools where tool.date <= date {
@@ -494,6 +553,7 @@ final class Scanner: @unchecked Sendable {
     private let lock = NSLock()
     private struct Entry {
         let mtime:Date, size:Int, events:[Event], tools:[ToolEvent], issue:Bool, weekly:WeeklyUsage?
+        let chats: ChatLog
     }
     private var cache=[URL:Entry]()
     func scan(root:URL=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")) -> Snapshot {
@@ -501,6 +561,7 @@ final class Scanner: @unchecked Sendable {
         let fm=FileManager.default, now=Date()
         let floor=now.addingTimeInterval(-135*86400)
         var files=[String:URL](), errors=0
+        var duplicateFiles = Set<String>()
         let keys:Set<URLResourceKey>=[.isSymbolicLinkKey,.isRegularFileKey,.fileSizeKey,.contentModificationDateKey]
         guard (try? root.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink)==false else{return Snapshot(issues:1)}
         for name in ["sessions","archived_sessions"] {
@@ -516,13 +577,15 @@ final class Scanner: @unchecked Sendable {
                       let modified=attrs.contentModificationDate else {errors+=1;continue}
                 if modified<floor {continue}
                 let id=n.hasSuffix(".zst") ? String(n.dropLast(4)):n
+                if files[id] != nil { duplicateFiles.insert(id) }
                 if files[id]==nil || n==id {files[id]=f}
             }
         }
         var used=[URL:Entry](), all=[Event:Event]()
+        var chats = ChatCatalog()
         var tools = [String: ToolEvent]()
         var weekly:WeeklyUsage?
-        for f in files.values {
+        for (fileID, f) in files {
             guard let attrs=try? f.resourceValues(forKeys:keys),let mtime=attrs.contentModificationDate,
                   let size=attrs.fileSize else {errors+=1;continue}
             let record:Entry
@@ -530,14 +593,17 @@ final class Scanner: @unchecked Sendable {
             else {
                 let reader=Reader(floor)
                 reader.read(f)
-                record=Entry(mtime:mtime,size:size,events:reader.events,tools:reader.tools,issue:reader.issue,weekly:reader.latest)
+                record=Entry(mtime:mtime,size:size,events:reader.events,tools:reader.tools,issue:reader.issue,weekly:reader.latest,
+                             chats: reader.chats)
             }
             if let reading=record.weekly,reading.valid(at:now),
                reading.recorded>(weekly?.recorded ?? .distantPast) {weekly=reading}
             used[f]=record
             if record.issue {errors+=1}
-            for event in record.events {
+            chats.include(record.chats, allowTitles: !duplicateFiles.contains(fileID))
+            for (i, event) in record.events.enumerated() {
                 let key = event.billingKey
+                chats.attribute(key, to: record.chats.requestIDs[i])
                 if all[key] == nil { all[key] = event }
                 else { all[key]?.fillDetails(from:event) }
             }
@@ -555,6 +621,7 @@ final class Scanner: @unchecked Sendable {
                 .lexicographicallyPrecedes([b.input_tokens,b.cached_input_tokens ?? -1,b.cache_write_input_tokens ?? -1,b.output_tokens,b.total_tokens ?? -1])
         }
         let actions = tools.values.sorted { $0.identity < $1.identity }
-        return Snapshot(events:ordered,issues:errors,files:files.count,date:Date(),weekly:weekly,tools:actions)
+        let labels = chats.labels(root: root)
+        return Snapshot(events:ordered,issues:errors,files:files.count,date:Date(),weekly:weekly,tools:actions,chatLabels:labels)
     }
 }

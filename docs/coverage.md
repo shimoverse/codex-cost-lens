@@ -30,6 +30,18 @@ With online checks enabled, select a period and open **ChatGPT account activity*
 - **Counts** use K for thousands, M for millions and B for billions. Hover over a count to see its full value. Dollar totals show the full amount, such as $1,234.56.
 - **Account history** can contribute to the API estimate automatically. On completed days, Cost Lens checks for tokens beyond your recorded requests and estimates their cost using your recent average. This requires [enough matching records](methodology.md#account-history). The daily report can’t identify individual conversations or their prices.
 
+## Projects and chats
+
+Select dates on the overview, then open **Projects and chats**. Each price includes only the requests in that period. One chat can span several billing cycles. A single message can trigger many requests.
+
+- **Projects** groups chats by their starting folder. Different paths with the same folder name have a short suffix. Separate checkouts count as separate projects. **No project** includes known chats without a usable folder.
+- **Chats** shows matching chats across all folders. Find a chat by its local title, project or displayed date. When a title is missing or ambiguous, look for the last activity time in the selected period. Search shows a separate subtotal for matches.
+- **Highest cost** and **Most recent** change the order of the chats. Click **Projects** to return to the previous list or **Overview** to change dates. Escape clears a search first, then goes back one level.
+
+The app counts clearly linked agent work with its parent chat. A fork gets its own new work. Shared requests count once. The app adds [unrounded request costs](methodology.md) and rounds each displayed amount separately, so the rows can differ from their subtotal by a few cents.
+
+**How this fits into…** explains any difference from the overview. **Other recorded requests** includes priced work without a reliable match to a local chat, such as remote-only records or Hermes requests. **Estimated account history** comes from daily totals without chat details. Neither amount is distributed across projects. Different Macs can show different project lists for the same combined estimate.
+
 ## Compare API costs
 
 Choose **This cycle**, **Today** or another period, then **Compare API costs**. Try different quantities in the comparison panel. Your changes stay out of the tracked estimate. **Reset** restores the selected tab. Choosing **Back** or closing the panel discards your inputs.
@@ -82,7 +94,7 @@ For recorded requests, Cost Lens prices uncached input, cached input and output 
 
 **How Cost Lens uses your data.** Cost Lens uses available usage records and published API rates to calculate best-effort estimates for informational purposes only. It calculates these estimates on your Mac. For actual charges, check your provider’s billing statement. [How the estimates work](methodology.md).
 
-- **Local use** — The session index lives in memory. Plan settings stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
+- **Local use** — The session index lives in memory. Cost Lens reads folder and thread metadata and available titles from the local Codex session index. It never uses a prompt or reply as a missing title. With account checks off, the list can include work from multiple accounts on this Mac. Project names, paths, chat titles, thread IDs and search text stay out of sync and analytics. Plan settings stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
 - **Online checks** — The installed Codex client handles authentication and requests limits, identity and daily token totals from OpenAI. Local preferences hold the check time, a hashed account and workspace identifier and daily totals for one identity. Switching to another verified identity replaces that history. Turning off checks clears it and pauses Mac sync. Cost Lens needs no API key.
 - **Optional chat comparison** — The app reads only an export you select. It processes conversation text on this Mac, without extracting archive files to disk, saving the chat text or sending it to another device. The original file remains wherever you saved it.
 

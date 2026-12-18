@@ -41,7 +41,9 @@ import Network
         return Event(date: stamp, model: "gpt-6.2-sol", counts: counts, cumulative: 110_000,
                      identity: digest(key), owner: scope, effort: .medium, reasoningTokens: 1200)
     }
-    let first = Snapshot(events: [event("shared"), event("first")])
+    let privateChat = ChatLabel(id: "thread", projectID: "one", projectName: "Local project", title: "Local chat")
+    let first = Snapshot(events: [event("shared"), event("first")],
+                         chatLabels: [event("shared").billingKey: privateChat, event("first").billingKey: privateChat])
     let second = Snapshot(events: [event("shared"), event("second")])
     func check(_ mac: LocalSync, requests: Int, others: Int = 1) async throws {
         guard let state = mac.state else { throw SyncFailure.storage }
@@ -52,6 +54,11 @@ import Network
                 let period = combined.windows(plan.day, calendar: state.calendar)[4]
                 assert(period.requests == requests && abs(period.total - 0.30 * Double(requests)) < 0.000001)
                 assert(period.efforts[.medium]?.reasoningTokens == Double(requests * 1200))
+                if state.hosting {
+                    precondition(period.work.requests == 2 && period.work.chats.first?.name == privateChat.title)
+                } else {
+                    precondition(period.work.chats.isEmpty && combined.chatLabels.isEmpty)
+                }
                 return
             }
             try await Task.sleep(nanoseconds: 10_000_000)

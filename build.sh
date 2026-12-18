@@ -27,6 +27,6 @@ iconutil -c icns "$OUT/art/CostLens.iconset" -o "$APP/Contents/Resources/CostLen
 cp "$ZSTD/LICENSE" "$APP/Contents/Resources/Zstandard-LICENSE.txt"
 cp "$OPENSSL/LICENSE.txt" "$APP/Contents/Resources/OpenSSL-LICENSE.txt"
 cp hermes/cost-lens/{__init__.py,plugin.yaml} "$APP/Contents/Resources/cost-lens/"
-swiftc "${FLAGS[@]}" -O "${CORE[@]}" App.swift SyncView.swift SyncChoices.swift Comparison.swift ExportButton.swift "${OBJECTS[@]}" -o "$APP/Contents/MacOS/CostLens"
+swiftc "${FLAGS[@]}" -O "${CORE[@]}" App.swift ProjectDetails.swift SyncView.swift SyncChoices.swift Comparison.swift ExportButton.swift "${OBJECTS[@]}" -o "$APP/Contents/MacOS/CostLens"
 codesign --force --sign - "$APP"
 codesign --verify --strict --deep "$APP"

@@ -702,6 +702,11 @@ struct Panel: View {
         nonmutating set { navigation.path.selected = newValue }
     }
     private var showingActivity: Bool { navigation.path.page == .activity }
+    private var showingWork: Bool { navigation.path.page == .work }
+    private var workScope: ComparisonScope? {
+        guard meter.periods.indices.contains(index) else { return nil }
+        return ComparisonScope(period: meter.periods[index], account: meter.account?.syncID)
+    }
     private var selection: MenuPeriod { .selection(selected, plan: meter.plan) }
     private var index: Int { selection.rawValue }
 
@@ -788,6 +793,14 @@ struct Panel: View {
                     Image(systemName: "chevron.right").font(.caption)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
+            Button { navigation.path.open(.work) } label: {
+                HStack {
+                    Text("Projects and chats").fontWeight(.medium)
+                    Spacer()
+                    Text("This Mac").font(.callout).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.caption)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
             Button { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .comparison); navigation.path.open(.comparison) } label: {
                 HStack {
                     Text("Compare API costs").fontWeight(.medium)
@@ -835,6 +848,8 @@ struct Panel: View {
             .frame(width: panelWidth)
             .fixedSize(horizontal: false, vertical: true)
             .onChange(of: meter.plan) { selected = nil }
+            .onChange(of: workScope) { navigation.path.work = WorkNavigation() }
+            .onChange(of: meter.cloud.signedIn) { navigation.path.work = WorkNavigation() }
             .onChange(of: byEffort) { if byEffort { ProductAnalytics.shared.track(.featureOpened, mode: meter.mode, feature: .effort) } }
     }
 
@@ -855,7 +870,7 @@ struct Panel: View {
                 AnalyticsConsent()
                 Text("You can sync Macs without sharing analytics.").font(.callout)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
-        case .overview, .pricing, .activity:
+        case .overview, .pricing, .activity, .work:
             #if RENDER
             content(at: meter.snapshot?.date ?? Date())
             #else
@@ -871,7 +886,17 @@ struct Panel: View {
     private func content(at now: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                if showingActivity || navigation.path.page == .pricing {
+                if showingWork {
+                    Button { navigation.path.back() } label: {
+                        Label(navigation.path.work.projectID == nil ? "Overview" : "Projects",
+                              systemImage: "chevron.left")
+                            .font(.callout.weight(.medium)).padding(.vertical, 3).contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(accent)
+                    Spacer()
+                    if meter.periods.indices.contains(index) {
+                        Text(range(meter.periods[index])).font(.callout).foregroundStyle(.secondary)
+                    }
+                } else if showingActivity || navigation.path.page == .pricing {
                     BackButton { navigation.path.back() }
                     Spacer()
                 } else {
@@ -885,7 +910,26 @@ struct Panel: View {
                 }
             }
             if let snap = meter.snapshot, meter.periods.count == 6 {
-                if showingActivity {
+                if showingWork {
+                    let verifying = meter.online && meter.checking
+                    if meter.online && (meter.account?.fresh(now) != true || meter.account?.syncID == nil) {
+                        if verifying {
+                            Text("Checking account…").foregroundStyle(.secondary)
+                        } else {
+                            Text("Check your Codex account and workspace to see local chats.")
+                            Button("Try again") { meter.reload() }
+                        }
+                    } else {
+                        // Keep the layout and search field alive during a routine refresh.
+                        // Names stay hidden until the account check finishes.
+                        ProjectDetails(period: meter.periods[index], path: $navigation.path)
+                            .id(workScope)
+                            .opacity(verifying ? 0 : 1)
+                            .accessibilityHidden(verifying)
+                            .allowsHitTesting(!verifying)
+                            .overlay { if verifying { Text("Checking account…").foregroundStyle(.secondary) } }
+                    }
+                } else if showingActivity {
                     ActivityDetails(meter: meter, period: meter.periods[index], now: now)
                 } else if navigation.path.page == .pricing {
                     PricingDetails(period: meter.periods[index],
@@ -1052,11 +1096,17 @@ struct ComparisonScreen: View {
         else if router.path.page == .overview || router.path.page == .welcome { close() }
         else {
             if meter.sync.pending { meter.sync.cancel() }
-            router.path.back()
+            router.path.escape()
         }
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // A field editor can otherwise swallow Escape or restore an old search.
+        if router.path.page == .work, event.keyCode == 53,
+           event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
+            cancelOperation(nil)
+            return true
+        }
         // This accessory has no main menu to dispatch the standard editing shortcuts.
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            firstResponder is NSTextView, let key = event.charactersIgnoringModifiers,

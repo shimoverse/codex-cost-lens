@@ -18,6 +18,7 @@ Cost Lens runs on a Mac. You can keep using ChatGPT on your phone or in a browse
 | --- | --- |
 | **Weekly % left** | The balance your signed-in Codex account reports. On plans with [shared limits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits), eligible phone, web and other device activity can lower it. |
 | **API estimate in USD** | Recorded Codex and ChatGPT Work requests on this Mac, [connected Macs](docs/sync.md) and optionally [Hermes](hermes/README.md). **≈** means the estimate also includes [account history](docs/methodology.md#account-history) for past days. |
+| **[Projects and chats](docs/coverage.md#projects-and-chats)** | See the estimated API cost of each project and chat Cost Lens can identify on this Mac. |
 | **[ChatGPT account activity](docs/coverage.md#account-activity)** | See the total tokens OpenAI reported for your account and a breakdown by day. |
 | **[Compare API costs](docs/coverage.md#compare-api-costs)** | Compare Standard with Fast and try search, voice and image costs. Estimate visible chat text separately from a ChatGPT export. |
 
@@ -42,6 +43,14 @@ For example, generating an image on your iPhone can lower a shared allowance whi
 **Does refreshing use AI tokens?** No. Cost Lens scans existing records about once a minute and calculates prices on your Mac. Online checks read your account balance and usage history without starting an AI request. [How often each number updates](docs/coverage.md#api-estimates).
 
 **Which days were busiest?** Choose **Last 30 days → ChatGPT account activity**. Token and request counts use **K** for thousands, **M** for millions and **B** for billions. Hover over a count to see the full value. Dollar totals show the full amount, including cents.
+
+## Which project or chat cost the most?
+
+Choose a period and open **Projects and chats**. Projects appear in order of estimated API cost. Select one to see its chats, or switch to **Chats** to search across projects. Choose **Most recent** to find the chat you just worked on.
+
+<p align="center"><img src="docs/projects.png" width="346" alt="Example ranked projects on this Mac with their chat counts and API estimates"> <img src="docs/project-chats.png" width="346" alt="Four example chats in the Cost Lens project sorted by estimated API cost"></p>
+
+Project names and chat titles stay on this Mac. If the subtotal differs from the overview, expand **How this fits into…** for [the breakdown](docs/coverage.md#projects-and-chats). Your monthly subscription fee stays separate.
 
 ## Using more than one Mac?
 

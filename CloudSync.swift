@@ -242,7 +242,7 @@ extension CloudStore: CloudBackend {}
         Task {
             let view = try? await Task.detached(priority: .utility) {
                 let own = try SyncBatch(local, device: b.device, scope: b.scope, includeHermes: b.includeHermes)
-                return try SyncBatch.combined([own] + remotes, now: Date(), weekly: local.weekly)
+                return try SyncBatch.combined([own] + remotes, local: local, scope: b.scope)
             }.value
             guard serial == rendering, matched else { return }
             combined = view
