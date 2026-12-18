@@ -1,8 +1,8 @@
-# Cost Lens
+# ChatGPT Cost Lens
 
 **Check your weekly Codex allowance in the Mac menu bar. Open the dashboard to see what each day, project and chat would cost at OpenAI API rates.**
 
-[![Download Cost Lens for Mac](docs/download.svg)](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg)
+[![Download ChatGPT Cost Lens for Mac](docs/download.svg)](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg)
 
 **Apple silicon · macOS 26 or newer** · [Setup guide](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [Latest release](https://github.com/shimoverse/codex-cost-lens/releases/latest) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
 
@@ -33,7 +33,7 @@
 
 If the download returns 404, sign in to GitHub with an account that has access to the release.
 
-1. Open **Cost-Lens.dmg**, drag **Cost Lens** to **Applications** and launch it there.
+1. Open **Cost-Lens.dmg**, drag **ChatGPT Cost Lens** to **Applications** and launch it there.
 2. Choose **Use this Mac only**. For weekly readings, sign in to [a supported Codex client](docs/setup.md#before-you-start) with ChatGPT and leave weekly checks on. No API key is needed.
 3. Choose **Use last 30 days** or enter your [renewal day and monthly fee](docs/setup.md#find-your-renewal-day) and choose **Save plan**.
 4. Click the `>_` bubble in the menu bar. Pick a date range, then **Open dashboard**. It opens on **Daily costs** with the same dates and total.
@@ -46,9 +46,11 @@ If the download returns 404, sign in to GitHub with an account that has access t
   </picture>
 </p>
 
-Choose **Today** or **Last 30 days** anytime. Saving a plan adds **This cycle** and three past cycles. Changing dates leaves the weekly percentage unchanged. Close the dashboard to keep the menu running. The power icon quits Cost Lens.
+Choose **Today** or **Last 30 days** anytime. Saving a plan adds **This cycle** and three past cycles. Changing dates leaves the weekly percentage unchanged. Close the dashboard to keep the menu running. The power icon quits ChatGPT Cost Lens.
 
-**Updates** — Click the version under **Local scan** to check for updates. Automatic updates in v0.14.1 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
+**Already using Cost Lens?** Version 0.14.2 renames the app to **ChatGPT Cost Lens**. Your plan, paired Macs and saved data stay in place.
+
+**Updates** — Click the version under **Local scan** to check for updates. Automatic updates in v0.14.2 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
 
 ## Projects and chats
 
@@ -77,7 +79,7 @@ On the Mac running your OpenClaw gateway, turn on **Track Telegram usage on this
 
 ### Hermes plug-in
 
-The optional **Hermes Agent** plug-in records new requests made directly through the `openai-codex` provider with a ChatGPT subscription. Cost Lens shows the amount under **All chats → Including other activity → Hermes**. The plug-in saves request totals and leaves out prompts, replies and chat titles.
+The optional **Hermes Agent** plug-in records new requests made directly through the `openai-codex` provider with a ChatGPT subscription. The app shows the amount under **All chats → Including other activity → Hermes**. The plug-in saves request totals and leaves out prompts, replies and chat titles.
 
 Choose **Hermes on this Mac** in the dashboard. The plug-in is specific to Hermes. [Set up Hermes and verify a request](hermes/README.md)
 
@@ -94,7 +96,7 @@ Open **Models and pricing** to see how much of the total comes from recorded wor
 
 ## Use more than one Mac
 
-Use the same ChatGPT account and workspace in Codex on each Mac. Different Apple Accounts work. Sync shares eligible usage records and plan settings. Cost Lens excludes project names, chat titles, prompts, replies, invoices and Codex credentials from sync.
+Use the same ChatGPT account and workspace in Codex on each Mac. Different Apple Accounts work. Sync shares eligible usage records and plan settings. The app excludes project names, chat titles, prompts, replies, invoices and Codex credentials from sync.
 
 | Method | When to use it |
 | --- | --- |
@@ -107,7 +109,7 @@ Use the same ChatGPT account and workspace in Codex on each Mac. Different Apple
 
 **Do I need to install anything on my phone?** No. On eligible plans, [phone and browser activity](docs/coverage.md#phone-and-browser) can lower the weekly balance. Account totals can include those tokens without identifying a chat or device. **View in ChatGPT** opens the [usage page](https://chatgpt.com/settings/usage) in your browser.
 
-**Does refreshing use AI tokens?** No. Cost Lens scans existing records locally. With weekly checks on, it also checks the balance about every two minutes and [daily account totals](docs/activity.png) about every 15 minutes while awake.
+**Does refreshing use AI tokens?** No. The app scans local records at launch, about once a minute while awake and each time you open the menu or dashboard. With weekly checks on, the balance refreshes when you open either view and about every two minutes in the background. The app checks [daily account totals](docs/activity.png) about every 15 minutes.
 
 **Why is the percentage missing?** A dash means checks are off or the reading is unavailable. [Check sign-in, limits and other common issues](docs/setup.md#troubleshooting)
 
@@ -116,7 +118,7 @@ Use the same ChatGPT account and workspace in Codex on each Mac. Different Apple
 Use an agent with permission to operate your Mac. [Add a second Mac or request Hermes or OpenClaw tracking](docs/agent-install.md#copy-this-request) separately.
 
 ```text
-Install or update Cost Lens on this Mac using
+Install or update ChatGPT Cost Lens on this Mac using
 https://github.com/shimoverse/codex-cost-lens/blob/main/docs/agent-install.md
 Verify the signed release and preserve my settings. On first launch, use this Mac only,
 enable weekly checks and use the last 30 days. Leave sign-in and system prompts to me.

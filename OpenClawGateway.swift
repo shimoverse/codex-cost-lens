@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 // Ask the installed CLI to authenticate. No gateway token, transcript or config
-// file needs to pass through Cost Lens. Call on a background queue.
+// file needs to pass through ChatGPT Cost Lens. Call on a background queue.
 enum OpenClawGateway {
     enum Failure: Error { case missingCLI, unsupportedMode, unavailable }
     static let sessionLimit = 1000

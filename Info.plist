@@ -2,14 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-<key>CFBundleName</key><string>Cost Lens</string>
+<key>CFBundleName</key><string>ChatGPT Cost Lens</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<!-- Match the existing on-disk name so Finder uses the localized name in InfoPlist.strings. -->
 <key>CFBundleDisplayName</key><string>Cost Lens</string>
 <key>CFBundleIdentifier</key><string>local.costlens.CodexMeter</string>
 <key>CFBundleIconFile</key><string>CostLens.icns</string>
 <key>CFBundleExecutable</key><string>CostLens</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>28</string>
-<key>CFBundleShortVersionString</key><string>0.14.1</string>
+<key>CFBundleVersion</key><string>29</string>
+<key>CFBundleShortVersionString</key><string>0.14.2</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>

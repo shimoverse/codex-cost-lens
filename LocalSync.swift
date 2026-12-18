@@ -314,7 +314,7 @@ private struct Reply: Codable {
     }
 
     private func networkError() {
-        notice = "Check your connection and allow Cost Lens in System Settings → Privacy & Security → Local Network."
+        notice = "Check your connection and allow ChatGPT Cost Lens in System Settings → Privacy & Security → Local Network."
     }
 
     func syncNow() {
@@ -366,7 +366,7 @@ private struct Reply: Codable {
         case SyncFailure.wrongCode, SyncFailure.expired: return "Check the six digits or show a new code."
         case SyncFailure.oversized: return "Too much usage to sync. Showing the last available data."
         case SyncFailure.storage: return "Couldn’t save sync data. Check storage on this Mac."
-        case SyncFailure.invalid: return "Incompatible data. Update Cost Lens on both Macs."
+        case SyncFailure.invalid: return "Incompatible data. Update ChatGPT Cost Lens on both Macs."
         default: return "Connection interrupted. Check the code and keep both Macs awake on the same network."
         }
     }

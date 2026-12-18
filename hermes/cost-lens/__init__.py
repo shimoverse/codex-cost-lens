@@ -1,4 +1,4 @@
-"""Optional Hermes observer for Cost Lens. No network access or transcript reads."""
+"""Optional Hermes observer for ChatGPT Cost Lens. No network access or transcript reads."""
 
 import hashlib
 import json

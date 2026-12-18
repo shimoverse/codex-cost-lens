@@ -77,8 +77,8 @@ func background() {
         let str = NSAttributedString(string:text, attributes:attributes)
         str.draw(at:NSPoint(x:round((620-str.size().width)/2),y:y))
     }
-    label("Install Cost Lens", y:277, size:28, weight:.bold, ink:0x15171B)
-    label("Drag Cost Lens into Applications, then open it from there.", y:246,
+    label("Install ChatGPT Cost Lens", y:277, size:28, weight:.bold, ink:0x15171B)
+    label("Drag ChatGPT Cost Lens into Applications, then open it from there.", y:246,
           size:15, weight:.regular, ink:0x454C5B)
     let arrow = NSBezierPath()
     arrow.move(to:NSPoint(x:277,y:164))
@@ -91,7 +91,7 @@ func background() {
     arrow.lineJoinStyle = .round
     color(0x1257C7).setStroke()
     arrow.stroke()
-    label("Look for Cost Lens in your Mac’s menu bar.",y:29,size:13,weight:.medium,ink:0x454C5B)
+    label("Look for ChatGPT Cost Lens in your Mac’s menu bar.",y:29,size:13,weight:.medium,ink:0x454C5B)
 }
 if CommandLine.arguments.contains("--dmg") {
     for scale in [1,2] {

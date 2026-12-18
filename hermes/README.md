@@ -1,10 +1,10 @@
-# Include Hermes Agent usage in Cost Lens
+# Include Hermes Agent usage in ChatGPT Cost Lens
 
-The optional plug-in adds **new direct Hermes requests** through your ChatGPT subscription to the API cost estimate. In **All chats**, Hermes appears as a separate dollar total. The plug-in does not import chat titles, prompts or replies. Cost Lens reads the weekly percentage separately from Codex. You can [ask an agent to install Cost Lens](../docs/agent-install.md) without enabling tracking.
+The optional plug-in adds **new direct Hermes requests** through your ChatGPT subscription to the API cost estimate. In **All chats**, Hermes appears as a separate dollar total. The plug-in does not import chat titles, prompts or replies. The app reads the weekly percentage separately from Codex. You can [ask an agent to install ChatGPT Cost Lens](../docs/agent-install.md) without enabling tracking.
 
-**Using OpenClaw on Telegram?** Follow the [OpenClaw setup guide](../docs/openclaw.md). Cost Lens 0.14.0 and later can read the local gateway’s usage reports without a plug-in. The OpenClaw estimate stays separate because some usage may already appear in Codex. This [Python plug-in](cost-lens/__init__.py) uses [Hermes request hooks](https://hermesagent.com/docs/developer-guide/observer-hooks) declared in [plugin.yaml](cost-lens/plugin.yaml) and runs only in Hermes.
+**Using OpenClaw on Telegram?** Follow the [OpenClaw setup guide](../docs/openclaw.md). ChatGPT Cost Lens 0.14.0 and later can read the local gateway’s usage reports without a plug-in. The OpenClaw estimate stays separate because some usage may already appear in Codex. This [Python plug-in](cost-lens/__init__.py) uses [Hermes request hooks](https://hermesagent.com/docs/developer-guide/observer-hooks) declared in [plugin.yaml](cost-lens/plugin.yaml) and runs only in Hermes.
 
-Use this only on a Mac where Hermes and [Cost Lens](../docs/setup.md) run under the same macOS login. **Use one ChatGPT subscription per login.** Hermes reports the provider but cannot confirm the account. All enabled profiles under that login write to the same folder.
+Use this only on a Mac where Hermes and [ChatGPT Cost Lens](../docs/setup.md) run under the same macOS login. **Use one ChatGPT subscription per login.** Hermes reports the provider but cannot confirm the account. All enabled profiles under that login write to the same folder.
 
 ## Set up the default profile
 
@@ -36,13 +36,13 @@ You can also reach the same controls from the menu bar.
 <details>
 <summary>Using a different Hermes profile?</summary>
 
-Skip the copy button. In Finder, right-click the verified **Cost Lens.app** and choose **Show Package Contents**. Copy `Contents/Resources/cost-lens` into the `plugins` directory of your [Hermes profile](https://hermesagent.com/docs/user-guide/profiles). Review any existing files first. For a profile named `coder`, run `hermes --profile=coder plugins enable cost-lens`. Restart that profile and its gateway. Use the same profile for all later commands.
+Skip the copy button. In Finder, right-click the verified **ChatGPT Cost Lens** and choose **Show Package Contents**. Copy `Contents/Resources/cost-lens` into the `plugins` directory of your [Hermes profile](https://hermesagent.com/docs/user-guide/profiles). Review any existing files first. For a profile named `coder`, run `hermes --profile=coder plugins enable cost-lens`. Restart that profile and its gateway. Use the same profile for all later commands.
 
 </details>
 
 ## Check it worked
 
-After the next successful direct request, refresh Cost Lens and select a range that includes the request. Choose **Open dashboard → Hermes & OpenClaw** to see the Hermes amount included in the main estimate. You can also find **Hermes** under **All chats → Including other activity**. A small request may leave the rounded dollar amount unchanged.
+After the next successful direct request, refresh ChatGPT Cost Lens and select a range that includes the request. Choose **Open dashboard → Hermes & OpenClaw** to see the Hermes amount included in the main estimate. You can also find **Hermes** under **All chats → Including other activity**. A small request may leave the rounded dollar amount unchanged.
 
 <p align="center"><img src="../docs/projects.png" alt="All chats with a separate Hermes row under Including other activity. The sample has $0.58 of Hermes requests." width="840"></p>
 
@@ -68,6 +68,6 @@ For connected Macs, check **Include this Mac’s Hermes usage in sync** on the M
 
 ## Privacy and removal
 
-[Hermes plug-ins](https://hermesagent.com/docs/user-guide/features/plugins) run inside Hermes. This one makes no network requests. It saves request time, model category, token counts, optional effort and speed labels, and a hash of the request ID. Prompts, response content, credentials, account details and original request IDs stay out of these files. Cost Lens reads up to 135 days. Files remain until removed.
+[Hermes plug-ins](https://hermesagent.com/docs/user-guide/features/plugins) run inside Hermes. This one makes no network requests. It saves request time, model category, token counts, optional effort and speed labels, and a hash of the request ID. Prompts, response content, credentials, account details and original request IDs stay out of these files. The app reads up to 135 days. Files remain until removed.
 
 To stop sharing, turn off **Include this Mac’s Hermes usage in sync**. To stop new records, run `hermes plugins disable cost-lens` and restart Hermes and its gateway. To erase local history, delete only the usage files in the folder above. Other Macs and Firebase may retain earlier copies. [Delete synced data](../docs/sync.md#disconnect-a-mac) in Google sync removes the shared plan and **all** shared usage for this workspace.

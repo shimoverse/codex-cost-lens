@@ -140,7 +140,7 @@ jobs:
             cat > install.md <<EOF
           **Apple silicon · macOS 26 or newer**
 
-          1. Download **Cost-Lens.dmg** under Assets, open it and drag **Cost Lens** into **Applications**.
+          1. Download **Cost-Lens.dmg** under Assets, open it and drag **ChatGPT Cost Lens** into **Applications**.
           2. Launch it from Applications. For weekly limits, sign in to Codex with ChatGPT.
           3. Choose **Use this Mac only**, **Connect with a code** on the same network, or **Continue with Google** across networks. Existing Mac pairings keep working.
           4. Use the last 30 days or set your plan. Click the menu bar percentage to see the estimate.
@@ -151,7 +151,7 @@ jobs:
 
           Phone and web activity can affect a shared allowance. [See what counts]($guides/coverage.md) and use **Compare API costs** for separate chat text estimates.
           EOF
-            gh release create "$TAG" --verify-tag --title "Cost Lens ${TAG#v}" \
+            gh release create "$TAG" --verify-tag --title "ChatGPT Cost Lens ${TAG#v}" \
               --notes-file install.md \
               Cost-Lens.dmg Cost-Lens.dmg.sha256
           fi
@@ -196,9 +196,9 @@ jobs:
           if not end:
               raise SystemExit("Missing end marker for download section")
           url = f"https://github.com/{repo}/releases/latest/download/Cost-Lens.dmg"
-          button = (f"[![Download Cost Lens for Mac](docs/download.svg)]({url})\n\n"
+          button = (f"[![Download ChatGPT Cost Lens for Mac](docs/download.svg)]({url})\n\n"
                     f"Apple silicon · macOS 26 or newer · [SHA-256]({url}.sha256)\n\n"
-                    "Open **Cost-Lens.dmg**, drag **Cost Lens** into **Applications**, then open it from there.")
+                    "Open **Cost-Lens.dmg**, drag **ChatGPT Cost Lens** into **Applications**, then open it from there.")
           body = dict(branch="main", sha=file["sha"], message="Enable the verified Mac download",
                       content=base64.b64encode((before + button + after).encode()).decode())
           subprocess.run(["gh", "api", "--silent", "--method", "PUT", path, "--input", "-"],

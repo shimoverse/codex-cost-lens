@@ -1,6 +1,6 @@
 name: cost-lens
 version: "1.2"
-description: Save local token counts for direct ChatGPT plan requests in Cost Lens.
+description: Save local token counts for direct ChatGPT plan requests in ChatGPT Cost Lens.
 provides_hooks:
   - post_api_request
   - post_auxiliary_call

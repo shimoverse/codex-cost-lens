@@ -45,7 +45,14 @@ done
 for license in Zstandard OpenSSL; do
     test -s "$app/Contents/Resources/$license-LICENSE.txt"
 done
-for key in CFBundleShortVersionString CFBundleVersion CFBundleIdentifier LSMinimumSystemVersion; do
+# Older updaters require the original filename. Check what Finder will show on the mounted image.
+swift -e 'import Foundation
+let app = CommandLine.arguments[1]
+let name = "ChatGPT Cost Lens"
+guard FileManager.default.displayName(atPath: app) == name || FileManager.default.displayName(atPath: app) == name + ".app",
+      Bundle(path: app)?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String == name
+else { exit(1) }' "$app"
+for key in CFBundleName CFBundleShortVersionString CFBundleVersion CFBundleIdentifier LSMinimumSystemVersion; do
     value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist")"
     expected="$(/usr/libexec/PlistBuddy -c "Print :$key" Info.plist)"
     if [[ "$key" == CFBundleIdentifier && "$mode" == preview && -z "${COST_LENS_FIREBASE_PLIST:-}" ]]; then

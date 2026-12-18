@@ -46,7 +46,7 @@ if [[ "$mode" == release ]]; then
 fi
 "$stage/tools/bin/dmgbuild" -s packaging/dmg.py -D "app=$app" \
     -D "background=$stage/art/Install.png" -D "icon=$app/Contents/Resources/CostLens.icns" \
-    "Cost Lens" "$image"
+    "ChatGPT Cost Lens" "$image"
 if [[ "$mode" == release ]]; then
     codesign "${signing[@]}" "$image"
     xcrun notarytool submit "$image" "${notary[@]}" --wait --timeout 35m --output-format json > "$stage/result.json"

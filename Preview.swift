@@ -54,7 +54,7 @@ import AppKit
         }
         try render(ZStack {
             Image(nsImage: background).resizable()
-            item(icon, name: "Cost Lens").position(x: 161, y: 197)
+            item(icon, name: "ChatGPT Cost Lens").position(x: 161, y: 197)
             item(applications, name: "Applications").position(x: 459, y: 197)
         }.frame(width: 620, height: 350), "install")
     }
@@ -131,8 +131,8 @@ import AppKit
                                 effort: .medium, reasoningTokens: 220))
         }
         let sampleChats: [(folder: String, name: String?)] = [
-            ("Cost Lens", "Chart daily token costs"), ("Cost Lens", "Test Fast pricing"),
-            ("Cost Lens", "Show remaining weekly allowance"), ("Cost Lens", "Trace a missing chat"),
+            ("Menu Bar", "Chart daily token costs"), ("Menu Bar", "Test Fast pricing"),
+            ("Menu Bar", "Show remaining weekly allowance"), ("Menu Bar", "Trace a missing chat"),
             ("Storefront", "Simplify checkout"), ("Storefront", "Resize product photos"),
             ("Field Notes", "Review offline changes"), ("No project", "Plan a workshop"),
             ("Atlas", "Prepare a trip map")
@@ -144,7 +144,7 @@ import AppKit
             labels[event.billingKey] = ChatLabel(id: String(index), projectID: sample.folder,
                                                   projectName: sample.folder, title: sample.name,
                                                   threadID: index == 3 ? nil : UUID(uuidString: "00000000-0000-4000-8000-00000000000" + String(index)),
-                                                  folderPath: sample.folder == "Cost Lens" ? "/Applications" : nil,
+                                                  folderPath: sample.folder == "Menu Bar" ? "/Applications" : nil,
                                                   agentID: index == 0 && i % 3 == 0 ? String(i % 4) : nil)
         }
         events[1].hermes = true
@@ -195,8 +195,8 @@ import AppKit
         try render(browser(nil, page: .daily, small: true), "daily-archive", dark: true)
         try render(browser(), "projects")
         try render(browser(nil), "projects-expanded")
-        try render(browser(project: "Cost Lens"), "project-chats")
-        try render(browser(project: "Cost Lens"), "project-chats-dark", dark: true)
+        try render(browser(project: "Menu Bar"), "project-chats")
+        try render(browser(project: "Menu Bar"), "project-chats-dark", dark: true)
         try render(browser(query: "store"), "chat-search")
         try render(browser(query: "absent"), "empty-search")
         try render(browser(small: true), "projects-small")

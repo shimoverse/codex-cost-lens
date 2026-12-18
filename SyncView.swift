@@ -116,7 +116,7 @@ import SwiftUI
                 }.font(.callout)
             }
             if !sync.paused {
-                Text("Keep Cost Lens open on the primary Mac. Updates resume automatically when the Macs reconnect.")
+                Text("Keep ChatGPT Cost Lens open on the primary Mac. Updates resume automatically when the Macs reconnect.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

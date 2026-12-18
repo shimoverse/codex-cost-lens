@@ -1,11 +1,11 @@
-# Ask an agent to install Cost Lens
+# Ask an agent to install ChatGPT Cost Lens
 
 Use ChatGPT, Cowork, Hermes, OpenClaw or another agent with permission to operate your Mac. Browser-only agents can guide you through [manual setup](setup.md). None of these options imports ordinary ChatGPT conversations.
 
 ## Copy this request
 
 ```text
-Install or update Cost Lens on this Mac using
+Install or update ChatGPT Cost Lens on this Mac using
 https://github.com/shimoverse/codex-cost-lens/blob/main/docs/agent-install.md
 Verify the signed release and preserve my settings. On first launch, use this Mac only,
 enable weekly checks and use the last 30 days. Leave sign-in and system prompts to me.
@@ -18,8 +18,8 @@ Add the lines that apply. Choose one sync method and replace device and profile 
 
 - **Local network** — Also install on my Mac mini and pair it by code with this Mac as primary. Verify a fresh sync on both.
 - **Google sync** — Also install on my Mac mini. I want Google sync on both Macs and understand the switch is one-way after each Mac’s first successful sync. Leave Google sign-in to me. Verify a fresh sync on both.
-- **Hermes** — Enable Cost Lens tracking in the default Hermes profile on my Mac mini. It uses only this subscription. Restart Hermes when idle and include its usage in sync.
-- **OpenClaw on Telegram** — Install or update Cost Lens on my Mac mini running the local OpenClaw gateway. Enable Telegram usage tracking there. Verify it with existing usage. Leave OpenClaw and Telegram unchanged.
+- **Hermes** — Enable ChatGPT Cost Lens tracking in the default Hermes profile on my Mac mini. It uses only this subscription. Restart Hermes when idle and include its usage in sync.
+- **OpenClaw on Telegram** — Install or update ChatGPT Cost Lens on my Mac mini running the local OpenClaw gateway. Enable Telegram usage tracking there. Verify it with existing usage. Leave OpenClaw and Telegram unchanged.
 - **Share OpenClaw estimates** — Also share the mini’s daily OpenClaw dates, token counts and estimated dollars with my already connected Macs. Check the same day on both Macs. Leave tracking off on the viewing Mac.
 
 ## Instructions for the agent
@@ -31,10 +31,12 @@ Work only on approved Macs you can already reach. Keep credentials, invoices, se
 1. Check for Apple silicon and macOS 26 or newer. If a verified copy is up to date, open it and skip to the menu bar check. Avoid downgrading a newer install. Preserve settings and pairings.
 2. Download `Cost-Lens.dmg` and `Cost-Lens.dmg.sha256` from the same [stable release](https://github.com/shimoverse/codex-cost-lens/releases/latest) into a fresh folder. Verify the image before mounting it read-only. If checking the stapled notarization ticket, check the new DMG. This release attaches the ticket to the disk image. Compare the computed SHA-256 with the downloaded checksum.
 3. Verify the app before copying. Expect bundle ID `local.costlens.CodexMeter` and the tag without its initial `v` as the app version (for example, `v0.5.3` → `0.5.3`). **Stop on any mismatch or failed check.**
-4. Quit and back up any older copy. Copy **Cost Lens.app** to **Applications**, eject the image and open the installed copy.
+4. Quit and back up any older copy. Copy **ChatGPT Cost Lens** to **Applications**, eject the image and open the installed copy.
 
 <details>
 <summary>Verification commands for macOS</summary>
+
+Finder shows **ChatGPT Cost Lens** starting in 0.14.2. The file remains `Cost Lens.app` so older versions can update in place. Use the path below and avoid installing a second copy.
 
 In the download folder, compare the 64-character hash with the one published for `Cost-Lens.dmg`.
 
@@ -62,7 +64,7 @@ On first launch choose **Use this Mac only** unless the owner requested sync. If
 
 Click the `>_` bubble and check the weekly reading. In 0.14.1 or later, check the version under **Local scan** and confirm that opening the menu starts a fresh scan. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
 
-Choose **Open dashboard** and verify that **Daily costs** opens for the selected dates. A new installation may have no priced records yet. Close the dashboard to leave the app running. The power icon quits Cost Lens.
+Choose **Open dashboard** and verify that **Daily costs** opens for the selected dates. A new installation may have no priced records yet. Close the dashboard to leave the app running. The power icon quits ChatGPT Cost Lens.
 
 ### Google sync only when requested
 
@@ -79,14 +81,14 @@ Choose **Open dashboard** and verify that **Daily costs** opens for the selected
 
 ### OpenClaw on Telegram
 
-1. Enable [OpenClaw tracking](openclaw.md) only on an approved gateway Mac. Use Cost Lens 0.14.0 or later and the macOS login that runs the local gateway. The default profile must already use local mode on port 18789. Keep OpenClaw settings, plug-ins, permissions and credentials unchanged.
+1. Enable [OpenClaw tracking](openclaw.md) only on an approved gateway Mac. Use ChatGPT Cost Lens 0.14.0 or later and the macOS login that runs the local gateway. The default profile must already use local mode on port 18789. Keep OpenClaw settings, plug-ins, permissions and credentials unchanged.
 2. Choose **Open dashboard → Hermes & OpenClaw → Today**. Turn on **Track Telegram usage on this Mac**. If the command is missing, check `command -v openclaw` locally. For a trusted executable named `openclaw`, click **Choose command…**, press **Shift–Command–G** and enter its absolute path. Leave aliases and unfamiliar files alone.
 3. Choose **Refresh today** and check **Last check**. An updated time confirms a report was read. Look for a day with tokens and an estimate under **OpenClaw · Telegram**. Try **Last 30 days** as earlier days load. Use existing activity or the owner’s next normal exchange. Don’t send messages, run a model, inspect chat logs or paste raw reports into chat. If no matching usage appears, mark the usage check pending.
 4. Only if separately requested, enable **Share this Mac’s OpenClaw estimates in sync** on one Mac per gateway. Verify [sync](sync.md#share-openclaw-estimates) on the requested Macs for the same dates. The separate estimate can overlap existing Codex activity. A change in the menu total cannot verify this integration.
 
 #### Gateway Mac without dashboard access
 
-For an authorized install, launch the **verified** copy once under the gateway user’s macOS login while Cost Lens is quit. Use this instead of the ordinary launch step. The normal dashboard controls stay available.
+For an authorized install, launch the **verified** copy once under the gateway user’s macOS login while ChatGPT Cost Lens is quit. Use this instead of the ordinary launch step. The normal dashboard controls stay available.
 
 ```sh
 open -a "/Applications/Cost Lens.app" --args --track-openclaw

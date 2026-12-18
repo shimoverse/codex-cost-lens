@@ -7,6 +7,8 @@ TARGET=app
 source ./compile.sh
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/cost-lens"
 cp Info.plist "$APP/Contents/"
+mkdir -p "$APP/Contents/Resources/en.lproj"
+cp packaging/InfoPlist.strings "$APP/Contents/Resources/en.lproj/"
 if [[ -n "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
     python3 packaging/client.py "$APP" install
     cp packaging/google/SignIn{Light,Dark}.png "$APP/Contents/Resources/"

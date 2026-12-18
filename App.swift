@@ -23,7 +23,8 @@ struct CostLensTitle: View {
         HStack(spacing: 7) {
             Image(nsImage: MenuQuotaLabel.icon).renderingMode(.template)
                 .foregroundStyle(accent).accessibilityHidden(true)
-            Text("Cost Lens").font(.system(size: 15, weight: .semibold))
+            Text("ChatGPT Cost Lens").font(.system(size: 15, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.85)
         }
     }
 }
@@ -331,7 +332,7 @@ struct Setup: View {
         panel.allowedContentTypes = [.pdf]
         panel.allowsMultipleSelection = false
         panel.prompt = "Read invoice"
-        panel.message = "Choose your current ChatGPT invoice. Cost Lens reads the billing period on this Mac and keeps no copy."
+        panel.message = "Choose your current ChatGPT invoice. ChatGPT Cost Lens reads the billing period on this Mac and keeps no copy."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         reading = true
         Task { @MainActor in
@@ -884,7 +885,7 @@ struct Panel: View {
                 Button { NSApp.terminate(nil) } label: {
                     Image(systemName: "power").font(.system(size: 14, weight: .medium))
                         .frame(width: 28, height: 28).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Quit Cost Lens").accessibilityLabel("Quit Cost Lens")
+                }.buttonStyle(.plain).help("Quit ChatGPT Cost Lens").accessibilityLabel("Quit ChatGPT Cost Lens")
             }.font(.callout)
         }.padding(18).frame(width: panelWidth)
     }
@@ -967,7 +968,7 @@ struct MenuQuotaLabel: View {
         super.init(contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: 400),
                    styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
                    backing: .buffered, defer: false)
-        title = "Cost Lens"
+        title = "ChatGPT Cost Lens"
         titlebarAppearsTransparent = true
         titleVisibility = .hidden
         isMovable = false

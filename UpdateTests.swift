@@ -30,6 +30,12 @@ import Foundation
         }
     }
 
+    precondition(PrivateUpdate.payload == "Cost Lens.app")
+    for name in [PrivateUpdate.payload, "ChatGPT Cost Lens.app"] {
+        precondition(PrivateUpdate.supported(URL(fileURLWithPath: "/Applications/" + name)))
+        precondition(!PrivateUpdate.supported(URL(fileURLWithPath: "/tmp/" + name)))
+    }
+    precondition(!PrivateUpdate.supported(URL(fileURLWithPath: "/Applications/Other.app")))
     let fm = FileManager.default
     let folder = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent(".build/update-test-\(UUID())")
     let app = folder.appendingPathComponent("Cost Lens.app")

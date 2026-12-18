@@ -1,6 +1,6 @@
 # Combine usage from your Macs
 
-Combine recorded usage across up to six Macs, even with different Apple Accounts. [Install Cost Lens](setup.md) on each Mac, sign in to Codex with **the same ChatGPT account and workspace** and enable weekly checks. Each Mac checks the balance independently. Cost Lens never adds percentages together.
+Combine recorded usage across up to six Macs, even with different Apple Accounts. [Install ChatGPT Cost Lens](setup.md) on each Mac, sign in to Codex with **the same ChatGPT account and workspace** and enable weekly checks. Each Mac checks the balance independently. ChatGPT Cost Lens never adds percentages together.
 
 | Choose | How updates work | Where the shared records go |
 | --- | --- | --- |
@@ -18,8 +18,8 @@ If you’re unsure, choose **Use this Mac only**. You can add sync later from th
 
 <p align="center"><img src="google.png" width="430" alt="Google sync review with shared data, the one-way switch and the Google sign-in button"></p>
 
-3. Wait for **This Mac is ready**. Sign in on the other Mac with the same Google account and look for **Connected**. An existing shared plan takes priority. Otherwise Cost Lens can use your current plan and billing time zone. Choose **Set up plan** if you need to add one.
-4. Open **Google sync** on the first Mac and choose **Sync now**. Check the Mac count and **Last synced** time. While awake and connected, Cost Lens normally checks about every 15 minutes. No primary Mac is needed.
+3. Wait for **This Mac is ready**. Sign in on the other Mac with the same Google account and look for **Connected**. An existing shared plan takes priority. Otherwise ChatGPT Cost Lens can use your current plan and billing time zone. Choose **Set up plan** if you need to add one.
+4. Open **Google sync** on the first Mac and choose **Sync now**. Check the Mac count and **Last synced** time. While awake and connected, ChatGPT Cost Lens normally checks about every 15 minutes. No primary Mac is needed.
 
 <p align="center"><img src="google-connected.png" width="430" alt="Connected Google account with Mac count, last sync time, Sync now, Pause, Sign out and Delete synced data"></p>
 
@@ -27,13 +27,13 @@ If you’re unsure, choose **Use this Mac only**. You can add sync later from th
 
 Each Mac uploads its **own** qualifying history. Copies from other Macs don’t transfer with it. To keep the existing code group working while you move, switch the linked Macs first and the primary last. Switching a linked Mac takes only that Mac out of the group. Switching the primary stops code updates for everyone in that group. Totals can be lower until each Mac connects.
 
-If a connection drops during setup, a copy may already be in Firebase. Retry with the same account on that Mac. Cost Lens reuses its device ID to prevent duplicate registrations.
+If a connection drops during setup, a copy may already be in Firebase. Retry with the same account on that Mac. The app reuses its device ID to prevent duplicate registrations.
 
 After switching, review [Hermes sharing](../hermes/README.md) and [OpenClaw sharing](#share-openclaw-estimates) on the Macs running those agents. Each starts off in the new sync group. If available, analytics is a separate choice under **Privacy** on each Mac.
 
 ## Pair two Macs
 
-1. Choose a **primary Mac** that’s often awake. It supplies the billing plan and time zone. Keep both Macs awake with Cost Lens running on the same Wi-Fi or Ethernet network. Allow **Local Network** access if macOS asks.
+1. Choose a **primary Mac** that’s often awake. It supplies the billing plan and time zone. Keep both Macs awake with ChatGPT Cost Lens running on the same Wi-Fi or Ethernet network. Allow **Local Network** access if macOS asks.
 2. On each Mac, choose **Connect with a code** during setup or under **Sync Macs**. On the primary, click **Show code**. Keep the code private.
 
 <p align="center"><img src="sync.png" width="430" alt="Code pairing screen with Show code for the primary and Enter code for a second Mac"></p>
@@ -65,7 +65,7 @@ This switch shares only the date, token count and estimated USD for each reporte
 - Use version 0.9.0 or later on all participating Macs for confirmed Fast and detected search and image counts. Older versions can still share the underlying token records.
 - Update each Mac to version 0.7.0 or later for **Models and pricing → By effort**. Existing pairings keep working. Older Macs still contribute priced usage, grouped under **Other** when effort is missing. An update can recover details from existing Codex records on that Mac.
 - A matching request identifier counts once. Only supported records with matching account and workspace information qualify for Codex sync. An estimate can shrink after pairing if local files mix accounts or lack ownership details. [How records are selected](coverage.md#api-estimates).
-- Away from the network, the last known contributions can stay visible with their age. When Cost Lens can’t verify the account, it pauses sync and hides account-specific records. Return to the original sign-in and network for updates.
+- Away from the network, the last known contributions can stay visible with their age. When ChatGPT Cost Lens can’t verify the account, it pauses sync and hides account-specific records. Return to the original sign-in and network for updates.
 - Chats, invoices and sign-in credentials stay off the sync connection. [See what is shared](coverage.md#privacy).
 
 ## Troubleshooting
@@ -76,8 +76,8 @@ This switch shares only the date, token count and estimated USD for each reporte
 | Google sync is paused or totals look old | Check the Google account, Codex account and workspace on each Mac. Enable weekly checks, choose **Resume** if paused and use **Sync now** on the Mac with new records, then on the other Mac. |
 | No **Show code** | Choose **Connect with a code**, enable weekly checks and click **Check again** if offered. In an existing group, only the primary can add devices. Google sync has no pairing codes. |
 | Code fails | Clear the entire field before entering a fresh code. Only the first six digits are kept. Verify that both clients use the same account and workspace. |
-| Macs can’t find each other | Check **System Settings → Privacy & Security → Local Network** on both Macs. Confirm incoming connections for Cost Lens are permitted. Guest networks, VPNs and firewalls can isolate devices. |
-| Old totals with code pairing | Wake the primary, reopen Cost Lens on both Macs, refresh the local scans, then click **Sync now** on the linked Mac. Check **Last update** again. |
+| Macs can’t find each other | Check **System Settings → Privacy & Security → Local Network** on both Macs. Confirm incoming connections for ChatGPT Cost Lens are permitted. Guest networks, VPNs and firewalls can isolate devices. |
+| Old totals with code pairing | Wake the primary, reopen ChatGPT Cost Lens on both Macs, refresh the local scans, then click **Sync now** on the linked Mac. Check **Last update** again. |
 | OpenClaw data is missing | Verify [local tracking on the gateway Mac](openclaw.md#troubleshooting), check its sharing switch, then [sync in order](#share-openclaw-estimates). Select a date in the last 30 days. |
 
 ## Disconnect a Mac
@@ -90,4 +90,4 @@ This switch shares only the date, token count and estimated USD for each reporte
 
 **With code pairing**, open the Mac count on the primary. Click **Remove** beside the Mac and confirm **Disconnect**. On a linked Mac, **Disconnect** leaves the group locally. Remove the old entry on the primary too. Earlier copies can remain on other Macs. Reconnecting requires a new code.
 
-[Back to Cost Lens](../README.md) · [Install with an agent](agent-install.md)
+[Back to ChatGPT Cost Lens](../README.md) · [Install with an agent](agent-install.md)

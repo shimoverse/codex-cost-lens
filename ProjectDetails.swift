@@ -15,7 +15,7 @@ struct UpdateSettings: View {
             }
             Toggle("Automatic updates", isOn: $updates.automatic)
                 .toggleStyle(.switch).controlSize(.small).disabled(!updates.supported)
-            Text("Cost Lens checks private releases on GitHub and installs signed updates when its windows are closed. Requires GitHub CLI access on this Mac.")
+            Text("ChatGPT Cost Lens checks private releases on GitHub and installs signed updates when its windows are closed. Requires GitHub CLI access on this Mac.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if !updates.status.isEmpty {
                 Text(updates.status).fixedSize(horizontal: false, vertical: true)
@@ -38,7 +38,7 @@ struct UpdateSettings: View {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 980, height: 650),
                    styleMask: [.titled, .closable, .resizable, .miniaturizable],
                    backing: .buffered, defer: false)
-        title = "Cost Lens — Dashboard"
+        title = "ChatGPT Cost Lens — Dashboard"
         isReleasedWhenClosed = false
         isRestorable = false
         contentMinSize = NSSize(width: 800, height: 490)

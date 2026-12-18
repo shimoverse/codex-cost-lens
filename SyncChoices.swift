@@ -210,7 +210,7 @@ import SwiftUI
 
     @ViewBuilder private var checkAccount: some View {
         if !meter.online {
-            Text("Enable weekly checks to verify your Codex account and workspace. Cost Lens also keeps daily token totals on this Mac.")
+            Text("Enable weekly checks to verify your Codex account and workspace. ChatGPT Cost Lens also keeps daily token totals on this Mac.")
                 .font(.callout)
             Button("Enable weekly checks") { meter.configure(nil, live: true) }.buttonStyle(.borderedProminent)
         } else if scope == nil || mismatched {

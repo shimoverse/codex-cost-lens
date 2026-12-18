@@ -1,6 +1,8 @@
-# Releasing Cost Lens for Mac
+# Releasing ChatGPT Cost Lens for Mac
 
-Pull requests to `main` and pushes to `main` run the documentation and app tests, render sample screens and check a temporary installer on an Apple silicon Mac. Pull requests skip signing and publishing. A release requires a version tag. Downloading an update is manual.
+Keep `Cost-Lens.dmg` and the on-disk `Cost Lens.app` path stable. Older updaters require both. Finder gets the display name from `packaging/InfoPlist.strings`.
+
+Pull requests to `main` and pushes to `main` run the documentation and app tests, render sample screens and check a temporary installer on an Apple silicon Mac. Pull requests skip signing and publishing. A release requires a version tag. See [update requirements](../docs/setup.md#update-or-uninstall) for automatic and manual updates.
 
 ## Configure signing once
 

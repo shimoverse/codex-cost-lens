@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import CryptoKit
 
-// The private repository uses the Mac's existing GitHub CLI session. Cost Lens
+// The private repository uses the Mac's existing GitHub CLI session. ChatGPT Cost Lens
 // neither handles credentials nor launches a browser or an interactive login.
 struct UpdateRelease: Decodable {
     struct Asset: Decodable {
@@ -64,10 +64,15 @@ enum PrivateUpdate {
         certificate leaf[subject.OU] = "T7Y3Y5NAVD" and notarized
         """
 
+    // Keep the original payload name for Macs running older updaters.
+    static let payload = "Cost Lens.app"
+
     static func supported(_ app: URL) -> Bool {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return ["/Applications/Cost Lens.app", home.appendingPathComponent("Applications/Cost Lens.app").path]
-            .contains(app.path) && app.resolvingSymlinksInPath().path == app.path
+        let folders = ["/Applications", home.appendingPathComponent("Applications").path]
+        return [payload, "ChatGPT Cost Lens.app"].contains(app.lastPathComponent)
+            && folders.contains(app.deletingLastPathComponent().path)
+            && app.resolvingSymlinksInPath().path == app.path
     }
 
     @discardableResult
@@ -152,7 +157,7 @@ enum PrivateUpdate {
         try run("/usr/bin/hdiutil", ["attach", image.path, "-readonly", "-nobrowse", "-quiet",
                                     "-noautoopen", "-mountpoint", mount.path])
         defer { _ = try? run("/usr/bin/hdiutil", ["detach", mount.path, "-quiet"]) }
-        let source = mount.appendingPathComponent(app.lastPathComponent)
+        let source = mount.appendingPathComponent(payload)
         guard source.resolvingSymlinksInPath().path == source.path else { throw UpdateError.invalid }
         try fm.copyItem(at: source, to: staged)
         try verifySignature(staged, image: false)
@@ -214,7 +219,7 @@ enum PrivateUpdate {
     func start(whenIdle: @escaping () -> Bool) {
         idle = whenIdle
         guard supported else { status = "Install the signed app in Applications to get updates."; return }
-        if PrivateUpdate.gh == nil { status = "Updates need GitHub CLI with access to Cost Lens." }
+        if PrivateUpdate.gh == nil { status = "Updates need GitHub CLI with access to ChatGPT Cost Lens." }
         schedule(after: 30)
     }
 
@@ -239,9 +244,9 @@ enum PrivateUpdate {
                 let found = try await Task.detached(priority: .utility) {
                     try PrivateUpdate.latest(app: app, version: current)
                 }.value
-                guard let release = found else { status = "Cost Lens is up to date."; return }
+                guard let release = found else { status = "ChatGPT Cost Lens is up to date."; return }
                 let available = "Version \(release.version) is available."
-                status = available + " It will install when Cost Lens windows close."
+                status = available + " It will install when ChatGPT Cost Lens windows close."
                 while automatic && !idle() { try await Task.sleep(for: .seconds(10)) }
                 guard automatic else { status = available; return }
                 status = "Preparing version \(release.version)…"
@@ -264,10 +269,10 @@ enum PrivateUpdate {
                 if ready { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
                 NSApp.terminate(nil)
             } catch UpdateError.access {
-                status = "Check your connection and GitHub CLI access to Cost Lens."
+                status = "Check your connection and GitHub CLI access to ChatGPT Cost Lens."
                 next = 3600
             } catch UpdateError.rollback {
-                status = "Restart failed. Reinstall Cost Lens from GitHub."
+                status = "Restart failed. Reinstall ChatGPT Cost Lens from GitHub."
             } catch UpdateError.relaunch {
                 status = "Restart failed. Your previous version was restored."
             } catch {
