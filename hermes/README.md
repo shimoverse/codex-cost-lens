@@ -1,12 +1,24 @@
-# Include Hermes usage in Cost Lens
+# Include Hermes Agent usage in Cost Lens
 
-The optional plug-in adds **new direct Hermes requests** to the API cost estimate. Cost Lens reads the weekly percentage separately from Codex. Ordinary ChatGPT conversations stay out of the estimate. You can [ask an agent to install Cost Lens](../docs/agent-install.md) without enabling tracking.
+The optional plug-in adds **new direct Hermes requests** through your ChatGPT subscription to the API cost estimate. In **All chats**, Hermes appears as a separate dollar total. The plug-in does not import chat titles, prompts or replies. Cost Lens reads the weekly percentage separately from Codex. You can [ask an agent to install Cost Lens](../docs/agent-install.md) without enabling tracking.
+
+**Does it work in OpenClaw?** No. This [Python plug-in](cost-lens/__init__.py) uses the [Hermes request hooks](https://hermesagent.com/docs/developer-guide/observer-hooks) declared in [plugin.yaml](cost-lens/plugin.yaml). OpenClaw uses a different [plug-in format](https://docs.openclaw.ai/plugins/manifest) and [event system](https://docs.openclaw.ai/plugins/hooks). Using the same model or subscription in both apps doesn’t make their plug-ins interchangeable.
 
 Use this only on a Mac where Hermes and [Cost Lens](../docs/setup.md) run under the same macOS login. **Use one ChatGPT subscription per login.** Hermes reports the provider but cannot confirm the account. All enabled profiles under that login write to the same folder.
 
 ## Set up the default profile
 
-1. On the Mac running Hermes, click the `>_` menu bar bubble. Open **Sync Macs → Connect with a code**, the Mac count if already paired, or **Google sync** if connected through Google. Expand **Hermes on this Mac**. On a single Mac you can skip creating or entering a code.
+Click the `>_` menu bar bubble on the Mac running Hermes. Find **Hermes on this Mac** in the panel for your setup.
+
+| Your setup | Where to look |
+| --- | --- |
+| One Mac | **Sync Macs → Connect with a code**. Skip both code buttons. |
+| Paired by code | Click the Mac count, such as **2 Macs**. |
+| Google sync | Open **Google sync** on the connected Mac. |
+
+<p align="center"><img src="../docs/hermes-local.png" alt="On one Mac, expand Hermes on this Mac below the pairing controls to find Copy plug-in to Hermes." width="410"></p>
+
+1. Expand **Hermes on this Mac**.
 2. Click **Copy plug-in to Hermes…**. This copies the bundled files to `~/.hermes/plugins/cost-lens`. If the folder already exists, the app leaves it unchanged. Check that the files match the trusted app bundle before enabling them.
 3. In Terminal, run the following command.
 
@@ -28,13 +40,19 @@ Skip the copy button. In Finder, right-click the verified **Cost Lens.app** and 
 
 ## Check it worked
 
-After the next successful direct request, press **Shift–Command–G** in Finder and open this folder.
+After the next successful direct request, refresh Cost Lens and select a range that includes the request. Choose **Open dashboard → All chats**. Look for **Hermes** under **Including other activity**. A small request may leave the rounded dollar amount unchanged.
+
+<p align="center"><img src="../docs/projects.png" alt="All chats with a separate Hermes row under Including other activity. The sample has $0.58 of Hermes requests." width="840"></p>
+
+If the row is missing, press **Shift–Command–G** in Finder and open this folder.
 
 ```text
 ~/Library/Application Support/Cost Lens/Hermes/
 ```
 
-Look for a new or updated `usage-YYYY-MM-DD.jsonl` file. The date uses UTC. Click the refresh arrow in Cost Lens. On a standalone Mac, look for **Includes local Hermes records**. With code pairing choose **Sync now** on the linked Mac and check **Last update** on both Macs. With Google, choose **Google sync → Sync now** on the Hermes Mac and then on the other Mac. Check **Last synced**. A small request may leave the rounded dollar amount unchanged.
+Look for a new or updated `usage-YYYY-MM-DD.jsonl` file. The date uses UTC. If there’s no file, check [which requests qualify](#coverage).
+
+For connected Macs, check **Include this Mac’s Hermes usage in sync** on the Mac running Hermes. With code pairing choose **Sync now** on the linked Mac and check **Last update** on both Macs. With Google, choose **Google sync → Sync now** on the Hermes Mac and then on the other Mac. Check **Last synced**.
 
 ## Coverage
 

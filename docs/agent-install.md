@@ -59,6 +59,8 @@ On first launch choose **Use this Mac only** unless the owner requested sync. If
 
 Click the `>_` bubble and check the weekly reading. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
 
+Choose **Open dashboard** and verify that **Daily costs** opens for the selected dates. A new installation may have no priced records yet. Close the dashboard to leave the app running. The power icon quits Cost Lens.
+
 ### Google sync only when requested
 
 1. Verify that the owner wants [Google sync on each named Mac](sync.md#google-sync). After the first successful sync, that Mac can’t switch back to local or code mode. If moving a code group, check which Mac is primary. Switching it stops code sync for the rest of the group. Move linked Macs first.

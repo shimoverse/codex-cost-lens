@@ -12,7 +12,8 @@ You need [Cost Lens on a Mac](setup.md) to use the menu bar. You can check your 
 | Codex or ChatGPT Work on this Mac | Yes, for work billed to that allowance. | Yes, for supported local records. |
 | Another Mac using the same account | Yes, even without sync. | [Connect the Macs](sync.md) to include matching local records. |
 | A task that runs entirely in the cloud | Yes, if it uses the allowance. | Only if a supported record arrives or its tokens appear in eligible account history. |
-| Direct Hermes requests | Yes, if routed through the same subscription. | New supported requests with the [optional plug-in](../hermes/README.md). |
+| Direct Hermes requests | Yes, if routed through the same subscription. | New supported requests appear as a separate Hermes total with the [optional plug-in](../hermes/README.md). |
+| Direct OpenClaw requests | Only if the activity uses that allowance. | No direct integration. The [Hermes plug-in](../hermes/README.md) runs only in Hermes. Shared account totals can’t identify OpenClaw requests. |
 
 [OpenAI’s shared usage guide](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) explains which activities count on eligible plans. For example, advanced reasoning, Voice or image generation can draw down a shared allowance. Instant text chats are excluded. Your plan and workspace determine which limits apply.
 
@@ -46,6 +47,8 @@ Choose **Open dashboard**, then **All chats** or a project in the sidebar. Use t
 - Select a project to see its chats. Cost Lens groups chats by their starting folder. Different paths with the same folder name get short suffixes. **No project** collects chats without a usable folder. **Open folder** appears when the selected project has a verified local folder.
 - Search **All chats** by title, project or displayed date. The results have their own subtotal. Sort by **Highest cost** or **Most recent**. If a title is missing, the last activity date helps identify the chat.
 - Click a linked row to open the conversation in the signed ChatGPT or Codex Mac app. Cost Lens sends the [local thread link](https://learn.chatgpt.com/docs/reference/commands#deep-links) to that app. Rows without a verified destination have no arrow. Daily web activity does not provide conversation links.
+
+<p align="center"><img src="chat-search.png" width="820" alt="Searching All chats for store finds two Storefront conversations and shows a subtotal of $4.47."></p>
 
 **Why only one chat?** Each chat needs a priced request in the selected dates. A single conversation can include many agent runs. The agent count shows distinct agents with recorded work in that period, included in the parent cost. A fork gets its own new work. Shared requests count once. Cost Lens adds [unrounded request costs](methodology.md) and rounds each displayed amount separately.
 
@@ -105,7 +108,7 @@ For recorded requests, Cost Lens prices uncached input, cached input and output 
 
 - **Local use** — The session index lives in memory. Cost Lens reads folder and thread metadata and available titles from the local Codex session index. It never uses a prompt or reply as a missing title. With account checks off, the list can include work from multiple accounts on this Mac. Project names, paths, chat titles, thread IDs and search text stay out of sync and analytics. Plan settings stay in local preferences. Selecting an invoice reads that PDF locally without keeping a copy of the file or text. Cost Lens doesn’t search your email, browser or downloads.
 - **Online checks** — The installed Codex client handles authentication and requests limits, identity and daily token totals from OpenAI. Local preferences hold the check time, a hashed account and workspace identifier and daily totals for one identity. Switching to another verified identity replaces that history. Turning off checks clears it and pauses Mac sync. Cost Lens needs no API key.
-- **App updates** — The signed app uses GitHub CLI to check the private release and download updates. It sends no usage records, project names or chat data to GitHub. This setting is separate from Codex account checks. [Turn off automatic updates](setup.md#update-or-uninstall) by clicking the version beside the power icon.
+- **App updates** — Version 0.13.0 of the signed app uses GitHub CLI to check for releases and download updates. It sends no usage records, project names or chat data to GitHub. This setting is separate from Codex account checks. [Turn off automatic updates](setup.md#update-or-uninstall) by clicking the version beside the power icon.
 - **Optional chat comparison** — The app reads only an export you select. It processes conversation text on this Mac, without extracting archive files to disk, saving the chat text or sending it to another device. The original file remains wherever you saved it.
 
 ### What sync shares

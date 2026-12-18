@@ -24,6 +24,11 @@ def links(text):
         yield bool(image), unescape(url)
     for tag, url in re.findall(r"""<(a|img)\s+[^>]*?\b(?:href|src)\s*=\s*["']([^"']*)["']""", text, re.I):
         yield tag.lower() == "img", unescape(url)
+    # Dark-mode screenshots in <picture> use srcset instead of the fallback img's src.
+    for sources in re.findall(r"""<source\s+[^>]*?\bsrcset\s*=\s*["']([^"']+)["']""", text, re.I):
+        for candidate in sources.split(","):
+            if candidate.strip():
+                yield True, unescape(candidate.split()[0])
 
 
 def anchors(text):

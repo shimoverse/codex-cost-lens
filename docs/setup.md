@@ -4,7 +4,7 @@
 
 ## Before you start
 
-Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and macOS 26 or newer. The download is signed and notarized. You don’t need a GitHub account, Homebrew or an API key.
+Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and macOS 26 or newer. The download is signed and notarized. Once you have the installer, you can run Cost Lens without Homebrew or an API key. [Automatic updates](#update-or-uninstall) have separate requirements.
 
 | If you want… | You’ll need… |
 | --- | --- |
@@ -65,7 +65,7 @@ Look near the top right of your screen for the chat bubble with a `>_` inside. C
 
 The menu shows your allowance and estimate. **Open dashboard** opens a resizable window for daily costs, projects, prices and comparisons. Close that window to keep Cost Lens running in the menu bar. The power icon quits the app. Setup and sync stay in the menu. **Back** or **Esc** leaves an unfinished plan unchanged.
 
-Click the bubble to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to check the usage page for your plan. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
+Click the bubble to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to open your plan’s usage page in a browser. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** at the bottom refers to the separate usage records. Click the circular arrow to refresh both.
 
 Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Choose **Open dashboard → Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
 
@@ -76,6 +76,8 @@ Cost Lens provides best-effort estimates for informational purposes only. In ver
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, weekly reading, saved resets, refresh arrow and power icon"></p>
 
 Select **Last 30 days → Open dashboard** for the [daily cost chart](coverage.md#daily-costs). Hover over a bar to inspect that day or click to keep it selected. Choose **Account activity** in the sidebar for [daily token counts](coverage.md#account-activity) reported by OpenAI. Those totals can lag by several days.
+
+For [projects and chats](coverage.md#projects-and-chats), click a folder name in the sidebar or search **All chats**. Linked rows open in ChatGPT or Codex for Mac. The [optional Hermes plug-in](../hermes/README.md) adds a separate amount under **Including other activity**.
 
 Choose **Compare API costs** in the dashboard to [try Fast, web search, voice, image output or a ChatGPT export](coverage.md#compare-api-costs).
 
@@ -110,7 +112,7 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 **Automatic updates** are on by default starting in version 0.12.0. Click the version number beside the power icon to check now, see the result or switch off automatic updates. Cost Lens checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
 
-Each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to this private repository. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
+In versions 0.12.0 and 0.13.0, each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to the release. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
 
 **Manual update** is available for older versions or Macs without GitHub CLI access. Download the latest [release](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 

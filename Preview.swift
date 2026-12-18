@@ -75,6 +75,7 @@ import AppKit
         try render(start, "onboarding-dark", dark: true)
         try render(start.showingGoogle(), "google")
         try render(start.showingCode(), "sync")
+        try render(SyncView(meter: meter, sync: sync, upgrade: {}, close: {}).showingHermes(), "hermes-local")
         try render(SyncView(meter: meter, sync: sync, entering: true, close: {}), "enter-code")
 
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -107,9 +108,12 @@ import AppKit
         try setupScreens()
         let meter = Meter(start: false)
         let calendar = Calendar.billing
-        let now = calendar.date(from: DateComponents(year: 2026, month: 6, day: 7, hour: 14, minute: 20))!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 14, minute: 20))!
+        // Vary recorded work across the cycle so the chart has distinct busy and quiet days.
+        let dailyInput = [198, 138, 211, 112, 164, 228, 186, 99, 115, 204, 136,
+                          214, 162, 124, 155, 106, 198, 152, 121, 182, 102]
         var events = (0...102).map { j -> Event in
-            let input = j < 21 ? [135000,180000,180000,234000][j % 4] : 180000
+            let input = dailyInput[j % dailyInput.count] * 1_000
             let counts = Counts(input_tokens: input, cached_input_tokens: 72500, cache_write_input_tokens: 0,
                                 output_tokens: 600, total_tokens: input + 600)
             return Event(date: calendar.date(byAdding: .day, value: -j, to: now)!, model: "gpt-6.3-astra",
@@ -119,16 +123,17 @@ import AppKit
         }
         for i in 0..<100 {
             let day = calendar.date(byAdding: .day, value: -(i % 20 + 2), to: now)!
-            let counts = Counts(input_tokens: 18000, cached_input_tokens: 14500, cache_write_input_tokens: 0,
-                                output_tokens: 400, total_tokens: 18400)
-            events.append(Event(date: day.addingTimeInterval(-Double(i + 1)), model: "gpt-6.3-astra",
-                                counts: counts, cumulative: (i + 1) * 18400, owner: "example",
+            let input = [24_000, 62_000, 38_000, 49_000, 21_000, 90_000, 36_000][i % 7]
+            let counts = Counts(input_tokens: input, cached_input_tokens: 14500, cache_write_input_tokens: 0,
+                                output_tokens: 400, total_tokens: input + 400)
+            events.append(Event(date: day.addingTimeInterval(-Double(i + 1)), model: i % 4 == 0 ? "gpt-6.2-sol" : "gpt-6.3-astra",
+                                counts: counts, cumulative: (i + 1) * (input + 400), owner: "example",
                                 effort: .medium, reasoningTokens: 220))
         }
         let sampleChats: [(folder: String, name: String?)] = [
-            ("Cost Lens", "Fix onboarding"), ("Cost Lens", "Check Fast pricing"),
-            ("Cost Lens", "Update the weekly meter"), ("Cost Lens", nil),
-            ("Storefront", "Simplify checkout"), ("Storefront", "Adjust product photos"),
+            ("Cost Lens", "Chart daily token costs"), ("Cost Lens", "Test Fast pricing"),
+            ("Cost Lens", "Show remaining weekly allowance"), ("Cost Lens", "Trace a missing chat"),
+            ("Storefront", "Simplify checkout"), ("Storefront", "Resize product photos"),
             ("Field Notes", "Review offline changes"), ("No project", "Plan a workshop"),
             ("Atlas", "Prepare a trip map")
         ]
@@ -138,14 +143,14 @@ import AppKit
             let sample = sampleChats[index]
             labels[event.billingKey] = ChatLabel(id: String(index), projectID: sample.folder,
                                                   projectName: sample.folder, title: sample.name,
-                                                  threadID: UUID(uuidString: "00000000-0000-4000-8000-00000000000" + String(index)),
+                                                  threadID: index == 3 ? nil : UUID(uuidString: "00000000-0000-4000-8000-00000000000" + String(index)),
                                                   folderPath: sample.folder == "Cost Lens" ? "/Applications" : nil,
                                                   agentID: index == 0 && i % 3 == 0 ? String(i % 4) : nil)
         }
         events[1].hermes = true
         meter.snapshot = Snapshot(events: events, files: 1, date: now, chatLabels: labels)
         meter.rebuild(at: now)
-        meter.plan = Plan(day: 18, price: 20)
+        meter.plan = Plan(day: 22, price: 20)
         meter.online = true
         meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 35, recorded: now, resets: now.addingTimeInterval(259200)),
                                       available: 2, nextExpiry: now.addingTimeInterval(864000), scope: nil, syncID: "example")
@@ -153,8 +158,10 @@ import AppKit
             let date = calendar.date(byAdding: .day, value: -offset-2, to: now)!
             let parts = calendar.dateComponents([.year, .month, .day], from: date)
             let label = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
-            let sample = [438_500, 1_840_300, 2_516_000, 90_000, 840_700, 1_259_100, 327_000, 674_000, 1_610_000]
-            return ["startDate": label, "tokens": sample[offset % sample.count]]
+            let recorded = events.filter { calendar.isDate($0.date, inSameDayAs: date) }
+                .reduce(0) { $0 + $1.counts.input_tokens + $1.counts.output_tokens }
+            let extra = [0, 148_000, 0, 302_000, 0, 0, 94_000, 0, 188_000]
+            return ["startDate": label, "tokens": recorded + extra[offset % extra.count]]
         }
         let accountData = try JSONSerialization.data(withJSONObject: ["dailyUsageBuckets": buckets])
         meter.activity = try AccountActivity(accountData, scope: "example", checked: now)
