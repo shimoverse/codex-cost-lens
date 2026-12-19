@@ -60,14 +60,15 @@ def timeline(rows, events, now):
                 points.add(e.before)
             if e.refill:
                 marks.append([x(e.after.at), e.kind, stamp(e.after.at)])
-    segments = []
+    segments, trend = [], []
     previous = None
     for r in sorted(points, key=lambda r:r.at):
         if previous is None or r.at-previous.at > 6*3600 or abs(r.due-previous.due) >= 600:
             segments.append([])
+        trend.append(dict(at=r.at, left=r.left, segment=len(segments)))
         segments[-1].append([x(r.at), y(r), stamp(r.at) + ' · ' + pct(r.left)])
         previous = r
-    return dict(ticks=[[x(t.timestamp()), t.strftime('%b %-d')] for t in ticks],
+    return dict(trend=trend, start=first, ticks=[[x(t.timestamp()), t.strftime('%b %-d')] for t in ticks],
                 segments=segments, marks=marks)
 
 
@@ -236,6 +237,12 @@ def publish(db, folder, now, capture=False):
              [[iso(item['at']), 'Reported used by', '', '', ''] for item in grants if item['state']=='redeemed'] +
              [[iso(b['at']),reason,'',a['saved'],b['saved']] for a,b,reason in deltas] +
              [[iso(t),'Email grant notice','','',''] for t,row in record if row[-1]=='Email'])
+    # Native dashboard reads data only, without loading local scripts or URLs.
+    # The account pin is never included in the standalone HTML.
+    native = dict(info, scope=setting(db, 'account'), trend=info['chart'].pop('trend'),
+                  trendStart=info['chart'].pop('start'))
+    del native['chart']
+    atomic(folder / 'reset-history.json', json.dumps(native, allow_nan=False, separators=(',', ':')))
     info['csv'] = [(folder / name).as_uri() for name in ['Daily.csv','Changes.csv','Saved resets.csv']]
     page = Path(__file__).with_name('dashboard.html').read_text()
     payload = json.dumps(info, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')

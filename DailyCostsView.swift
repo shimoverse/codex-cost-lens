@@ -342,7 +342,9 @@ private struct DailyPlot: View {
 
     var body: some View {
         plot.frame(minHeight: 100)
-            .focusable().focused($focused)
+            // The selected column shows where arrow keys act. Keep keyboard
+            // navigation without macOS drawing a second frame around the plot.
+            .focusable().focused($focused).focusEffectDisabled()
             .onMoveCommand { direction in
                 if direction == .left { step(-1) }
                 if direction == .right { step(1) }

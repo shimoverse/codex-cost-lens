@@ -109,7 +109,7 @@ For recorded requests, ChatGPT Cost Lens prices uncached input, cached input and
 
 ## Resets
 
-The optional [local reset history companion](../reset-history/README.md) compares predicted reset times with observed balance changes and keeps a daily log. It requires a separate local install and stores its own private history outside Mac sync.
+The optional [local reset history companion](../reset-history/README.md) compares predicted reset times with observed balance changes and keeps a daily log. It requires a separate local install and stores its own private history outside Mac sync. Choose **Reset history** in the weekly menu or dashboard sidebar to see refills, saved resets and the daily log in the same window. The Desktop shortcut still opens a standalone copy.
 
 - **Weekly reset** is the account’s next scheduled refresh. Your monthly renewal date is separate.
 - **Saved resets** shows the available balance and earliest expiry when Codex reports them. A dash means the balance is unknown. ChatGPT Cost Lens cannot buy or spend resets. [How saved resets work](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex).

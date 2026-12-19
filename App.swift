@@ -33,6 +33,7 @@ struct CostLensTitle: View {
     @Published var snapshot: Snapshot?
     @Published var periods: [Period] = []
     @Published var dashboardPeriod: MenuPeriod?
+    @Published var dashboardPage: DashboardPage = .daily
     @Published var plan: Plan?
     @Published var loading = false
     @Published var checking = false
@@ -294,12 +295,6 @@ struct CostLensTitle: View {
         return history
     }
 
-    func openResetHistory() {
-        let now = Date()
-        guard visibleResetHistory(at: now) != nil, let page = ResetHistory.report(for: account, now: now) else { return }
-        NSWorkspace.shared.open(page)
-    }
-
     func visibleActivity(at now: Date) -> AccountActivity? {
         guard online, let account, account.fresh(now), let scope = account.syncID,
               let activity, activity.scope == scope else { return nil }
@@ -447,6 +442,7 @@ struct Setup: View {
 }
 
 struct Allowance: View {
+    let showHistory: () -> Void
     @ObservedObject var meter: Meter
     let now: Date
     private var usageLink: some View {
@@ -514,7 +510,7 @@ struct Allowance: View {
                     Text("Next expiry " + stamp(expiry) + " at " + time(expiry)).font(.caption).foregroundStyle(.secondary)
                 }
                 if history != nil {
-                    Button(action: meter.openResetHistory) {
+                    Button(action: showHistory) {
                         Label("Reset history", systemImage: "calendar.badge.clock")
                     }.buttonStyle(.plain).foregroundStyle(accent).font(.callout)
                 }
@@ -888,10 +884,10 @@ struct Panel: View {
         let past = MenuPeriod.past.contains(selection)
         return VStack(alignment: .leading, spacing: 11) {
             #if RENDER
-            Allowance(meter: meter, now: snap.date)
+            Allowance(showHistory: { navigation.openDashboard?(selection, .resets) }, meter: meter, now: snap.date)
             #else
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                Allowance(meter: meter, now: context.date)
+                Allowance(showHistory: { navigation.openDashboard?(selection, .resets) }, meter: meter, now: context.date)
             }
             #endif
             periodSelector
@@ -918,7 +914,7 @@ struct Panel: View {
                let detail = rollingDetail(p, comparedTo: periods[MenuPeriod.current.rawValue]) {
                 Text(detail).font(.callout.weight(.medium)).foregroundStyle(accent)
             }
-            Button { navigation.openDashboard?(selection) } label: {
+            Button { navigation.openDashboard?(selection, nil) } label: {
                 HStack(spacing: 9) {
                     Label("Open dashboard", systemImage: "chart.bar.fill")
                     Spacer(minLength: 0)
@@ -1073,7 +1069,7 @@ struct MenuQuotaLabel: View {
 
 @MainActor final class PanelRouter: ObservableObject {
     @Published var path: PanelNavigation
-    var openDashboard: ((MenuPeriod) -> Void)?
+    var openDashboard: ((MenuPeriod, DashboardPage?) -> Void)?
     init(_ initial: PanelNavigation.Page = .overview, selected: MenuPeriod? = nil) {
         path = PanelNavigation(initial, selected: selected)
     }
@@ -1201,6 +1197,9 @@ struct MenuQuotaLabel: View {
         }
         updates = meter.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in self?.updateLabel() }
         updateLabel()
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(showResetHistory(_:)),
+            name: Notification.Name("local.costlens.ResetAlerts.openHistory"), object: nil)
+        if CommandLine.arguments.contains("--reset-history") { showResetHistory(nil); return }
         if meter.plan == nil && meter.sync.state == nil && !meter.cloud.committed &&
             !UserDefaults.standard.bool(forKey: "seenSetup") { present(.welcome) }
     }
@@ -1227,21 +1226,33 @@ struct MenuQuotaLabel: View {
         return false
     }
 
+    @objc private func showResetHistory(_ notification: Notification?) {
+        guard window?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
+        openDashboard(meter.dashboardPeriod ?? .selection(selected, plan: meter.plan), page: .resets)
+    }
+
+    private func openDashboard(_ period: MenuPeriod, page: DashboardPage?) {
+        window?.close()
+        meter.dashboardPeriod = period
+        if let page { meter.dashboardPage = page }
+        if dashboard == nil {
+            let browser = DashboardWindow(meter: meter, selection: period)
+            browser.closed = { [weak self] in
+                self?.dashboard = nil
+                self?.meter.dashboardPage = .daily
+            }
+            dashboard = browser
+        }
+        dashboard?.show()
+    }
+
     private func present(_ page: PanelNavigation.Page) {
         guard window == nil, let screen = item.button?.window?.screen ?? NSScreen.main else { return }
         let rect = item.button?.window?.frame
         let anchor = rect.flatMap { $0.intersects(screen.frame) ? $0 : nil }
         let router = PanelRouter(page, selected: selected)
-        router.openDashboard = { [weak self] period in
-            guard let self else { return }
-            self.window?.close()
-            self.meter.dashboardPeriod = period
-            if self.dashboard == nil {
-                let browser = DashboardWindow(meter: self.meter, selection: period)
-                browser.closed = { [weak self] in self?.dashboard = nil }
-                self.dashboard = browser
-            }
-            self.dashboard?.show()
+        router.openDashboard = { [weak self] period, page in
+            self?.openDashboard(period, page: page)
         }
         let panel = LensWindow(meter: meter, router: router, area: screen.visibleFrame, anchor: anchor)
         window = panel

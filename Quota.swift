@@ -7,6 +7,35 @@ struct ResetHistory {
         .appendingPathComponent("Library/Application Support/Cost Lens/Reset History")
     let scope: String
     let last: Observation?
+    let report: Report?
+
+    struct Report: Decodable {
+        struct Point: Decodable {
+            let at, left: Double
+            let segment: Int
+        }
+        let scope, state, updated, prediction, reason, start: String
+        let permission, alertMode: String
+        let at, now, trendStart: Double
+        let trend: [Point]
+        let early, fits, refills: Int
+        let events, older: [[String?]]
+        let daily, past, credits, deltas, alerts: [[String]]
+
+        static func load(from directory: URL, scope: String) -> Report? {
+            let url = directory.appendingPathComponent("reset-history.json")
+            guard let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+                  info.isRegularFile == true, info.isSymbolicLink != true,
+                  let size = info.fileSize, size <= 8 * 1024 * 1024,
+                  let data = try? Data(contentsOf: url),
+                  let report = try? JSONDecoder().decode(Self.self, from: data),
+                  report.scope == scope, report.trendStart > 0, report.now > report.trendStart,
+                  report.now < 253402300800, report.trend.allSatisfy({
+                      (report.trendStart...report.now).contains($0.at) && (0...100).contains($0.left)
+                  }) else { return nil }
+            return report
+        }
+    }
 
     // A scheduled deadline alone cannot establish when a reset happened.
     // The journal supplies the two readings bracketing an observed refill.
@@ -39,15 +68,13 @@ struct ResetHistory {
                 ? stamp(date) : date.formatted(date: .abbreviated, time: .omitted)
         }
 
-        private var change: String {
+        var change: String {
             let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
             return from.formatted(format) + "% → " + to.formatted(format) + "%"
         }
 
-        var summary: String {
-            let dates = sameDay ? day(start) : day(start) + " – " + day(end)
-            return dates + " · " + change
-        }
+        var dates: String { sameDay ? day(start) : day(start) + " – " + day(end) }
+        var summary: String { dates + " · " + change }
 
         private var timing: String {
             guard kind == .early else { return kind.rawValue }
@@ -58,8 +85,7 @@ struct ResetHistory {
             return "At least " + lead + " early"
         }
 
-        var help: String {
-            let heading = "Last observed reset" + (sameDay ? " · " + day(start) : "")
+        var window: String {
             let shift = TimeZone.current.secondsFromGMT(for: start) != TimeZone.current.secondsFromGMT(for: end)
             func clock(_ date: Date, ending: Bool) -> String {
                 var style = Date.FormatStyle.dateTime.hour().minute()
@@ -67,7 +93,11 @@ struct ResetHistory {
                 else if ending { style = style.timeZone(.genericName(.short)) }
                 return (sameDay ? "" : day(date) + ", ") + date.formatted(style)
             }
-            let window = "Between " + clock(start, ending: false) + " and " + clock(end, ending: true)
+            return "Between " + clock(start, ending: false) + " and " + clock(end, ending: true)
+        }
+
+        var help: String {
+            let heading = "Last observed reset" + (sameDay ? " · " + day(start) : "")
             return heading + "\n" + window + "\n" + change + " · " + timing +
                 (redeemed == true ? "\nSaved reset used" : "")
         }
@@ -76,8 +106,11 @@ struct ResetHistory {
     }
 
     init?(for account: AccountStatus?, now: Date, in directory: URL = folder) {
-        guard Self.report(for: account, now: now, in: directory) != nil, let id = account?.syncID else { return nil }
+        guard let account, account.fresh(now), let id = account.syncID, id.count == 64,
+              let saved = try? String(contentsOf: directory.appendingPathComponent("account"), encoding: .utf8),
+              saved == id else { return nil }
         scope = id
+        report = Report.load(from: directory, scope: id)
         let url = directory.appendingPathComponent("last-reset.json")
         if let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
            info.isRegularFile == true, let size = info.fileSize, size <= 4096,
@@ -90,14 +123,6 @@ struct ResetHistory {
         }
     }
 
-    static func report(for account: AccountStatus?, now: Date, in directory: URL = folder) -> URL? {
-        guard let account, account.fresh(now), let id = account.syncID, id.count == 64,
-              let saved = try? String(contentsOf: directory.appendingPathComponent("account"), encoding: .utf8),
-              saved == id else { return nil }
-        let page = directory.appendingPathComponent("Weekly Resets.html")
-        guard (try? page.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
-        return page
-    }
 }
 
 // The menu bar and the open panel must agree, even if scanning lags the live check.

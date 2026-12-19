@@ -1,6 +1,8 @@
 # Weekly reset history
 
-Open **Weekly Resets.html** on the Desktop for the balance, scheduled reset, estimate from prior refills and the daily log. The page refreshes every 15 minutes while open. With this optional companion installed, Cost Lens 0.16.0 and later show **Reset history** in the weekly panel for the matching account. Hover over the next reset date for the last observed change or open the dashboard and select **Last observed reset**. Both use the time between two verified readings. A scheduled date alone cannot establish when a refill occurred.
+With the optional companion installed, select **Reset history** in the weekly menu or the Cost Lens dashboard sidebar. Starting in 0.16.1, both open the same dashboard window. Hover over the next reset date to see the last observed balance increase. The observation window comes from two verified readings. A scheduled date alone cannot establish a refill.
+
+Update the companion on each Mac to publish the native dashboard data. The standalone **Weekly Resets.html** shortcut on the Desktop remains available for a browser view and CSV downloads. It refreshes every 15 minutes while open.
 
 ## What the numbers mean
 
@@ -33,7 +35,7 @@ The local login agent checks on load and every quarter hour while logged in and 
 
 ## Early alerts
 
-Alerts are off until enabled. Updates preserve your choice. Allow **Cost Lens Alerts** when macOS asks. Manage banners and lock-screen previews in **System Settings → Notifications → Cost Lens Alerts**. A banner shows the previous and new percentages and how early the new balance appeared. Click it to open the report for the same signed-in account. You can send a clearly labeled test with the following command.
+Alerts are off until enabled. Updates preserve your choice. Allow **Cost Lens Alerts** when macOS asks. Manage banners and lock-screen previews in **System Settings → Notifications → Cost Lens Alerts**. A banner shows the previous and new percentages and how early the new balance appeared. Click it to open Reset history inside the installed Cost Lens dashboard for the same signed-in account. You can send a clearly labeled test with the following command.
 
 ```sh
 /Library/Developer/CommandLineTools/usr/bin/python3 -E -s "$HOME/Library/Application Support/Cost Lens/Reset History/bin/history.py" --alerts test

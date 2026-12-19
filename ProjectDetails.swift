@@ -98,7 +98,7 @@ struct Dashboard: View {
     var body: some View {
         Group {
             if meter.periods.count == 7 {
-                ProjectDetails(meter: meter, destinations: destinations, selection: selection)
+                ProjectDetails(meter: meter, destinations: destinations, selection: selection, page: $meter.dashboardPage)
                     .id(meter.account?.syncID)
                     .id(meter.cloud.signedIn)
                     .id(meter.online)
@@ -114,14 +114,14 @@ private func count(_ n: Int, _ unit: String) -> String {
 }
 
 enum DashboardPage: Equatable {
-    case daily, chats, tool(DashboardTool)
+    case daily, resets, chats, tool(DashboardTool)
 }
 
 struct ProjectDetails: View {
     @ObservedObject var meter: Meter
     let destinations: Destinations
     @State var selection: MenuPeriod?
-    @State var page: DashboardPage = .daily
+    @Binding var page: DashboardPage
     @State var dailyMetric: DailyMetric = .cost
     @StateObject var comparison = ComparisonSession()
     @State var byEffort = false
@@ -238,20 +238,28 @@ struct ProjectDetails: View {
         VStack(alignment: .leading, spacing: 8) {
             CostLensTitle().padding(.horizontal, 10).padding(.bottom, 4)
             link(.daily, "Daily costs", "chart.bar.fill")
-            if let last = meter.visibleResetHistory(at: Date())?.last {
-                Button(action: meter.openResetHistory) {
+            if let history = meter.visibleResetHistory(at: Date()) {
+                Button {
+                    searching = false
+                    page = .resets
+                } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "calendar.badge.clock").frame(width: 20).foregroundStyle(.secondary)
+                        Image(systemName: "calendar.badge.clock").frame(width: 20)
+                            .foregroundStyle(page == .resets ? accent : .secondary)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Last observed reset").fontWeight(.medium)
-                            Text(last.summary).font(.caption).foregroundStyle(.secondary)
-                                .lineLimit(1).minimumScaleFactor(0.85)
+                            Text("Reset history").fontWeight(page == .resets ? .semibold : .medium)
+                            if let last = history.last {
+                                Text(last.summary).font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(1).minimumScaleFactor(0.85)
+                            }
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
-                    }.padding(.horizontal, 10).frame(height: 42).contentShape(Rectangle())
-                }.buttonStyle(.plain).help(last.help + "\nOpen reset history")
-                    .accessibilityLabel("Open reset history").accessibilityValue(last.accessibility)
+                    }.padding(.horizontal, 10).frame(height: 44)
+                        .background(page == .resets ? accent.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).help(history.last?.help ?? "Reset history")
+                    .accessibilityLabel("Reset history").accessibilityValue(history.last?.accessibility ?? "")
+                    .accessibilityAddTraits(page == .resets ? [.isSelected] : [])
             }
             if meter.canBrowse {
                 projects.opacity(checking ? 0 : 1).accessibilityHidden(checking).disabled(checking)
@@ -474,6 +482,8 @@ struct ProjectDetails: View {
             heading("Daily costs")
             DailyCostsView(period: period, metric: $dailyMetric) { selection = .rolling }
                 .id(ComparisonScope(period: period, account: meter.account?.syncID))
+        case .resets:
+            ResetHistoryView(meter: meter)
         case .tool(let tool):
             heading(tool.title)
             DashboardTools(meter: meter, period: period, tool: tool, selection: selection,

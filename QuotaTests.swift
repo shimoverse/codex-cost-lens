@@ -59,14 +59,12 @@ func testQuota() throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: folder) }
     let marker = folder.appendingPathComponent("account")
-    let page = folder.appendingPathComponent("Weekly Resets.html")
-    try Data().write(to: page)
     try digest("other").write(to: marker, atomically: true, encoding: .utf8)
-    assert(ResetHistory.report(for: details, now: checked, in: folder) == nil)
+    assert(ResetHistory(for: details, now: checked, in: folder) == nil)
     try details.syncID!.write(to: marker, atomically: true, encoding: .utf8)
-    assert(ResetHistory.report(for: details, now: checked, in: folder) == page)
-    assert(ResetHistory.report(for: details, now: checked.addingTimeInterval(301), in: folder) == nil)
-    assert(ResetHistory.report(for: first, now: checked, in: folder) == nil)
+    assert(ResetHistory(for: details, now: checked, in: folder) != nil)
+    assert(ResetHistory(for: details, now: checked.addingTimeInterval(301), in: folder) == nil)
+    assert(ResetHistory(for: first, now: checked, in: folder) == nil)
 
     // Never calculate a past reset from the account's next scheduled date.
     assert(ResetHistory(for: details, now: checked, in: folder)?.last == nil)
@@ -107,6 +105,29 @@ func testQuota() throws {
     assert(last()?.help.contains("Saved reset used") == true)
     try Data("{".utf8).write(to: file)
     assert(last() == nil)
+
+    // The native view never needs a browser or even an HTML file.
+    let dataFile = folder.appendingPathComponent("reset-history.json")
+    func snapshot(_ scope: String, percent: Int = 83) throws {
+        let data: [String: Any] = [
+            "scope": scope, "state": "Checked", "updated": "Jan 1", "prediction": "Still learning",
+            "reason": "Waiting", "start": "Jan 1", "alertMode": "on", "permission": "allowed",
+            "at": 55000, "now": 56000, "trendStart": 40000, "early": 1, "fits": 0, "refills": 1,
+            "trend": [["at": 55000, "left": percent, "segment": 1]],
+            "events": [["Early","Jan 2","Jan 1","25% → 83%","Jan 8","Early",NSNull(),""]],
+            "daily": [], "past": [], "older": [], "deltas": [], "credits": [], "alerts": []
+        ]
+        try JSONSerialization.data(withJSONObject: data).write(to: dataFile)
+    }
+    func dashboard() -> ResetHistory.Report? { ResetHistory(for: details, now: checked, in: folder)?.report }
+    try snapshot(details.syncID!)
+    assert(dashboard()?.trend.first?.left == 83 && dashboard()?.events.count == 1)
+    try snapshot(digest("other"))
+    assert(dashboard() == nil)
+    try snapshot(details.syncID!, percent: 150)
+    assert(dashboard() == nil)
+    try Data("{".utf8).write(to: dataFile)
+    assert(dashboard() == nil)
 
     let history = folder.appendingPathComponent("rollout-sample.jsonl")
     let reading = """

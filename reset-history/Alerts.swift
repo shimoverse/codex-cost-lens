@@ -89,10 +89,28 @@ private final class Alerts: NSObject, NSApplicationDelegate, UNUserNotificationC
             let owner = try? JSONDecoder().decode(Owner.self, from: data)
             let pin = try? String(contentsOf: self.folder.appendingPathComponent("account"), encoding: .utf8)
             DispatchQueue.main.async {
-                if let pin, pin.count == 64, owner?.scope == pin {
-                    NSWorkspace.shared.open(self.folder.appendingPathComponent("Weekly Resets.html"))
-                }
-                NSApp.terminate(nil)
+                guard let pin, pin.count == 64, owner?.scope == pin else { NSApp.terminate(nil); return }
+                self.showDashboard()
+            }
+        }
+    }
+
+    private func showDashboard() {
+        let app = URL(fileURLWithPath: "/Applications/Cost Lens.app")
+        let id = "local.costlens.CodexMeter"
+        guard Bundle(url: app)?.bundleIdentifier == id else { NSApp.terminate(nil); return }
+        if NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: {
+            $0.bundleURL?.standardizedFileURL.path == app.path
+        }) {
+            DistributedNotificationCenter.default().postNotificationName(
+                Notification.Name("local.costlens.ResetAlerts.openHistory"), object: nil,
+                userInfo: nil, deliverImmediately: true)
+            NSApp.terminate(nil)
+        } else {
+            let config = NSWorkspace.OpenConfiguration()
+            config.arguments = ["--reset-history"]
+            NSWorkspace.shared.openApplication(at: app, configuration: config) { _, _ in
+                DispatchQueue.main.async { NSApp.terminate(nil) }
             }
         }
     }

@@ -190,7 +190,7 @@ import AppKit
         func browser(_ selection: MenuPeriod? = .current, page: DashboardPage = .chats, project: String? = nil,
                      query: String = "", effort: Bool = false, chat: Bool = false, small: Bool = false,
                      metric: DailyMetric = .cost) -> some View {
-            ProjectDetails(meter: meter, destinations: destinations, selection: selection, page: page,
+            ProjectDetails(meter: meter, destinations: destinations, selection: selection, page: .constant(page),
                            dailyMetric: metric, comparison: ComparisonSession(chat: chat), byEffort: effort,
                            projectID: project, query: query)
                 .frame(width: small ? 800 : 980, height: small ? 490 : 650)
