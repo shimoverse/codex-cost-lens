@@ -65,10 +65,10 @@ import SwiftUI
             VStack(spacing: 9) {
                 if cloud.available {
                     choice("Continue with Google", "Sync your Macs over the internet.",
-                           icon: "globe", featured: true, action: google)
+                           icon: LensSymbol.cloudSync, featured: true, action: google)
                 }
                 choice("Connect with a code", "Pair Macs on the same Wi-Fi or Ethernet network.",
-                       icon: "number.square", featured: !cloud.available) {
+                       icon: LensSymbol.pairingCode, featured: !cloud.available) {
                     ProductAnalytics.shared.track(.modeSelected, mode: .code, entry: firstRun ? .onboarding : .settings)
                     page = .code
                 }
@@ -143,7 +143,7 @@ import SwiftUI
                     BackButton(action: cloud.committed ? close : back)
                 }
                 Spacer()
-                Label("Google sync", systemImage: "globe").font(.headline).foregroundStyle(accent)
+                Label("Google sync", systemImage: LensSymbol.cloudSync).font(.headline).foregroundStyle(accent)
             }
             if connected {
                 account

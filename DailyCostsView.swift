@@ -67,7 +67,7 @@ struct DailyCostsView: View {
         return HStack(spacing: 12) {
             summaryItem("Estimated API cost", symbol: "dollarsign.circle", value: period.estimateLabel, help: period.estimateDescription)
             if count > 0 {
-                summaryItem("Messages on this Mac", symbol: "bubble.left.and.bubble.right", value: compactCount(count),
+                summaryItem("Messages on this Mac", symbol: LensSymbol.messages, value: compactCount(count),
                             help: messageCounts(period.prompts, period.replies) + "\n" + messageHelp)
             }
             if period.hasEstimate {
@@ -122,7 +122,7 @@ struct DailyCostsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if day.hasMessages {
-                    Label(messageCounts(day.prompts, day.replies), systemImage: "paperplane")
+                    Label(messageCounts(day.prompts, day.replies), systemImage: LensSymbol.messages)
                         .help(messageHelp).foregroundStyle(.secondary)
                 }
                 if day.hasCost {

@@ -24,11 +24,11 @@ elif [[ -f "$APP/Contents/Resources/GoogleService-Info.plist" ]]; then
 else
     plutil -replace CFBundleIdentifier -string local.costlens.CodexMeter.community "$APP/Contents/Info.plist"
 fi
-swift -module-cache-path "$CACHE" packaging/Artwork.swift "$OUT/art" --dmg
+render_artwork "$OUT/art" --dmg
 iconutil -c icns "$OUT/art/CostLens.iconset" -o "$APP/Contents/Resources/CostLens.icns"
 cp "$ZSTD/LICENSE" "$APP/Contents/Resources/Zstandard-LICENSE.txt"
 cp "$OPENSSL/LICENSE.txt" "$APP/Contents/Resources/OpenSSL-LICENSE.txt"
 cp hermes/cost-lens/{__init__.py,plugin.yaml} "$APP/Contents/Resources/cost-lens/"
-swiftc "${FLAGS[@]}" -O "${CORE[@]}" App.swift ProjectDetails.swift ResetHistoryView.swift DailyCostsView.swift DashboardTools.swift SyncView.swift SyncChoices.swift Comparison.swift ExportButton.swift "${OBJECTS[@]}" -o "$APP/Contents/MacOS/CostLens"
+swiftc "${FLAGS[@]}" -O "${CORE[@]}" "${UI[@]}" "${OBJECTS[@]}" -o "$APP/Contents/MacOS/CostLens"
 codesign --force --sign - "$APP"
 codesign --verify --strict --deep "$APP"

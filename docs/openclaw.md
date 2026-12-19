@@ -7,7 +7,7 @@ Use the Mac that **runs the OpenClaw gateway**. For example, if you chat on your
 ## On the Mac running OpenClaw
 
 1. Install ChatGPT Cost Lens **0.14.0 or later**. Use the macOS login with a working OpenClaw command and access to the local gateway’s usage report. The gateway must be set to local mode on port 18789. ChatGPT Cost Lens was tested with OpenClaw 2026.9.3. If this is your only Mac, **Use this Mac only** works.
-2. Click the menu bar bubble → **Open dashboard → Hermes & OpenClaw**. Select **Today** and switch on **Track Telegram usage on this Mac**.
+2. Click the C-shaped gauge in the menu bar, then choose **Open dashboard → Hermes & OpenClaw**. Select **Today** and switch on **Track Telegram usage on this Mac**.
 3. If the command isn’t detected, use **Choose command…**. In Terminal, run `command -v openclaw`. For a trusted executable named `openclaw`, press **Command-Shift-G** in the file picker and enter the full path. The app saves the location on this Mac. If you change Node versions, you may need to choose it again.
 4. Check **Last check**. After your next normal Telegram exchange using a supported OpenAI model, choose **Refresh today**. If the report is still refreshing, give OpenClaw time to finish. A small estimate can appear as **<$0.01**. Hover over a row for precise values.
 5. Select **Last 30 days**. Today is checked first, then past days load in the background while the app and Mac are awake. The longest bar marks the highest estimate in the selected period. Choose **Show all** to expand more than five active days.

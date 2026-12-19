@@ -62,13 +62,13 @@ If your plan renews on March 18, choose **Day 18**. The cycle runs March 18 thro
 
 ## 4. Check the menu bar
 
-Look near the top right of your screen for the chat bubble with a `>_` inside. The app lives in the menu bar and has no Dock icon.
+Look near the top right of your screen for the C-shaped gauge beside your weekly allowance. The app lives in the menu bar and has no Dock icon.
 
-<p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with a chat bubble and 65% left"></p>
+<p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with the C-shaped gauge and 65% left"></p>
 
 The menu shows your allowance and estimate. **Open dashboard** opens a resizable window for daily costs, projects, prices, comparisons and optional integrations. Close that window to keep ChatGPT Cost Lens running in the menu bar. The power icon quits the app. **Back** or **Esc** leaves an unfinished plan unchanged.
 
-Click the bubble to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to open your plan’s usage page in a browser. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** shows the last completed local reading. The app scans at launch, about once a minute while awake, and whenever you open the menu or dashboard. An in-progress scan can serve both windows. The circular arrow also requests fresh account history and a Google sync if enabled.
+Click the gauge to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to open your plan’s usage page in a browser. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** shows the last completed local reading. The app scans at launch, about once a minute while awake, and whenever you open the menu or dashboard. An in-progress scan can serve both windows. The circular arrow also requests fresh account history and a Google sync if enabled.
 
 Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Choose **Open dashboard → Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
 
@@ -95,8 +95,8 @@ Choose **Open dashboard → Hermes & OpenClaw** on the Mac running the agent. Ea
 
 | What you see | What to try |
 | --- | --- |
-| No window or Dock icon | Open ChatGPT Cost Lens from Applications. If it’s already running, this opens its panel. For a crowded menu bar, hold Command and drag the bubble closer to the clock. |
-| `…` or `—` beside the bubble | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
+| No window or Dock icon | Open ChatGPT Cost Lens from Applications. If it’s already running, this opens its panel. For a crowded menu bar, hold Command and drag the gauge closer to the clock. |
+| `…` or `—` beside the gauge | The dots mean checking. A dash means off, unavailable or expired. Check the weekly setting, confirm the Codex sign-in and click refresh. A dash never means 0% left. |
 | A different percentage from ChatGPT | Compare the same account, workspace and **weekly** period in [ChatGPT Usage](https://chatgpt.com/settings/usage). Refresh and hover over the percentage to check the time. **Last local record** is historical. |
 | No estimate for these dates | Check the dates and refresh. With weekly checks on, verify the Codex sign-in and workspace. An unavailable account can temporarily hide local Codex records even when Hermes records appear. [Check coverage and missing records](coverage.md#api-estimates). |
 | **This cycle** and **Last 30 days** look similar | Compare the start dates. Only the extra days change the difference. Check **Account activity** for those dates and **Models and pricing** for any estimated history. |

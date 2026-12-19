@@ -137,7 +137,8 @@ import SwiftUI
                     else { close() }
                 }
                 Spacer()
-                Label(sync.state == nil ? "Connect with a code" : "Paired Macs", systemImage: "number.square")
+                Label(sync.state == nil ? "Connect with a code" : "Paired Macs",
+                      systemImage: sync.state == nil ? LensSymbol.pairingCode : "link")
                     .foregroundStyle(accent).font(.headline)
             }
             if sync.state == nil {
@@ -166,7 +167,7 @@ import SwiftUI
                 Divider()
                 Button(action: upgrade) {
                     HStack(spacing: 10) {
-                        Image(systemName: "globe").foregroundStyle(accent).font(.title2)
+                        Image(systemName: LensSymbol.cloudSync).foregroundStyle(accent).font(.title2)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Switch to Google sync").fontWeight(.medium)
                             Text("Sync across networks without a primary Mac.")
@@ -223,7 +224,7 @@ import SwiftUI
                 Text("Optional. Records new direct ChatGPT plan requests in the default Hermes profile. Use only one subscription.")
                 HStack {
                     Button("Copy plug-in to Hermes…", action:install)
-                    Link("Setup guide ↗", destination: URL(string:"https://github.com/shimoverse/codex-cost-lens/tree/main/hermes")!)
+                    ExternalLink("Setup guide", destination: URL(string:"https://github.com/shimoverse/codex-cost-lens/tree/main/hermes")!)
                 }
                 if let pluginMessage { Text(pluginMessage) }
                 Text("Run once in Terminal, then restart Hermes.")

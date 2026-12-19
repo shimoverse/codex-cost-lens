@@ -8,7 +8,7 @@ Use this only on a Mac where Hermes and [ChatGPT Cost Lens](../docs/setup.md) ru
 
 ## Set up the default profile
 
-On the Mac running Hermes, click the `>_` menu bar bubble and choose **Open dashboard → Hermes & OpenClaw**. In version 0.14.0 and later, you’ll find **Hermes on this Mac** below the OpenClaw controls. Leave Telegram tracking off if you only use Hermes.
+On the Mac running Hermes, click the C-shaped gauge in the menu bar and choose **Open dashboard → Hermes & OpenClaw**. In version 0.14.0 and later, you’ll find **Hermes on this Mac** below the OpenClaw controls. Leave Telegram tracking off if you only use Hermes.
 
 You can also reach the same controls from the menu bar.
 

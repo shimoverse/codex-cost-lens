@@ -18,11 +18,41 @@ let accent = Color(nsColor: NSColor(name: nil) { appearance in
     return NSColor(srgbRed: 0.07, green: 0.34, blue: 0.78, alpha: 1)
 })
 
+// Keep recurring destinations recognizable across the menu, setup and dashboard.
+enum LensSymbol {
+    static let messages = "bubble.left.and.bubble.right"
+    static let resetHistory = "calendar.badge.clock"
+    static let pairingCode = "number.square"
+    static let cloudSync = "cloud"
+    static let externalLink = "arrow.up.right.square"
+}
+
+struct ExternalLink: View {
+    private let title: String
+    private let destination: URL
+
+    init(_ title: String, destination: URL) {
+        self.title = title
+        self.destination = destination
+    }
+
+    var body: some View {
+        Link(destination: destination) {
+            HStack(spacing: 4) {
+                Text(title)
+                Image(systemName: LensSymbol.externalLink).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 struct CostLensTitle: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         HStack(spacing: 7) {
-            Image(nsImage: MenuQuotaLabel.icon).renderingMode(.template)
-                .foregroundStyle(accent).accessibilityHidden(true)
+            Image(nsImage: scheme == .dark ? CostLensMark.darkTitle : CostLensMark.lightTitle)
+                .accessibilityHidden(true)
             Text("ChatGPT Cost Lens").font(.system(size: 15, weight: .semibold))
                 .lineLimit(1).minimumScaleFactor(0.85)
         }
@@ -364,9 +394,7 @@ struct Setup: View {
             HStack {
                 BackButton(action: back)
                 Spacer()
-                Link(destination: URL(string: "https://chatgpt.com/#settings/Billing")!) {
-                    Label("Open ChatGPT billing", systemImage: "arrow.up.right.square")
-                }
+                ExternalLink("Open ChatGPT billing", destination: URL(string: "https://chatgpt.com/#settings/Billing")!)
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("When does your ChatGPT plan renew?").font(.title2.bold())
@@ -446,7 +474,7 @@ struct Allowance: View {
     @ObservedObject var meter: Meter
     let now: Date
     private var usageLink: some View {
-        Link("View in ChatGPT ↗", destination: URL(string: "https://chatgpt.com/settings/usage")!)
+        ExternalLink("View in ChatGPT", destination: URL(string: "https://chatgpt.com/settings/usage")!)
             .font(.callout.weight(.medium)).foregroundStyle(accent).accessibilityLabel("Open ChatGPT usage")
     }
 
@@ -457,7 +485,7 @@ struct Allowance: View {
             let history = meter.visibleResetHistory(at: now)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("Weekly Codex allowance", systemImage: "gauge.with.dots.needle.67percent").font(.headline)
+                    Label("Weekly Codex allowance", systemImage: "calendar").font(.headline)
                     Spacer()
                     if let left = quota.percentage, let weekly = live?.weekly {
                         let checked = "Codex checked " + stamp(weekly.recorded) + " at " + time(weekly.recorded)
@@ -511,7 +539,7 @@ struct Allowance: View {
                 }
                 if history != nil {
                     Button(action: showHistory) {
-                        Label("Reset history", systemImage: "calendar.badge.clock")
+                        Label("Reset history", systemImage: LensSymbol.resetHistory)
                     }.buttonStyle(.plain).foregroundStyle(accent).font(.callout)
                 }
             }.fixedSize(horizontal: false, vertical: true)
@@ -777,8 +805,8 @@ struct PricingDetails: View {
                      : "Standard rates apply unless Fast is confirmed. Long rates apply above 272K input tokens per request.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 20) {
-                    Link("How it’s calculated ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/methodology.md")!)
-                    Link("OpenAI prices ↗", destination: URL(string: "https://developers.openai.com/api/docs/pricing")!)
+                    ExternalLink("How it’s calculated", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/methodology.md")!)
+                    ExternalLink("OpenAI prices", destination: URL(string: "https://developers.openai.com/api/docs/pricing")!)
                 }
             }.font(.callout).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
         } label: {
@@ -992,8 +1020,11 @@ struct Panel: View {
             } else { Text("Checking local usage…").padding(.vertical, 12) }
             Divider()
             HStack {
-                Button { meter.reload() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.plain).disabled(meter.loading || meter.checking).accessibilityLabel("Refresh now")
+                Button { meter.reload() } label: {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .medium))
+                        .frame(width: 28, height: 28).contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(meter.loading || meter.checking)
+                    .help("Refresh now").accessibilityLabel("Refresh now")
                 VStack(alignment: .leading, spacing: 1) {
                     Text(meter.loading ? "Scanning…" : meter.lastLocalScan.map { "Local scan " + time($0) } ?? "Local scan")
                         .foregroundStyle(.secondary)
@@ -1019,45 +1050,9 @@ struct Panel: View {
 struct MenuQuotaLabel: View {
     let quota: QuotaDisplay
 
-    // A terminal prompt cut out of a chat bubble. The menu bar supplies the tint.
-    static let icon: NSImage = {
-        let image = NSImage(size: NSSize(width: 19, height: 18), flipped: true) { _ in
-            let bubble = NSBezierPath()
-            bubble.move(to: NSPoint(x: 9.5, y: 1))
-            bubble.curve(to: NSPoint(x: 19, y: 8.25),
-                         controlPoint1: NSPoint(x: 15, y: 1), controlPoint2: NSPoint(x: 19, y: 4))
-            bubble.curve(to: NSPoint(x: 7, y: 15.25),
-                         controlPoint1: NSPoint(x: 19, y: 13), controlPoint2: NSPoint(x: 13, y: 16.5))
-            bubble.curve(to: NSPoint(x: 2.25, y: 17),
-                         controlPoint1: NSPoint(x: 5.5, y: 16.5), controlPoint2: NSPoint(x: 3.75, y: 17))
-            bubble.curve(to: NSPoint(x: 3, y: 13.5),
-                         controlPoint1: NSPoint(x: 2, y: 17), controlPoint2: NSPoint(x: 3.5, y: 15))
-            bubble.curve(to: NSPoint(x: 0, y: 8.25),
-                         controlPoint1: NSPoint(x: 1, y: 12.25), controlPoint2: NSPoint(x: 0, y: 10.5))
-            bubble.curve(to: NSPoint(x: 9.5, y: 1),
-                         controlPoint1: NSPoint(x: 0, y: 4), controlPoint2: NSPoint(x: 4, y: 1))
-            bubble.close()
-            NSColor.black.setFill()
-            bubble.fill()
-            guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            context.setBlendMode(.clear)
-            context.setLineCap(.round)
-            context.setLineJoin(.round)
-            context.setLineWidth(1.7)
-            context.addLines(between: [CGPoint(x: 5.5, y: 5.5), CGPoint(x: 8.25, y: 8.25),
-                                       CGPoint(x: 5.5, y: 11)])
-            context.move(to: CGPoint(x: 10.5, y: 11))
-            context.addLine(to: CGPoint(x: 14, y: 11))
-            context.strokePath()
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }()
-
     var body: some View {
         HStack(spacing: 3) {
-            Image(nsImage: Self.icon).renderingMode(.template)
+            Image(nsImage: CostLensMark.menuIcon).renderingMode(.template)
             Text(quota.title).monospacedDigit()
         }
         .fixedSize()
@@ -1189,7 +1184,7 @@ struct MenuQuotaLabel: View {
                 !self.meter.cloud.authorizing && !self.meter.cloud.busy && !self.meter.sync.pending && !self.meter.sync.exchanging
         }
         if let button = item.button {
-            button.image = MenuQuotaLabel.icon
+            button.image = CostLensMark.menuIcon
             button.imagePosition = .imageLeading
             button.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
             button.target = self

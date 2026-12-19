@@ -62,7 +62,7 @@ plutil -extract CFBundleShortVersionString raw "Cost Lens.app/Contents/Info.plis
 
 On first launch choose **Use this Mac only** unless the owner requested sync. If available, leave **Share app usage** off unless requested. Preserve existing analytics preferences when updating. For local setup, select **Show weekly allowance left in the menu bar** for online checks. Choose **Use last 30 days** or **Save plan** with a confirmed renewal day and monthly USD fee.
 
-Click the `>_` bubble and check the weekly reading. In 0.14.1 or later, check the version under **Local scan** and confirm that opening the menu starts a fresh scan. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
+Click the C-shaped gauge in the menu bar and check the weekly reading. In 0.14.1 or later, check the version under **Local scan** and confirm that opening the menu starts a fresh scan. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
 
 Choose **Open dashboard** and verify that **Daily costs** opens for the selected dates. A new installation may have no priced records yet. Close the dashboard to leave the app running. The power icon quits ChatGPT Cost Lens.
 

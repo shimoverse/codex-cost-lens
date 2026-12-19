@@ -25,7 +25,7 @@ struct UpdateSettings: View {
             HStack {
                 Button("Check for Updates") { updates.checkNow() }.disabled(updates.busy || !updates.supported)
                 Spacer()
-                Link("Releases ↗", destination: ReleaseSource.releasesURL.appending(path: "latest"))
+                ExternalLink("Releases", destination: ReleaseSource.releasesURL.appending(path: "latest"))
             }
         }.padding(18)
         .onAppear { updates.refreshWhenOpened() }
@@ -149,6 +149,14 @@ struct ProjectDetails: View {
             .help(exactUSD(amount, detailed: true))
     }
 
+    private func sidebarIcon(_ symbol: String, selected: Bool) -> some View {
+        Image(systemName: symbol)
+            .symbolVariant(selected ? .fill : .none)
+            .frame(width: 20)
+            .foregroundStyle(selected ? accent : .secondary)
+            .accessibilityHidden(true)
+    }
+
     private func sidebarRow(_ item: WorkProject?) -> some View {
         let selected = page == .chats && project?.id == item?.id
         let title = item?.name ?? "All chats"
@@ -161,8 +169,7 @@ struct ProjectDetails: View {
             searching = false
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: item == nil ? "bubble.left.and.bubble.right" : "folder")
-                    .frame(width: 20).foregroundStyle(selected ? accent : .secondary)
+                sidebarIcon(item == nil ? LensSymbol.messages : "folder", selected: selected)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                     Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -184,7 +191,7 @@ struct ProjectDetails: View {
             page = destination
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: symbol).frame(width: 20).foregroundStyle(selected ? accent : .secondary)
+                sidebarIcon(symbol, selected: selected)
                 Text(title).fontWeight(selected ? .semibold : .medium)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 10).frame(height: 33)
@@ -237,15 +244,14 @@ struct ProjectDetails: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 8) {
             CostLensTitle().padding(.horizontal, 10).padding(.bottom, 4)
-            link(.daily, "Daily costs", "chart.bar.fill")
+            link(.daily, "Daily costs", "chart.bar")
             if let history = meter.visibleResetHistory(at: Date()) {
                 Button {
                     searching = false
                     page = .resets
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "calendar.badge.clock").frame(width: 20)
-                            .foregroundStyle(page == .resets ? accent : .secondary)
+                        sidebarIcon(LensSymbol.resetHistory, selected: page == .resets)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Reset history").fontWeight(page == .resets ? .semibold : .medium)
                             if let last = history.last {
@@ -368,7 +374,7 @@ struct ProjectDetails: View {
             }
             Spacer(minLength: 0)
             if opens {
-                Image(systemName: "arrow.up.right.square").foregroundStyle(accent)
+                Image(systemName: LensSymbol.externalLink).foregroundStyle(accent)
                     .accessibilityHidden(true)
             } else {
                 Text(source).font(.callout).foregroundStyle(.secondary).fixedSize()

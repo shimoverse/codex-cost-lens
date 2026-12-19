@@ -40,6 +40,38 @@ import AppKit
         try output.write(to: URL(fileURLWithPath: ".build/" + name + ".png"))
     }
 
+    @MainActor static func menuBar(_ sample: QuotaDisplay, now: Date) throws {
+        precondition(CostLensMark.menuIcon.isTemplate && CostLensMark.menuIcon.size == NSSize(width: 18, height: 18))
+        precondition(!CostLensMark.lightTitle.isTemplate && !CostLensMark.darkTitle.isTemplate)
+        for symbol in [LensSymbol.messages, LensSymbol.resetHistory, LensSymbol.pairingCode,
+                       LensSymbol.cloudSync, LensSymbol.externalLink] {
+            precondition(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, symbol)
+        }
+
+        func label(_ quota: QuotaDisplay) -> some View {
+            let item = MenuQuotaLabel(quota: quota).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 30)
+            return HStack(spacing: 0) {
+                item.foregroundStyle(.black).background(Color(white: 0.94))
+                item.foregroundStyle(.white).background(Color(white: 0.15)).environment(\.colorScheme, .dark)
+            }
+        }
+        try render(label(sample), "menu-bar")
+
+        // Distinguish a real zero from an unavailable or pending reading.
+        func reading(_ used: Double) -> QuotaDisplay {
+            let weekly = WeeklyUsage(used: used, recorded: now, resets: now.addingTimeInterval(3600))
+            let report = AccountStatus(checked: now, weekly: weekly, available: nil, nextExpiry: nil, scope: nil)
+            return QuotaDisplay(online: true, checking: false, report: report, now: now)
+        }
+        try render(VStack(spacing: 2) {
+            label(reading(0))
+            label(reading(0.01))
+            label(reading(100))
+            label(QuotaDisplay(online: true, checking: true, report: nil, now: now))
+            label(QuotaDisplay(online: false, checking: false, report: nil, now: now))
+        }, "menu-states")
+    }
+
     // Illustration using the installer artwork and icon positions from packaging/dmg.py.
     @MainActor static func installer() throws {
         guard let background = NSImage(contentsOfFile: ".build/preview-art/Install@2x.png"),
@@ -251,11 +283,7 @@ import AppKit
         meter.snapshot = fullSnapshot
         meter.rebuild(at: now)
         let quota = meter.quota(at: now)
-        let label = MenuQuotaLabel(quota: quota).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 30)
-        try render(HStack(spacing: 0) {
-            label.foregroundStyle(.black).background(Color(white: 0.94))
-            label.foregroundStyle(.white).background(Color(white: 0.15)).environment(\.colorScheme, .dark)
-        }, "menu-bar")
+        try menuBar(quota, now: now)
 
         precondition(meter.visibleActivity(at: now) != nil)
         precondition(meter.visibleActivity(at: now.addingTimeInterval(300)) == nil)

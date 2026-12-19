@@ -36,9 +36,9 @@ If the download returns 404, sign in to GitHub with an account that has access t
 1. Open **Cost-Lens.dmg**, drag **ChatGPT Cost Lens** to **Applications** and launch it there.
 2. Choose **Use this Mac only**. For weekly readings, sign in to [a supported Codex client](docs/setup.md#before-you-start) with ChatGPT and leave weekly checks on. No API key is needed.
 3. Choose **Use last 30 days** or enter your [renewal day and monthly fee](docs/setup.md#find-your-renewal-day) and choose **Save plan**.
-4. Click the `>_` bubble in the menu bar. Pick a date range, then **Open dashboard**. It opens on **Daily costs** with the same dates and total.
+4. Click the C-shaped gauge in the menu bar. Pick a date range, then **Open dashboard**. It opens on **Daily costs** with the same dates and total.
 
-<p align="center"><img src="docs/menu-bar.png" width="150" alt="The menu bar bubble with 65% of the weekly allowance left"></p>
+<p align="center"><img src="docs/menu-bar.png" width="150" alt="The C-shaped gauge in the menu bar with 65% of the weekly allowance left"></p>
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/menu-dark.png">

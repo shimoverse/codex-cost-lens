@@ -8,3 +8,10 @@ FLAGS=(-swift-version 5 -module-cache-path "$CACHE" -import-objc-header Read.h -
 OBJECTS=("$OUT/$TARGET-Read.o" "$OUT/$TARGET-Pairing.o" "$ZSTD/lib/libzstd.a" "$OPENSSL/lib/libcrypto.a")
 clang -Wall -Wextra -Werror -O2 -I"$ZSTD/include" -c Read.c -o "${OBJECTS[0]}"
 clang -Wall -Wextra -Werror -O2 -I"$OPENSSL/include" -c Pairing.c -o "${OBJECTS[1]}"
+
+# The full-color icon and menu bar template share a single drawing.
+UI=(CostLensMark.swift App.swift ProjectDetails.swift ResetHistoryView.swift DailyCostsView.swift DashboardTools.swift SyncView.swift SyncChoices.swift Comparison.swift ExportButton.swift)
+render_artwork() {
+    swiftc -module-cache-path "$CACHE" CostLensMark.swift packaging/Artwork.swift -o "$OUT/$TARGET-artwork"
+    "$OUT/$TARGET-artwork" "$@"
+}

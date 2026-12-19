@@ -206,7 +206,7 @@ struct DashboardTools: View {
             HStack {
                 Label("OpenClaw · Telegram", systemImage: "paperplane").font(.headline)
                 Spacer()
-                Link("Setup guide ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/openclaw.md")!)
+                ExternalLink("Setup guide", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/openclaw.md")!)
                     .font(.callout)
             }
             Label("Separate estimate · May overlap with Codex", systemImage: "info.circle")

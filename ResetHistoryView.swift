@@ -219,7 +219,7 @@ struct ResetHistoryView: View {
             } else if meter.checking || meter.loading {
                 ProgressView("Checking account…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ContentUnavailableView("No verified reset history", systemImage: "calendar.badge.clock",
+                ContentUnavailableView("No verified reset history", systemImage: LensSymbol.resetHistory,
                     description: Text("Check that weekly checks are on and this account matches the local history."))
             }
         }

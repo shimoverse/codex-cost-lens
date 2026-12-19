@@ -15,7 +15,7 @@ struct ExportButton: View {
                 Button(reading ? "Reading…" : "Open ChatGPT export…", action: choose)
                     .controlSize(.small).disabled(reading)
                 Spacer()
-                Link("Get an export ↗", destination: URL(string: "https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data")!)
+                ExternalLink("Get an export", destination: URL(string: "https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data")!)
                     .font(.caption)
             }
             Text(notice ?? "On this Mac only · About 4 English characters per token")
