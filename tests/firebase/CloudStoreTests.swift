@@ -88,6 +88,8 @@ import Foundation
     }
 
     static func main() async throws {
+        // Keep completed scenarios visible if a later asynchronous test fails on CI.
+        setbuf(stdout, nil)
         let env = ProcessInfo.processInfo.environment
         precondition(env["GCLOUD_PROJECT"] == project)
         precondition(env["FIREBASE_AUTH_EMULATOR_HOST"] == "127.0.0.1:19109")
@@ -221,6 +223,9 @@ import Foundation
         try await denied(.conflict) {
             _ = try await root.sync(token: first.idToken, local: laptop, plan: plan, zone: zone)
         }
+        let onUploader = try await root.sync(token: first.idToken, local: history, plan: plan, zone: zone)
+        precondition(onUploader.plan == changed && onUploader.snapshot.events.count == 122)
+        precondition(onUploader.devices == 2 && onUploader.generation == latest.generation)
         try await peerStore.delete(token: next.idToken)
         print("PASS • 120-day history, simultaneous plan and usage changes, stale write rejection")
     }

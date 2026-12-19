@@ -161,7 +161,10 @@ actor CloudStore {
         let db = try connection(token)
         let own = try makeLocal(local, includeHermes: includeHermes, includeOpenClaw: includeOpenClaw)
         var expectedGeneration = generation
-        for attempt in 0...2 {
+        // Another Mac can advance the revision several times during a large
+        // upload. Space retries out so it can finish publishing its parts.
+        let retries = 4
+        for attempt in 0...retries {
             do {
                 let doc = try await db.get()
                 if let expectedGeneration, expectedGeneration != doc?.generation && !restartAfterDelete {
@@ -193,7 +196,8 @@ actor CloudStore {
                 if let index = state.sources.firstIndex(where: { $0.device == device }) {
                     let prior = state.sources[index]
                     if own.source.parts != prior.parts {
-                        guard local.date >= prior.captured else { throw Failure.conflict }
+                        // Retrying cannot make this scan newer.
+                        guard local.date >= prior.captured else { break }
                         // An incomplete Codex scan must not erase priced records
                         // because a separate OpenClaw report happened to arrive.
                         if local.issues > 0 && own.batches.allSatisfy({ $0.openClaw != nil }) && !prior.parts.isEmpty {
@@ -228,8 +232,9 @@ actor CloudStore {
                 cache = received
                 return Result(snapshot: merged, remotes: remotes, plan: state.plan, zone: state.zone,
                               devices: state.sources.count, checked: Date(), generation: current)
-            } catch Failure.conflict where attempt < 2 {
-                try await Task.sleep(nanoseconds: UInt64.random(in: 80_000_000...240_000_000))
+            } catch Failure.conflict where attempt < retries {
+                let delay = UInt64.random(in: 80_000_000...240_000_000) << attempt
+                try await Task.sleep(nanoseconds: delay)
             }
         }
         throw Failure.conflict
