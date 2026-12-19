@@ -128,8 +128,9 @@ def compare_tools(source, markdown):
     check("search", "built-in-tools", "Tools", ["Tool", "Details", "Pricing"],
           ["Web search", "Web search (incl. images)"], "Pricing",
           " / 1k calls + Search content tokens billed at model rates.", 1000)
-    check("voiceMinute", "live-session-duration", "GPT-Live", ["Model", "Active rate", "Standby rate"],
-          ["gpt-live-1.1"], "Active rate", " / minute", 1)
+    check("voiceMinute", "live-session-duration", "GPT-Live",
+          ["Model", "Active audio", "Active audio and video", "Standby"],
+          ["gpt-live-1.1"], "Active audio", " / minute", 1)
     for variant in ("sunburst", "flare"):
         check("imageToken", "image-generation", "Images Speed Standard",
               ["Model", "Modality", "Input", "Output", "Cached input"],
@@ -195,9 +196,10 @@ Tools
 <a id="live-session-duration"></a>
 GPT-Live
 ### Pricing Table data
-| Model | Active rate | Standby rate |
-| --- | --- | --- |
-| gpt-live-1.1 | $0.05 / minute | $0.02 / minute |
+| Model | Active audio | Active audio and video | Standby |
+| --- | --- | --- | --- |
+| gpt-live-1.2 | $0.05 / minute | $0.07 / minute | $0.02 / minute |
+| gpt-live-1.1 | $0.05 / minute | - | $0.02 / minute |
 <a id="image-generation"></a>
 Images
 Speed
@@ -212,7 +214,8 @@ Standard
     tools += "Batch\n" + batch.replace("$30", "$15")
     compare_tools(extras, tools)
     for doc in [tools.replace("$10.00", "$11"), tools.replace("1k calls", "10k calls"),
-                tools.replace("$0.05", "$0.02"), tools.replace("Active rate", "Standby rate"),
+                tools.replace("gpt-live-1.1 | $0.05", "gpt-live-1.1 | $0.02"),
+                tools.replace("Active audio |", "Standby |"), tools.replace("gpt-live-1.2", "gpt-live-1.1"),
                 tools.replace("Standard", "Batch"), tools.replace("sunburst", "other", 1),
                 tools.replace("$30.00", "$15", 1), tools.replace("flare", "sunburst", 1)]:
         try:
