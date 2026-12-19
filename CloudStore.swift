@@ -161,10 +161,11 @@ actor CloudStore {
         let db = try connection(token)
         let own = try makeLocal(local, includeHermes: includeHermes, includeOpenClaw: includeOpenClaw)
         var expectedGeneration = generation
-        // Another Mac can advance the revision several times during a large
-        // upload. Space retries out so it can finish publishing its parts.
+        var pendingRevision: String?
+        var waits = 0
+        var attempt = 0
         let retries = 4
-        for attempt in 0...retries {
+        while true {
             do {
                 let doc = try await db.get()
                 if let expectedGeneration, expectedGeneration != doc?.generation && !restartAfterDelete {
@@ -184,6 +185,15 @@ actor CloudStore {
                     current = doc.generation
                     expectedGeneration = current
                     original = try doc.manifest()
+                    // Pending parts may still be uploading on another Mac.
+                    // Wait while the revision advances instead of deleting its
+                    // work. A stalled upload still goes through normal cleanup.
+                    if !original.pending.isEmpty, pendingRevision != doc.revision, waits < 16 {
+                        pendingRevision = doc.revision
+                        waits += 1
+                        try await Task.sleep(for: .milliseconds(350))
+                        continue
+                    }
                 } else {
                     current = UUID()
                     original = Manifest(format: 1, plan: nil, zone: zone)
@@ -234,6 +244,7 @@ actor CloudStore {
                               devices: state.sources.count, checked: Date(), generation: current)
             } catch Failure.conflict where attempt < retries {
                 let delay = UInt64.random(in: 80_000_000...240_000_000) << attempt
+                attempt += 1
                 try await Task.sleep(nanoseconds: delay)
             }
         }

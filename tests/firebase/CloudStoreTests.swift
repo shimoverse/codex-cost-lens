@@ -217,7 +217,9 @@ import Foundation
         let history = Snapshot(events: days, date: now.addingTimeInterval(5))
         async let upload = root.sync(token: first.idToken, local: history, plan: plan, zone: zone)
         async let update = peerStore.sync(token: next.idToken, local: mini, plan: changed, zone: zone, editPlan: true)
-        _ = try await (upload, update)
+        let (uploaded, editedPlan) = try await (upload, update)
+        precondition(editedPlan.plan == changed && uploaded.generation == editedPlan.generation)
+        let settled = try await readIndex(first)
         let latest = try await peerStore.sync(token: next.idToken, local: mini, plan: plan, zone: zone)
         precondition(latest.snapshot.events.count == 122 && latest.plan == changed && latest.remotes.count == 120)
         try await denied(.conflict) {
@@ -226,6 +228,8 @@ import Foundation
         let onUploader = try await root.sync(token: first.idToken, local: history, plan: plan, zone: zone)
         precondition(onUploader.plan == changed && onUploader.snapshot.events.count == 122)
         precondition(onUploader.devices == 2 && onUploader.generation == latest.generation)
+        let afterRefresh = try await readIndex(first)
+        precondition(afterRefresh == settled, "Both writes must finish without needing a repair on refresh")
         try await peerStore.delete(token: next.idToken)
         print("PASS • 120-day history, simultaneous plan and usage changes, stale write rejection")
     }
