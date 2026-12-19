@@ -175,7 +175,7 @@ private struct RateLimits: Decodable {
         let window_minutes:Int?
         let resets_at:Double?
     }
-    let limit_id:String?,primary:Window?,secondary:Window?
+    let limit_id:String?,primary:Window?,secondary:Window?,plan_type:String?
     func weekly(at date:Date) -> WeeklyUsage? {
         guard limit_id == "codex" else {return nil}
         for window in [primary,secondary].compactMap({$0}) where window.window_minutes == 10080 {
@@ -423,6 +423,8 @@ private final class Reader {
     private var allowMessages = false
     private var promptDates = [Date: Int]()
     var latest:WeeklyUsage?
+    var weeklyObserver: ((WeeklyUsage, String?, String?) -> Void)?
+    private var legacyAccount = false
     var owner: String?
     var session = "", turn = ""
     private var routedSession = false, routedTurn = false
@@ -463,6 +465,7 @@ private final class Reader {
                 chats.start(id: nil, owner: nil, cwd: nil, parent: nil, fork: nil)
                 if let id = record.id { chats.blockTitle(id) }
                 owner = nil
+                legacyAccount = false
                 allowMessages = false
                 session = ""
                 turn = ""
@@ -493,6 +496,9 @@ private final class Reader {
             if source?.model_provider == "openai", source?.eligible == true {
                 owner = syncScope(source?.creator_user_id, source?.creator_account_id)
             } else { owner = nil }
+            legacyAccount = source?.model_provider == "openai" && source?.eligible == true &&
+                source?.creator_user_id == nil && source?.creator_account_id == nil
+            if weeklyObserver != nil { return }
             chats.start(id: source?.id, owner: owner, cwd: source?.cwd, parent: source?.parent, fork: source?.fork)
             if source == nil, let id = try? json.decode(Metadata.Identity.self, from: data).id {
                 chats.blockTitle(id)
@@ -503,6 +509,14 @@ private final class Reader {
         // when the model has a supported OpenAI name.
         if r.type == "turn_context" { routedTurn = r.payload.routed }
         guard !routedSession, !routedTurn, !r.payload.routed else { return }
+        if let weeklyObserver {
+            if r.type == "event_msg", r.payload.type == "token_count", owner != nil || legacyAccount,
+               let date = frac.date(from: r.timestamp) ?? plain.date(from: r.timestamp),
+               let reading = r.payload.limits?.weekly(at: date) {
+                weeklyObserver(reading, owner, r.payload.limits?.plan_type)
+            }
+            return
+        }
         if r.type == "response_item" {
             guard let owner, let date = frac.date(from: r.timestamp) ?? plain.date(from: r.timestamp),
                   date >= floor, let receipt = try? json.decode(ToolReceipt.self, from: data),
@@ -568,6 +582,15 @@ private final class Reader {
         }
         if status != 0 {issue=true}
     }
+}
+
+// Explicit, local import only. The regular cost scan still keeps just its
+// latest reading. Old files without an account stay in a separate timeline.
+func readWeeklyHistory(_ file: URL, observe: @escaping (WeeklyUsage, String?, String?) -> Void) -> Bool {
+    let reader = Reader(.distantPast)
+    reader.weeklyObserver = observe
+    reader.read(file)
+    return !reader.issue
 }
 
 // A recorded token is counted once, including cache and reasoning within

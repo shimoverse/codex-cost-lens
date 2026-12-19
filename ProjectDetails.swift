@@ -238,6 +238,21 @@ struct ProjectDetails: View {
         VStack(alignment: .leading, spacing: 8) {
             CostLensTitle().padding(.horizontal, 10).padding(.bottom, 4)
             link(.daily, "Daily costs", "chart.bar.fill")
+            if let last = meter.visibleResetHistory(at: Date())?.last {
+                Button(action: meter.openResetHistory) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "calendar.badge.clock").frame(width: 20).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Last observed reset").fontWeight(.medium)
+                            Text(last.summary).font(.caption).foregroundStyle(.secondary)
+                                .lineLimit(1).minimumScaleFactor(0.85)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+                    }.padding(.horizontal, 10).frame(height: 42).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(last.help + "\nOpen reset history")
+                    .accessibilityLabel("Open reset history").accessibilityValue(last.accessibility)
+            }
             if meter.canBrowse {
                 projects.opacity(checking ? 0 : 1).accessibilityHidden(checking).disabled(checking)
                     .overlay { if checking { ProgressView("Checking account…").controlSize(.small) } }

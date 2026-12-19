@@ -21,6 +21,15 @@ struct AccountStatus {
     let nextExpiry: Date?
     let scope: String?
     var syncID: String? = nil
+    var planType: String? = nil
+    var grants: [Grant] = []
+
+    // The account service may return only a subset of available credits. A
+    // missing entry is never evidence that a particular credit was spent.
+    struct Grant: Encodable {
+        let key, status: String
+        let grantedAt, expiresAt: Double?
+    }
 
     private struct Reply: Decodable {
         struct Window: Decodable {
@@ -30,12 +39,31 @@ struct AccountStatus {
         }
         struct Limits: Decodable {
             let limitId: String?
+            let planType: String?
             let primary, secondary: Window?
+            enum Keys: CodingKey { case limitId, planType, primary, secondary }
+            init(from decoder: Decoder) throws {
+                let fields = try decoder.container(keyedBy: Keys.self)
+                limitId = try fields.decodeIfPresent(String.self, forKey: .limitId)
+                primary = try fields.decodeIfPresent(Window.self, forKey: .primary)
+                secondary = try fields.decodeIfPresent(Window.self, forKey: .secondary)
+                planType = try? fields.decode(String.self, forKey: .planType)
+            }
         }
         struct Credits: Decodable {
             struct Detail: Decodable {
                 let status: String?
                 let expiresAt: Double?
+                let id: String?
+                let grantedAt: Double?
+                enum Keys: CodingKey { case status, expiresAt, id, grantedAt }
+                init(from decoder: Decoder) throws {
+                    let fields = try decoder.container(keyedBy: Keys.self)
+                    status = try? fields.decode(String.self, forKey: .status)
+                    expiresAt = try? fields.decode(Double.self, forKey: .expiresAt)
+                    id = try? fields.decode(String.self, forKey: .id)
+                    grantedAt = try? fields.decode(Double.self, forKey: .grantedAt)
+                }
             }
             let availableCount: Int?
             let credits: [Detail]?
@@ -69,8 +97,14 @@ struct AccountStatus {
         guard weekly != nil || balance != nil else { throw ReadFailure.noData }
         // Verify that the reported limits belong to the signed-in workspace.
         let scope = result.accountId.flatMap { $0.isEmpty ? nil : digest($0) }
+        let grants = credits?.credits?.compactMap { item -> Grant? in
+            guard let key = item.id, !key.isEmpty, let state = item.status,
+                  ["available", "redeeming", "redeemed"].contains(state) else { return nil }
+            return Grant(key: digest(key), status: state, grantedAt: item.grantedAt, expiresAt: item.expiresAt)
+        } ?? []
         return Self(checked: now, weekly: weekly, available: balance,
-                    nextExpiry: (balance ?? 0) > 0 ? expiration : nil, scope: scope, syncID: syncScope(user, result.accountId))
+                    nextExpiry: (balance ?? 0) > 0 ? expiration : nil, scope: scope,
+                    syncID: syncScope(user, result.accountId), planType: main?.planType, grants: grants)
     }
 
     func fresh(_ now: Date) -> Bool {

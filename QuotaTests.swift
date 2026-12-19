@@ -43,6 +43,92 @@ func testQuota() throws {
     let mapped = try AccountStatus.parse(Data(mixed.utf8), now: checked)
     assert(display(mapped).title == "71%")
 
+    let creditData = """
+    {"accountId":"one","rateLimits":{"limitId":"codex","planType":"pro",
+      "primary":{"windowDurationMins":10080,"usedPercent":33,"resetsAt":65000}},
+      "rateLimitResetCredits":{"availableCount":1,"credits":[
+        {"id":"private","grantedAt":44000,"expiresAt":67000,"status":"available"},
+        {"id":"spent","grantedAt":42000,"status":"redeemed"},
+        {"id":{},"grantedAt":"unknown","status":"unknown"}]}}
+    """
+    let details = try AccountStatus.parse(Data(creditData.utf8), now: checked, user: "test")
+    assert(details.grants.count == 2 && details.grants.first?.key == digest("private"))
+    assert(details.grants.first?.grantedAt == 44000 && details.grants.last?.status == "redeemed")
+    assert(details.planType == "pro" && details.available == 1 && display(details).title == "67%")
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let marker = folder.appendingPathComponent("account")
+    let page = folder.appendingPathComponent("Weekly Resets.html")
+    try Data().write(to: page)
+    try digest("other").write(to: marker, atomically: true, encoding: .utf8)
+    assert(ResetHistory.report(for: details, now: checked, in: folder) == nil)
+    try details.syncID!.write(to: marker, atomically: true, encoding: .utf8)
+    assert(ResetHistory.report(for: details, now: checked, in: folder) == page)
+    assert(ResetHistory.report(for: details, now: checked.addingTimeInterval(301), in: folder) == nil)
+    assert(ResetHistory.report(for: first, now: checked, in: folder) == nil)
+
+    // Never calculate a past reset from the account's next scheduled date.
+    assert(ResetHistory(for: details, now: checked, in: folder)?.last == nil)
+    let file = folder.appendingPathComponent("last-reset.json")
+    func observe(owner: String? = nil, before: Int = 54_000, after: Int = 55_800, from: Int = 46,
+                 due: Int = 423_000, kind: String = "Early", redeemed: Bool? = nil) throws {
+        var item: [String: Any] = ["before": before, "after": after, "from": from, "to": 100,
+                                   "kind": kind, "due": due, "scope": owner ?? details.syncID!]
+        if let redeemed { item["redeemed"] = redeemed }
+        try JSONSerialization.data(withJSONObject: item).write(to: file)
+    }
+    func last() -> ResetHistory.Observation? {
+        ResetHistory(for: details, now: checked, in: folder)?.last
+    }
+    try observe()
+    assert(last()?.summary.contains("46% → 100%") == true)
+    assert(last()?.help.contains("At least 4d 6h early") == true)
+    assert(last()?.accessibility.contains("46% to 100%") == true)
+    assert(ResetHistory(for: details, now: checked.addingTimeInterval(300), in: folder) == nil)
+    try digest("other").write(to: marker, atomically: true, encoding: .utf8)
+    assert(ResetHistory(for: details, now: checked, in: folder) == nil)
+    try details.syncID!.write(to: marker, atomically: true, encoding: .utf8)
+    try observe(owner: digest("other"))
+    assert(last() == nil)
+    try observe(after: 61_000)
+    assert(last() == nil)
+    try observe(before: 55_801)
+    assert(last() == nil)
+    try observe(from: 99)
+    assert(last() == nil)
+    try observe(due: 56_000)
+    assert(last() == nil)
+    try observe(kind: "Date change")
+    assert(last() == nil)
+    try observe(due: 55_000, kind: "Fits schedule")
+    assert(last()?.help.contains("Fits schedule") == true)
+    try observe(redeemed: true)
+    assert(last()?.help.contains("Saved reset used") == true)
+    try Data("{".utf8).write(to: file)
+    assert(last() == nil)
+
+    let history = folder.appendingPathComponent("rollout-sample.jsonl")
+    let reading = """
+    {"timestamp":"2020-01-01T00:00:00Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"codex","plan_type":"pro","secondary":{"window_minutes":10080,"used_percent":20,"resets_at":1578000000}}}}
+    """
+    let session = """
+    {"timestamp":"2020-01-01T00:00:00Z","type":"session_meta","payload":{"model_provider":"openai","creator_user_id":"test","creator_account_id":"one","account_scoped":true}}
+    """
+    let legacy = """
+    {"timestamp":"2020-01-01T00:00:00Z","type":"session_meta","payload":{"model_provider":"openai"}}
+    """
+    let lines = [reading, session, reading, reading.replacingOccurrences(of: "10080", with: "300"),
+                 reading.replacingOccurrences(of: "codex", with: "other"),
+                 session.replacingOccurrences(of: "true", with: "false"), reading, legacy, reading]
+    try (lines.joined(separator: "\n") + "\n").write(to: history, atomically: true, encoding: .utf8)
+    var owners: [String?] = []
+    let complete = readWeeklyHistory(history) { point, scope, plan in
+        assert(point.remaining == 80 && plan == "pro")
+        owners.append(scope)
+    }
+    assert(complete && owners == [details.syncID, nil])
+
     let short = try report(29, until: 60_015)
     assert(display(short, age: 14).title == "71%")
     for unavailable in [

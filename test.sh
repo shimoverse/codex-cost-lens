@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 python3 tests/check_docs.py
 python3 tests/check_release.py
 python3 tests/check_prices.py --self-test
+python3 reset-history/test_history.py
 ZSTD="${ZSTD_ROOT:-/opt/homebrew/opt/zstd}"
 OUT="${1:-.build}"
 mkdir -p "$OUT/cache"

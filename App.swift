@@ -37,6 +37,7 @@ struct CostLensTitle: View {
     @Published var loading = false
     @Published var checking = false
     @Published var account: AccountStatus?
+    @Published private var resetHistory: ResetHistory?
     @Published var activity: AccountActivity?
     @Published private(set) var checkingActivity = false
     private var lastActivityCheck = Date.distantPast
@@ -124,7 +125,7 @@ struct CostLensTitle: View {
         clearActivity()
         checking = false
         readFailed = false
-        if !live { dailyHistory.clear(); account = nil; atReset?.invalidate() }
+        if !live { dailyHistory.clear(); account = nil; resetHistory = nil; atReset?.invalidate() }
         updateSync()
         reload()
     }
@@ -228,12 +229,14 @@ struct CostLensTitle: View {
         let request = generation
         DispatchQueue.global(qos: .utility).async {
             let status = try? AccountReader.read()
+            let history = ResetHistory(for: status, now: Date())
             DispatchQueue.main.async { [weak self] in
                 guard let self, request == self.generation else { return }
                 self.checking = false
                 self.readFailed = status == nil
                 if self.account?.syncID != status?.syncID { self.clearActivity() }
                 if status != nil && status?.syncID == nil { self.dailyHistory.clear() }
+                self.resetHistory = history
                 self.account = status
                 self.accountExpiry?.invalidate()
                 if let status {
@@ -283,6 +286,18 @@ struct CostLensTitle: View {
 
     func quota(at now: Date) -> QuotaDisplay {
         QuotaDisplay(online: online, checking: checking, report: account, now: now)
+    }
+
+    func visibleResetHistory(at now: Date) -> ResetHistory? {
+        guard online, !checking, let account, account.fresh(now), let history = resetHistory,
+              account.syncID == history.scope else { return nil }
+        return history
+    }
+
+    func openResetHistory() {
+        let now = Date()
+        guard visibleResetHistory(at: now) != nil, let page = ResetHistory.report(for: account, now: now) else { return }
+        NSWorkspace.shared.open(page)
     }
 
     func visibleActivity(at now: Date) -> AccountActivity? {
@@ -443,6 +458,7 @@ struct Allowance: View {
         if meter.online {
             let live = meter.account.flatMap { $0.fresh(now) ? $0 : nil }
             let quota = meter.quota(at: now)
+            let history = meter.visibleResetHistory(at: now)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Label("Weekly Codex allowance", systemImage: "gauge.with.dots.needle.67percent").font(.headline)
@@ -466,7 +482,18 @@ struct Allowance: View {
                 }
                 HStack {
                     if quota.percentage != nil, let weekly = live?.weekly {
-                        Text("Resets " + stamp(weekly.resets) + " at " + time(weekly.resets))
+                        let next = "Resets " + stamp(weekly.resets) + " at " + time(weekly.resets)
+                        if let last = history?.last {
+                            HStack(spacing: 4) {
+                                Text(next)
+                                Image(systemName: "info.circle").foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle()).help(last.help)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(next).accessibilityValue(last.accessibility)
+                        } else {
+                            Text(next)
+                        }
                     }
                     Spacer()
                     usageLink
@@ -485,6 +512,11 @@ struct Allowance: View {
                 }.font(.callout)
                 if let expiry = live?.nextExpiry, expiry > now {
                     Text("Next expiry " + stamp(expiry) + " at " + time(expiry)).font(.caption).foregroundStyle(.secondary)
+                }
+                if history != nil {
+                    Button(action: meter.openResetHistory) {
+                        Label("Reset history", systemImage: "calendar.badge.clock")
+                    }.buttonStyle(.plain).foregroundStyle(accent).font(.callout)
                 }
             }.fixedSize(horizontal: false, vertical: true)
                 .padding(13).background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 14))
