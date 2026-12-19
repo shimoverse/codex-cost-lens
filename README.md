@@ -50,7 +50,7 @@ Choose **Today** or **Last 30 days** anytime. Saving a plan adds **This cycle** 
 
 **Already using Cost Lens?** Since version 0.14.2, Finder shows **ChatGPT Cost Lens**. Your plan, paired Macs and saved data stay in place.
 
-**Updates** — Click the version under **Local scan** to check for updates. Automatic updates in v0.15.0 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
+**Updates** — Click the version under **Local scan** to compare your installed version with the latest published release. Starting with v0.15.1, updates work without a GitHub account or extra tools. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
 
 ## Projects and chats
 

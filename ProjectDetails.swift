@@ -11,11 +11,13 @@ struct UpdateSettings: View {
             HStack {
                 CostLensTitle()
                 Spacer()
-                Text("v" + AppUpdates.version).foregroundStyle(.secondary)
+                Text("Installed v" + AppUpdates.version).foregroundStyle(.secondary)
             }
             Toggle("Automatic updates", isOn: $updates.automatic)
                 .toggleStyle(.switch).controlSize(.small).disabled(!updates.supported)
-            Text("ChatGPT Cost Lens checks private releases on GitHub and installs signed updates when its windows are closed. Requires GitHub CLI access on this Mac.")
+            Text(updates.automatic
+                 ? "Checks GitHub daily and installs signed releases when the menu and dashboard are closed."
+                 : "Check GitHub manually to see if a newer release is available.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if !updates.status.isEmpty {
                 Text(updates.status).fixedSize(horizontal: false, vertical: true)
@@ -23,9 +25,10 @@ struct UpdateSettings: View {
             HStack {
                 Button("Check for Updates") { updates.checkNow() }.disabled(updates.busy || !updates.supported)
                 Spacer()
-                Link("Releases ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/releases/latest")!)
+                Link("Releases ↗", destination: ReleaseSource.releasesURL.appending(path: "latest"))
             }
         }.padding(18)
+        .onAppear { updates.refreshWhenOpened() }
     }
 }
 

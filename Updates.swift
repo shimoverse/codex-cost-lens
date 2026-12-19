@@ -2,9 +2,11 @@ import AppKit
 import Combine
 import CryptoKit
 
-// The private repository uses the Mac's existing GitHub CLI session. ChatGPT Cost Lens
-// neither handles credentials nor launches a browser or an interactive login.
 struct UpdateRelease: Decodable {
+    enum CodingKeys: String, CodingKey {
+        case tagName = "tag_name", isDraft = "draft", isPrerelease = "prerelease", assets
+    }
+
     struct Asset: Decodable {
         let name: String
         let size: Int
@@ -31,10 +33,20 @@ struct UpdateRelease: Decodable {
         return try Self.components(current).lexicographicallyPrecedes(Self.components(version))
     }
 
+    func status(installed: String, automatic: Bool) throws -> String {
+        if try isNewer(than: installed) {
+            let action = automatic ? "Close the menu and dashboard to install it." : "Download it from Releases."
+            return "v\(version) is available. " + action
+        }
+        if installed == version { return "You have the latest GitHub release (v\(version))." }
+        return "This Mac is ahead of the latest GitHub release (v\(version))."
+    }
+
     func image() throws -> Asset {
         let matches = assets.filter { $0.name == "Cost-Lens.dmg" }
         guard matches.count == 1, let asset = matches.first, (1...100_000_000).contains(asset.size),
-              let digest = asset.digest, digest.hasPrefix("sha256:"), digest.utf8.count == 71 else {
+              let digest = asset.digest, digest.hasPrefix("sha256:"), digest.utf8.count == 71,
+              digest.dropFirst(7).allSatisfy({ $0.isASCII && $0.isHexDigit && !$0.isUppercase }) else {
             throw UpdateError.invalid
         }
         return asset
@@ -49,15 +61,87 @@ struct UpdateRelease: Decodable {
 }
 
 enum UpdateError: Error {
-    case access, invalid, installation, relaunch, rollback
+    case access, rateLimited, invalid, installation, relaunch, rollback
 }
 
-enum PrivateUpdate {
-    static let bundleID = "local.costlens.CodexMeter"
-    static let repo = "github.com/shimoverse/codex-cost-lens"
-    static var gh: String? {
-        ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"].first { FileManager.default.isExecutableFile(atPath: $0) }
+// Public releases only. Never use a browser session, saved credentials or URLs from release metadata.
+private final class ReleaseRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(ReleaseSource.allowed(request.url) ? request : nil)
     }
+}
+
+enum ReleaseSource {
+    static let latestURL = URL(string: "https://api.github.com/repos/shimoverse/codex-cost-lens/releases/latest")!
+    static let releasesURL = URL(string: "https://github.com/shimoverse/codex-cost-lens/releases")!
+
+    static func allowed(_ url: URL?) -> Bool {
+        guard let url, url.scheme == "https", url.user == nil, url.password == nil,
+              url.port == nil || url.port == 443, let host = url.host else { return false }
+        return ["api.github.com", "github.com", "release-assets.githubusercontent.com",
+                "objects.githubusercontent.com"].contains(host)
+    }
+
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForResource = 120
+        return URLSession(configuration: config, delegate: ReleaseRedirects(), delegateQueue: nil)
+    }()
+
+    static func validate(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse, allowed(http.url) else { throw UpdateError.invalid }
+        if http.statusCode == 429 || (http.statusCode == 403 && http.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0") {
+            throw UpdateError.rateLimited
+        }
+        guard http.statusCode == 200 else { throw UpdateError.access }
+    }
+
+    private static func download(_ url: URL, limit: Int) async throws -> URL {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue("ChatGPT-Cost-Lens", forHTTPHeaderField: "User-Agent")
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        let (file, response) = try await session.download(for: request)
+        do {
+            try validate(response)
+            guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                  (1...limit).contains(size) else { throw UpdateError.invalid }
+            return file
+        } catch {
+            try? FileManager.default.removeItem(at: file)
+            throw error
+        }
+    }
+
+    static func latest() async throws -> UpdateRelease {
+        let file = try await download(latestURL, limit: 2_000_000)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let release = try JSONDecoder().decode(UpdateRelease.self, from: Data(contentsOf: file))
+        _ = try release.image()
+        return release
+    }
+
+    static func installerURL(_ release: UpdateRelease) throws -> URL {
+        guard release.tagName.hasPrefix("v"), !release.isDraft, !release.isPrerelease else { throw UpdateError.invalid }
+        _ = try UpdateRelease.components(release.version)
+        return releasesURL.appending(path: "download/\(release.tagName)/\(try release.image().name)")
+    }
+
+    static func downloadInstaller(_ release: UpdateRelease, to image: URL) async throws {
+        let file = try await download(installerURL(release), limit: release.image().size)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try FileManager.default.moveItem(at: file, to: image)
+    }
+}
+
+enum SignedUpdate {
+    static let bundleID = "local.costlens.CodexMeter"
     private static let identity = """
         anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and \
         certificate leaf[field.1.2.840.113635.100.6.1.13] exists and \
@@ -75,25 +159,21 @@ enum PrivateUpdate {
             && app.resolvingSymlinksInPath().path == app.path
     }
 
-    @discardableResult
-    private static func run(_ binary: String, _ arguments: [String], failure: UpdateError = .invalid) throws -> Data {
-        let process = Process(), output = Pipe()
+    private static func run(_ binary: String, _ arguments: [String]) throws {
+        let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
         process.arguments = arguments
         process.currentDirectoryURL = URL(fileURLWithPath: "/")
-        process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": NSHomeDirectory(),
-                               "GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1"]
+        process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": NSHomeDirectory()]
         process.standardInput = FileHandle.nullDevice
-        process.standardOutput = output
+        process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { throw failure }
+        try process.run()
         let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + 120, execute: timeout)
-        let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         timeout.cancel()
-        guard process.terminationStatus == 0 else { throw failure }
-        return data
+        guard process.terminationStatus == 0 else { throw UpdateError.invalid }
     }
 
     static func verifySignature(_ url: URL, image: Bool) throws {
@@ -104,13 +184,10 @@ enum PrivateUpdate {
         try run("/usr/sbin/spctl", ["--assess", "--type"] + policy + [url.path])
     }
 
-    static func latest(app: URL, version: String) throws -> UpdateRelease? {
-        guard supported(app), let gh else { throw UpdateError.access }
+    static func latest(app: URL) async throws -> UpdateRelease {
+        guard supported(app) else { throw UpdateError.installation }
         try verifySignature(app, image: false)
-        let data = try run(gh, ["release", "view", "--repo", repo, "--json",
-                                "tagName,isPrerelease,isDraft,assets"], failure: .access)
-        let release = try JSONDecoder().decode(UpdateRelease.self, from: data)
-        return try release.isNewer(than: version) ? release : nil
+        return try await ReleaseSource.latest()
     }
 
     static func checkBundle(_ app: URL, version: String) throws -> Int {
@@ -129,17 +206,16 @@ enum PrivateUpdate {
 
     // The replacement directory is private and on the same volume as the
     // installed app. It remains ours until a successful launch or rollback.
-    static func stage(_ release: UpdateRelease, app: URL, current: String) throws -> URL {
+    static func stage(_ release: UpdateRelease, app: URL, current: String) async throws -> URL {
         let fm = FileManager.default
-        guard supported(app), try release.isNewer(than: current), let gh,
+        guard supported(app), try release.isNewer(than: current),
               fm.isWritableFile(atPath: app.deletingLastPathComponent().path) else { throw UpdateError.installation }
         let asset = try release.image()
         let folder = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
                                 appropriateFor: app, create: true).resolvingSymlinksInPath()
         do {
             let image = folder.appendingPathComponent(asset.name)
-            try run(gh, ["release", "download", release.tagName, "--repo", repo,
-                         "--pattern", asset.name, "--dir", folder.path], failure: .access)
+            try await ReleaseSource.downloadInstaller(release, to: image)
             return try verifiedCandidate(release, image: image, app: app, current: current)
         } catch {
             try? fm.removeItem(at: folder)
@@ -156,7 +232,7 @@ enum PrivateUpdate {
         try fm.createDirectory(at: mount, withIntermediateDirectories: false)
         try run("/usr/bin/hdiutil", ["attach", image.path, "-readonly", "-nobrowse", "-quiet",
                                     "-noautoopen", "-mountpoint", mount.path])
-        defer { _ = try? run("/usr/bin/hdiutil", ["detach", mount.path, "-quiet"]) }
+        defer { try? run("/usr/bin/hdiutil", ["detach", mount.path, "-quiet"]) }
         let source = mount.appendingPathComponent(payload)
         guard source.resolvingSymlinksInPath().path == source.path else { throw UpdateError.invalid }
         try fm.copyItem(at: source, to: staged)
@@ -205,8 +281,9 @@ enum PrivateUpdate {
     private let app = Bundle.main.bundleURL
     private var idle: (() -> Bool)?
     private var timer: Timer?
+    private var lastCheck: Date?
     private static let preference = "automaticUpdates"
-    let supported = Bundle.main.bundleIdentifier == PrivateUpdate.bundleID && PrivateUpdate.supported(Bundle.main.bundleURL)
+    let supported = Bundle.main.bundleIdentifier == SignedUpdate.bundleID && SignedUpdate.supported(Bundle.main.bundleURL)
     @Published private(set) var busy = false
     @Published private(set) var status = ""
     @Published var automatic = UserDefaults.standard.object(forKey: AppUpdates.preference) as? Bool ?? true {
@@ -219,8 +296,11 @@ enum PrivateUpdate {
     func start(whenIdle: @escaping () -> Bool) {
         idle = whenIdle
         guard supported else { status = "Install the signed app in Applications to get updates."; return }
-        if PrivateUpdate.gh == nil { status = "Updates need GitHub CLI with access to ChatGPT Cost Lens." }
         schedule(after: 30)
+    }
+
+    func refreshWhenOpened() {
+        if automatic, lastCheck.map({ Date().timeIntervalSince($0) < 60 }) != true { checkNow() }
     }
 
     private func schedule(after seconds: TimeInterval) {
@@ -235,31 +315,34 @@ enum PrivateUpdate {
         guard let idle, supported, !busy else { return }
         timer?.invalidate()
         busy = true
-        status = "Checking for updates…"
+        lastCheck = Date()
+        status = "Checking GitHub for the latest release…"
         let app = self.app, current = Self.version
         Task {
             var next: TimeInterval = 24 * 3600
             defer { busy = false; schedule(after: next) }
             do {
-                let found = try await Task.detached(priority: .utility) {
-                    try PrivateUpdate.latest(app: app, version: current)
-                }.value
-                guard let release = found else { status = "ChatGPT Cost Lens is up to date."; return }
-                let available = "Version \(release.version) is available."
-                status = available + " It will install when ChatGPT Cost Lens windows close."
+                let release = try await SignedUpdate.latest(app: app)
+                status = try release.status(installed: current, automatic: automatic)
+                guard try release.isNewer(than: current), automatic else { return }
                 while automatic && !idle() { try await Task.sleep(for: .seconds(10)) }
-                guard automatic else { status = available; return }
+                guard automatic else {
+                    status = try release.status(installed: current, automatic: false)
+                    return
+                }
                 status = "Preparing version \(release.version)…"
-                let staged = try await Task.detached(priority: .utility) {
-                    try PrivateUpdate.stage(release, app: app, current: current)
-                }.value
+                let staged = try await SignedUpdate.stage(release, app: app, current: current)
                 var preserve = false
                 defer { if !preserve { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) } }
-                guard automatic, idle() else { status = available; next = 300; return }
+                guard automatic, idle() else {
+                    status = try release.status(installed: current, automatic: automatic)
+                    next = 300
+                    return
+                }
                 var ready = false
                 do {
-                    try await PrivateUpdate.replace(app, with: staged) {
-                        ready = try await PrivateUpdate.relaunch(app)
+                    try await SignedUpdate.replace(app, with: staged) {
+                        ready = try await SignedUpdate.relaunch(app)
                     }
                 } catch UpdateError.rollback {
                     preserve = true
@@ -268,8 +351,11 @@ enum PrivateUpdate {
                 preserve = true
                 if ready { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
                 NSApp.terminate(nil)
-            } catch UpdateError.access {
-                status = "Check your connection and GitHub CLI access to ChatGPT Cost Lens."
+            } catch UpdateError.rateLimited {
+                status = "GitHub’s update limit was reached. Try again later or open Releases."
+                next = 3600
+            } catch UpdateError.access, is URLError {
+                status = "Couldn’t reach GitHub. Try again or open Releases."
                 next = 3600
             } catch UpdateError.rollback {
                 status = "Restart failed. Reinstall ChatGPT Cost Lens from GitHub."

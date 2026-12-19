@@ -24,7 +24,7 @@ Add the lines that apply. Choose one sync method and replace device and profile 
 
 ## Instructions for the agent
 
-Work only on approved Macs you can already reach. Keep credentials, invoices, session files, pairing codes and screenshots out of chat and reports. Never bypass macOS protections. Leave any GitHub sign-in to the owner. A 404 can mean a private release requires an account with access. Retry the [release page](https://github.com/shimoverse/codex-cost-lens/releases/latest) with the authorized account.
+Work only on approved Macs you can already reach. Keep credentials, invoices, session files, pairing codes and screenshots out of chat and reports. Never bypass macOS protections. Use the [public release page](https://github.com/shimoverse/codex-cost-lens/releases/latest) without signing in. If the installer is missing, stop and report the issue.
 
 ### Install on each Mac
 

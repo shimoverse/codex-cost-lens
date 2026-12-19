@@ -4,7 +4,7 @@
 
 ## Before you start
 
-Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and macOS 26 or newer. The download is signed and notarized. Once you have the installer, you can run ChatGPT Cost Lens without Homebrew or an API key. [Automatic updates](#update-or-uninstall) have separate requirements.
+Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and macOS 26 or newer. The download is signed and notarized. You can install, run and [update ChatGPT Cost Lens](#update-or-uninstall) without Homebrew, a GitHub account or an API key.
 
 | If you want… | You’ll need… |
 | --- | --- |
@@ -121,11 +121,11 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 ## Update or uninstall
 
-**Automatic updates** are on by default starting in version 0.12.0. Click the version number under **Local scan** to check now, see the result or switch off automatic updates. The app checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
+**Automatic updates** are on by default. Click the version below **Local scan** to see what’s installed and check the latest published release on GitHub. Builds still being tested won’t appear as updates. To install an available update, close the menu and dashboard and leave the app running. Once sync is idle, the app verifies the download, developer signature and Apple notarization, then restarts.
 
-In versions 0.12.0 through 0.15.0, each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to the release. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
+Starting with v0.15.1, the signed app checks GitHub directly shortly after launch, daily and when you open update settings. No GitHub account is needed. Turn off **Automatic updates** to check only when you click **Check for Updates** and install updates manually. Each Mac needs its own copy in a writable Applications folder. The Hermes plug-in updates separately.
 
-**Manual update** is available for older versions or Macs without GitHub CLI access. Download the latest [release](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit ChatGPT Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
+**Manual update** — Versions 0.12.0 through 0.15.0 used a signed-in GitHub CLI for updates. If you’re on an older version without that setup, [download the latest installer](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit ChatGPT Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 
 **Uninstall** — If used, [stop OpenClaw tracking](openclaw.md#turn-it-off) and [disable the Hermes plug-in](../hermes/README.md#privacy-and-removal). Allow a successful sync before [disconnecting this Mac](sync.md#disconnect-a-mac). With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose the power icon, then move ChatGPT Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
 
