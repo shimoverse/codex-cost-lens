@@ -9,7 +9,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/daily-dark.png">
-    <img src="docs/daily-costs.png" width="900" alt="Daily costs for a sample billing cycle. The dashboard shows an estimated $42.60 for 9.13 million tokens, with recorded usage and estimated history shown separately.">
+    <img src="docs/daily-costs.png" width="900" alt="Daily costs for a sample billing cycle. The dashboard shows an estimated $42.60, local messages and 9.13 million tokens.">
   </picture>
 </p>
 
@@ -20,7 +20,7 @@
 | Feature | What you can do |
 | --- | --- |
 | [Menu bar](docs/setup.md#4-check-the-menu-bar) | Check your weekly balance, next reset, saved resets and earliest expiry when available. |
-| [Daily costs](docs/coverage.md#daily-costs) | Hover over a bar for dollars, tokens and priced requests. Click to keep a day selected or use the arrows to move through dates. |
+| [Daily costs](docs/coverage.md#daily-costs) | See the daily estimate, [cost by model](docs/daily-models.png) or [prompts and replies on this Mac](docs/daily-messages.png). Click a bar to keep that day selected. |
 | [Projects and chats](#projects-and-chats) | Rank local projects by cost, search chats, open a conversation in ChatGPT or Codex, or reveal a folder in Finder. |
 | [Models and pricing](#compare-costs) | Compare your monthly fee with API rates. Inspect input, cache and output costs by model or see averages by reasoning effort. |
 | [Compare API costs](docs/coverage.md#compare-api-costs) | Compare Standard and Fast pricing, add search, voice or image costs, or estimate the text in a ChatGPT export. |
@@ -48,9 +48,9 @@ If the download returns 404, sign in to GitHub with an account that has access t
 
 Choose **Today** or **Last 30 days** anytime. Saving a plan adds **This cycle** and three past cycles. Changing dates leaves the weekly percentage unchanged. Close the dashboard to keep the menu running. The power icon quits ChatGPT Cost Lens.
 
-**Already using Cost Lens?** Version 0.14.2 renames the app to **ChatGPT Cost Lens**. Your plan, paired Macs and saved data stay in place.
+**Already using Cost Lens?** Since version 0.14.2, Finder shows **ChatGPT Cost Lens**. Your plan, paired Macs and saved data stay in place.
 
-**Updates** — Click the version under **Local scan** to check for updates. Automatic updates in v0.14.2 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
+**Updates** — Click the version under **Local scan** to check for updates. Automatic updates in v0.15.0 require a signed-in GitHub CLI on each Mac with access to the release. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
 
 ## Projects and chats
 
@@ -65,7 +65,7 @@ Choose **All chats** or a project in the sidebar. [Search by title, project or d
 
 Click a linked chat to open it in the installed ChatGPT or Codex Mac app. **Open folder** opens the local project in Finder. Agent work is included in the parent chat. Names, paths and titles stay on this Mac.
 
-**Why is the total higher than All chats?** In the [sample breakdown](docs/projects.png), local chats account for $30.73 of the $42.60 estimate. **Including other activity** shows the rest, including Hermes, requests without a matching local chat and estimated account history. [How chats are grouped](docs/coverage.md#projects-and-chats)
+**Why is the total higher than All chats?** In the [sample breakdown](docs/projects.png), local chats account for $30.73 of the $42.60 estimate. Expand **Including other activity** to see the rest, including Hermes, requests without a matching local chat and estimated account history. [How chats are grouped](docs/coverage.md#projects-and-chats)
 
 ## Hermes & OpenClaw
 
@@ -85,12 +85,12 @@ Choose **Hermes on this Mac** in the dashboard. The plug-in is specific to Herme
 
 ## Compare costs
 
-Open **Models and pricing** to see how much of the total comes from recorded work. **≈** means the estimate also includes [account history](docs/methodology.md#account-history) for past days. In the example below, $35.71 comes from recorded requests and about $6.89 from additional account tokens.
+Open **Models and pricing** to see which models contributed most. Expand a model for its token costs. **Other usage** covers [account history](docs/methodology.md#account-history) without a model name. The **≈** symbol marks estimates that include this amount.
 
-<p align="center"><img src="docs/pricing.png" width="830" alt="Two models priced by input, cache reads and output, with a separate account history estimate and monthly plan fee."></p>
+<p align="center"><img src="docs/pricing.png" width="830" alt="Two models ranked by cost with their shares of the estimate, other usage and the monthly plan fee."></p>
 
-- [By effort](docs/effort.png) shows averages per request and the reasoning cost already included in output. A single prompt can produce several requests.
-- [Recorded work](docs/comparison.png) compares the same requests at Standard and Fast rates. Adjust extras without changing your tracked total.
+- Under [By effort](docs/effort.png), expand a level for its average cost per request and any reported reasoning cost. A single prompt can produce several requests.
+- [Model requests](docs/comparison.png) compares the same requests at Standard and Fast rates. Adjust extras without changing your tracked total.
 - [Chat text](docs/chat-text.png) estimates visible prompts and replies from an export you select on this Mac. [How to use a ChatGPT export](docs/coverage.md#estimate-chats-from-your-phone-or-browser)
 - [Weekly price checks](https://github.com/shimoverse/codex-cost-lens/actions/workflows/prices.yml) compare bundled rates with OpenAI’s published prices. The app uses the rates shipped with your version.
 

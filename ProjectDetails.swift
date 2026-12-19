@@ -119,6 +119,7 @@ struct ProjectDetails: View {
     let destinations: Destinations
     @State var selection: MenuPeriod?
     @State var page: DashboardPage = .daily
+    @State var dailyMetric: DailyMetric = .cost
     @StateObject var comparison = ComparisonSession()
     @State var byEffort = false
     @State var projectID: String?
@@ -165,7 +166,7 @@ struct ProjectDetails: View {
                 }
                 Spacer(minLength: 0)
                 price(total).font(.callout.weight(.medium))
-            }.padding(.horizontal, 10).frame(height: 50)
+            }.padding(.horizontal, 10).frame(height: item == nil ? 50 : 46)
                 .background(selected ? accent.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 9))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).help(title)
@@ -210,19 +211,18 @@ struct ProjectDetails: View {
                     }
             }
             if selection != nil && archive.work.chats.count > work.chats.count {
+                let archiveSummary = count(archive.work.projects.count, "project") + " · " + count(archive.work.chats.count, "chat")
                 Button {
                     selection = nil
                     page = .chats
                     query = ""
                     projectID = nil
                 } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Label("Show all available", systemImage: "clock.arrow.circlepath")
-                            .fontWeight(.medium).foregroundStyle(accent)
-                        Text(count(archive.work.projects.count, "project") + " · " + count(archive.work.chats.count, "chat"))
-                            .font(.callout).foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    Label("Show all available", systemImage: "clock.arrow.circlepath")
+                        .fontWeight(.medium).foregroundStyle(accent)
+                        .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading).contentShape(Rectangle())
                 }.buttonStyle(.plain).padding(.horizontal, 10)
+                    .help(archiveSummary).accessibilityValue(archiveSummary)
             }
         }
     }
@@ -332,31 +332,33 @@ struct ProjectDetails: View {
 
     @ViewBuilder private func chatRow(_ chat: WorkChat) -> some View {
         let opens = destinations.canOpenChat(chat.threadID)
-        let source = opens ? "Open in " + destinations.appName : "This Mac · No link"
+        let source = opens ? "Open in " + destinations.appName : "No link"
         let agents = chat.agentCount == 0 ? "" : " · " + count(chat.agentCount, "agent")
         let details = (project == nil ? chat.projectName + " · " : "") + chat.dateLabel + " · " + count(chat.requests, "request") + agents
         let row = HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(chat.name).font(.body.weight(.medium)).lineLimit(1).truncationMode(.tail)
                 Text(details).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                    .help("Requests from linked agents are included in the parent chat.")
             }
             Spacer(minLength: 0)
-            HStack(spacing: 4) {
-                Text(source)
-                if opens { Image(systemName: "arrow.up.right").font(.caption) }
-            }.font(.callout).foregroundStyle(opens ? accent : .secondary).fixedSize()
+            if opens {
+                Image(systemName: "arrow.up.right.square").foregroundStyle(accent)
+                    .accessibilityHidden(true)
+            } else {
+                Text(source).font(.callout).foregroundStyle(.secondary).fixedSize()
+            }
             price(chat.total).fontWeight(.medium).frame(minWidth: 72, alignment: .trailing)
-        }.padding(.vertical, 12).contentShape(Rectangle())
+        }.padding(.vertical, 11).contentShape(Rectangle())
+        let help = chat.name + " · " + source + (chat.agentCount > 0 ? "\nIncludes requests from linked agents." : "")
         if opens {
             Button {
                 guard meter.canBrowse, !meter.checking,
                       work.chats.contains(where: { $0.id == chat.id && $0.threadID == chat.threadID }) else { return }
                 destinations.openChat(chat.threadID) { failed = !$0 }
-            } label: { row }.buttonStyle(.plain).help(chat.name + " · " + source)
+            } label: { row }.buttonStyle(.plain).help(help)
                 .accessibilityLabel([chat.name, details, usd(chat.total), source].joined(separator: ", "))
         } else {
-            row.accessibilityElement(children: .combine).help(chat.name)
+            row.accessibilityElement(children: .combine).help(help)
         }
     }
 
@@ -414,23 +416,27 @@ struct ProjectDetails: View {
 
     @ViewBuilder private var sources: some View {
         if project == nil && (period.requests > work.requests || period.history != nil) {
-            VStack(alignment: .leading, spacing: 7) {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 7) {
+                    if period.hermesRequests > 0 {
+                        other("Hermes", "Request totals only", cost: period.hermesCost)
+                    }
+                    if period.unmatchedRequests > 0 {
+                        let synced = meter.linked != nil || (meter.cloud.matched && meter.cloud.combined != nil && !meter.cloud.paused && meter.cloud.signedIn)
+                        other(synced ? "Synced usage" : "Other requests", "No matching chat on this Mac", cost: period.unmatchedCost)
+                    }
+                    if let history = period.history {
+                        other("Account history", "Estimated from daily totals", cost: history.cost, estimated: true)
+                    }
+                }.padding(.top, 5)
+            } label: {
                 HStack {
                     Text("Including other activity").fontWeight(.semibold)
                     Spacer()
                     Text(period.estimateLabel).fontWeight(.semibold).monospacedDigit().help(period.estimateDescription)
                 }
-                if period.hermesRequests > 0 {
-                    other("Hermes", "Request totals only", cost: period.hermesCost)
-                }
-                if period.unmatchedRequests > 0 {
-                    let synced = meter.linked != nil || (meter.cloud.matched && meter.cloud.combined != nil && !meter.cloud.paused && meter.cloud.signedIn)
-                    other(synced ? "Synced usage" : "Other requests", "No matching chat on this Mac", cost: period.unmatchedCost)
-                }
-                if let history = period.history {
-                    other("Account history", "Estimated from daily totals", cost: history.cost, estimated: true)
-                }
-            }.padding(.horizontal, 16).padding(.vertical, 12)
+            }.disclosureGroupStyle(DashboardDisclosureStyle())
+                .padding(.horizontal, 16).padding(.vertical, 12)
                 .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 24).padding(.vertical, 16)
         }
@@ -448,7 +454,7 @@ struct ProjectDetails: View {
         switch page {
         case .daily:
             heading("Daily costs")
-            DailyCostsView(period: period) { selection = .rolling }
+            DailyCostsView(period: period, metric: $dailyMetric) { selection = .rolling }
                 .id(ComparisonScope(period: period, account: meter.account?.syncID))
         case .tool(let tool):
             heading(tool.title)

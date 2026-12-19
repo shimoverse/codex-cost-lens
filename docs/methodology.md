@@ -8,9 +8,9 @@ ChatGPT Cost Lens prices recorded requests at Fast when confirmed and Standard o
 
 ## Check your own estimate
 
-Choose a period and choose **Open dashboard → Models and pricing** for the split between recorded requests and any estimate from account history. **By model** groups recorded requests by model and context tier. Each card shows token counts, rates per million tokens and costs. **Active days** counts dates with at least one priced request. Hover over a value for more precision. Screenshots use sample data.
+Open **Models and pricing** to compare each model’s share of the total. Expand a model for token counts, prices and costs by speed and context tier. **Other usage** covers account tokens without model details. **Pricing details** shows the priced request total, active days and rate assumptions. Hover over amounts for more precision. Screenshots use sample data.
 
-<p align="center"><img src="pricing.png" width="760" alt="Sample receipt showing active days, request count and prices for regular input, cache reads and output"></p>
+<p align="center"><img src="pricing.png" width="760" alt="Sample costs by model, request count and percentage of the total"></p>
 
 ## Account history
 
@@ -19,7 +19,7 @@ With weekly checks on, ChatGPT Cost Lens compares OpenAI’s daily token totals 
 1. **Find your recent rate.** ChatGPT Cost Lens looks at the last 30 completed days in your billing time zone. It uses supported requests for the same ChatGPT account and workspace on dates with a positive account token total. It needs at least 100 requests and 1M tokens across at least three such dates. Hermes requests are excluded from this rate. If the sample is too small, only recorded costs appear.
 2. **Calculate cost per million tokens.** Divide the total cost of those requests by their total input plus output tokens, then multiply by 1M. Input already includes cached tokens. Output already includes reasoning.
 3. **Find additional tokens.** Match the daily report against recorded input and output tokens, including Hermes, on the same date first. To allow for different midnight boundaries, ChatGPT Cost Lens can adjust matches across neighboring dates. Each recorded token counts once.
-4. **Estimate the remaining cost.** Multiply the remaining positive token count in the selected period by your rate per million and divide by 1M. Add this amount to the recorded cost. Request counts, model and effort breakdowns, and **Compare API costs → Recorded work** still use recorded requests only.
+4. **Estimate the remaining cost.** Multiply the remaining positive token count in the selected period by your rate per million and divide by 1M. Add this amount to the recorded cost. Request counts, model and effort breakdowns, and **Compare API costs → Model requests** still use recorded requests only.
 
 For example, if 200 supported requests over five qualifying days cost $12 for 4M tokens, your rate is $3 per million. If an earlier day has 2M reported tokens and 500K are already accounted for, the remaining 1.5M add about **$4.50**. If another Mac contributes more records, ChatGPT Cost Lens recalculates the remaining portion.
 
@@ -36,9 +36,9 @@ The [optional OpenClaw estimate](openclaw.md) appears in **Hermes & OpenClaw**. 
 
 ## What does higher effort cost?
 
-Choose **By effort** to see how recorded costs break down. For each level, ChatGPT Cost Lens adds up the full prices of its requests and divides by the request count to show an average. Both views use the same recorded requests.
+Choose **By effort** and expand any level to inspect its costs. For each level, ChatGPT Cost Lens adds up the full prices of its requests and divides by the request count to show an average. Both views use the same recorded requests.
 
-<p align="center"><img src="effort.png" width="368" alt="Sample effort groups with full cost, request count, average and included reasoning cost"></p>
+<p align="center"><img src="effort.png" width="368" alt="Sample effort groups with full cost, request count and share of the estimate"></p>
 
 [OpenAI bills reasoning tokens at the output rate](https://developers.openai.com/api/docs/guides/reasoning). The [GPT-6.3 Astra model page](https://developers.openai.com/api/docs/models/gpt-6.3-astra) lists effort settings and token rates. Higher effort can change the number of tokens or requests used. ChatGPT Cost Lens prices those changes directly. It never adds a second fee for the effort label.
 

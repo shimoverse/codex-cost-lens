@@ -7,6 +7,9 @@ extension SyncBatch {
         var result = try combined(batches, now: Date(), weekly: local.weekly,
                                   localOpenClaw: (device, local.openClaw))
         result.chatLabels = result.matchingLocalChats(from: local, scope: scope)
+        // These annotations never enter SyncBatch. Both sync modes show only
+        // this Mac's prompts and answers for the verified account and workspace.
+        result.messages = local.messages.filter { $0.owner == scope && $0.date <= local.date }
         return result
     }
 }

@@ -187,6 +187,63 @@ private struct RateLimits: Decodable {
         return nil
     }
 }
+// Local only. The message body, attachments and identifiers never enter a snapshot.
+struct MessageEvent: Equatable {
+    enum Kind: Int { case prompt, reply }
+    let date: Date, kind: Kind
+    var owner: String?
+}
+
+// Only hashed identifiers are cached. A turn key is scoped to the workspace
+// and direction so repeated item IDs in different turns remain independent.
+private struct MessageKey: Hashable {
+    let turn: String?
+    let identity: String
+    let completedItem: Bool
+}
+
+// Codex persists a legacy message event or a completed item. Do not count
+// response_item copies, progress updates, tool results or model requests.
+private struct MessageHeader {
+    let kind: MessageEvent.Kind
+    let id, turn: String?
+    let completedItem: Bool
+    private enum Key: CodingKey { case item, type, id, turn_id, phase, client_id, message, content }
+
+    init?(_ type: String?, from decoder: Decoder) throws {
+        guard type == "user_message" || type == "agent_message" || type == "item_completed" else { return nil }
+        let fields = try decoder.container(keyedBy: Key.self)
+        turn = try fields.decodeIfPresent(String.self, forKey: .turn_id)
+        completedItem = type == "item_completed"
+        if completedItem {
+            let item = try fields.nestedContainer(keyedBy: Key.self, forKey: .item)
+            var content = try item.nestedUnkeyedContainer(forKey: .content)
+            _ = try content.nestedContainer(keyedBy: Key.self)
+            switch try item.decode(String.self, forKey: .type) {
+            case "UserMessage": kind = .prompt
+            case "AgentMessage" where try item.decode(String.self, forKey: .phase) == "final_answer": kind = .reply
+            default: return nil
+            }
+            id = try item.decodeIfPresent(String.self, forKey: .id)
+        } else {
+            // Reject non-string JSON values without decoding the prompt or reply.
+            guard try !fields.decodeNil(forKey: .message),
+                  (try? fields.decode(Bool.self, forKey: .message)) == nil,
+                  (try? fields.decode(Double.self, forKey: .message)) == nil,
+                  (try? fields.nestedUnkeyedContainer(forKey: .message)) == nil,
+                  (try? fields.nestedContainer(keyedBy: Key.self, forKey: .message)) == nil else { return nil }
+            if type == "user_message" {
+                kind = .prompt
+            } else {
+                guard try fields.decode(String.self, forKey: .phase) == "final_answer" else { return nil }
+                kind = .reply
+            }
+            id = try fields.decodeIfPresent(String.self, forKey: .client_id)
+        }
+        if let id, id.isEmpty || id.utf8.count > 512 || id.contains("\0") { return nil }
+    }
+}
+
 private struct Record: Decodable {
     let timestamp:String, type:String, payload: Payload
     struct Payload: Decodable {
@@ -194,11 +251,13 @@ private struct Record: Decodable {
         let effort: ReasoningEffort?
         let speed: ServedSpeed
         let routed: Bool
+        let message: MessageHeader?
         enum CodingKeys:String,CodingKey { case model,type,info,rate_limits,effort,reasoning_effort,model_provider,provider }
         init(from decoder:Decoder) throws {
             let fields=try decoder.container(keyedBy:CodingKeys.self)
             model=try fields.decodeIfPresent(String.self,forKey:.model)
             type=try fields.decodeIfPresent(String.self,forKey:.type)
+            message = try? MessageHeader(type, from: decoder)
             func openRouter(_ key: CodingKeys) -> Bool {
                 guard let value = try? fields.decode(String.self, forKey: key) else { return false }
                 return value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "openrouter"
@@ -242,9 +301,10 @@ private struct Metadata: Decodable {
         // Older rollouts omit this flag. An explicit false, null or malformed
         // flag must never fall back to the legacy path.
         let eligible: Bool
+        let userFacing: Bool
         enum Keys: String, CodingKey {
             case creator_user_id, creator_account_id, model_provider, id, session_id, turn_id, account_scoped
-            case cwd, source, subagent, thread_spawn, thread_source, parent_thread_id, forked_from_id
+            case cwd, source, subagent, `internal`, thread_spawn, thread_source, parent_thread_id, forked_from_id
         }
         init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
@@ -258,16 +318,20 @@ private struct Metadata: Decodable {
             // Broken optional display metadata must never invalidate a price or owner.
             cwd = try? fields.decode(String.self, forKey: .cwd)
             fork = try? fields.decode(String.self, forKey: .forked_from_id)
-            let spawn = try? fields.nestedContainer(keyedBy: Keys.self, forKey: .source)
-                .nestedContainer(keyedBy: Keys.self, forKey: .subagent)
+            let source = try? fields.nestedContainer(keyedBy: Keys.self, forKey: .source)
+            let spawn = try? source?.nestedContainer(keyedBy: Keys.self, forKey: .subagent)
                 .nestedContainer(keyedBy: Keys.self, forKey: .thread_spawn)
             let spawnedBy = try? spawn?.decode(String.self, forKey: .parent_thread_id)
             let relation = try? fields.decode(String.self, forKey: .parent_thread_id)
-            let agent = (try? fields.decode(String.self, forKey: .thread_source)) == "subagent"
+            let thread = try? fields.decode(String.self, forKey: .thread_source)
+            let noThread = !fields.contains(.thread_source) || (try? fields.decodeNil(forKey: .thread_source)) == true
+            userFacing = (noThread || thread == "user") &&
+                source?.contains(.subagent) != true && source?.contains(.internal) != true &&
+                (try? fields.decode(String.self, forKey: .source)) != "subagent"
             if let spawnedBy {
                 parent = relation == nil || relation == spawnedBy ? spawnedBy : nil
             } else {
-                parent = agent ? relation : nil
+                parent = thread == "subagent" ? relation : nil
             }
         }
     }
@@ -354,6 +418,10 @@ private final class Reader {
     var events=[Event](), model="unknown", previous:Counts?, issue=false
     var chats = ChatLog()
     var tools = [ToolEvent]()
+    var messages = [MessageKey: MessageEvent]()
+    private var agentFile: Bool?
+    private var allowMessages = false
+    private var promptDates = [Date: Int]()
     var latest:WeeklyUsage?
     var owner: String?
     var session = "", turn = ""
@@ -363,6 +431,31 @@ private final class Reader {
     private enum Occurrence { case skipped, recorded(Int) }
     private var seen = [Counter: Occurrence]()
     init(_ cutoff:Date) {floor=cutoff; frac.formatOptions=[.withInternetDateTime,.withFractionalSeconds]}
+    private func record(_ message: MessageHeader, timestamp: String) {
+        guard allowMessages, model != "codex-auto-review",
+              let date = frac.date(from: timestamp) ?? plain.date(from: timestamp), date >= floor else { return }
+        let origin = message.turn ?? turn
+        guard origin.utf8.count <= 512, !origin.contains("\0") else { return }
+        let key: String
+        if let id = message.id {
+            key = "item\0\(id)"
+        } else if !origin.isEmpty {
+            // Forks can rewrite timestamps. Keep each prompt's position within
+            // its original turn, including follow-up instructions mid-turn.
+            if message.kind == .prompt, promptDates[date] == nil { promptDates[date] = promptDates.count }
+            key = "turn\0\(origin)\0\(message.kind == .prompt ? promptDates[date] ?? 0 : 0)"
+        } else {
+            guard !session.isEmpty else { return }
+            key = "session\0\(session)\0\(timestamp)"
+        }
+        let group = "\(owner ?? "")\0\(message.kind.rawValue)\0"
+        let identity = MessageKey(turn: origin.isEmpty ? nil : digest(group + origin),
+                                  identity: digest(group + key), completedItem: message.completedItem)
+        if date < (messages[identity]?.date ?? .distantFuture) {
+            messages[identity] = MessageEvent(date: date, kind: message.kind, owner: owner)
+        }
+    }
+
     func parse(_ bytes:UnsafePointer<UInt8>,_ n:Int) {
         let data=Data(bytesNoCopy:UnsafeMutableRawPointer(mutating:bytes), count:n, deallocator:.none)
         guard let r=try? json.decode(Record.self, from:data) else {
@@ -370,6 +463,7 @@ private final class Reader {
                 chats.start(id: nil, owner: nil, cwd: nil, parent: nil, fork: nil)
                 if let id = record.id { chats.blockTitle(id) }
                 owner = nil
+                allowMessages = false
                 session = ""
                 turn = ""
                 model = "unknown"
@@ -390,6 +484,12 @@ private final class Reader {
             model = "unknown"
             let source = try? json.decode(Metadata.self, from:data).payload
             session = source?.id ?? source?.session_id ?? ""
+            // A spawned agent can replay a parent's header before its own
+            // instructions. Reject the whole agent file, even after replay.
+            if agentFile == nil { agentFile = source?.userFacing == false }
+            allowMessages = agentFile == false && source?.userFacing == true &&
+                source?.model_provider == "openai" && source?.eligible == true
+            promptDates.removeAll()
             if source?.model_provider == "openai", source?.eligible == true {
                 owner = syncScope(source?.creator_user_id, source?.creator_account_id)
             } else { owner = nil }
@@ -414,11 +514,17 @@ private final class Reader {
             model=r.payload.model ?? "unknown"
             effort = r.payload.effort ?? .unreported
             let context = try? json.decode(Metadata.self, from:data).payload
+            if turn != context?.turn_id { promptDates.removeAll() }
             turn = context?.turn_id ?? ""
             chats.context(context?.cwd)
             return
         }
-        guard r.type=="event_msg",r.payload.type=="token_count" else{return}
+        guard r.type == "event_msg" else { return }
+        if let message = r.payload.message {
+            record(message, timestamp: r.timestamp)
+            return
+        }
+        guard r.payload.type == "token_count" else { return }
         guard let date=frac.date(from:r.timestamp) ?? plain.date(from:r.timestamp) else {issue=true;return}
         if let reading=r.payload.limits?.weekly(at:date),reading.valid(at:Date()),
            reading.recorded >= (latest?.recorded ?? .distantPast) { latest=reading }
@@ -470,6 +576,8 @@ struct DailyCost: Identifiable {
     let date: Date
     var id: Date { date }
     var requests = 0
+    var prompts = 0, replies = 0
+    var models = [String: Double]()
     var recordedCost = 0.0, estimatedCost = 0.0
     var recordedTokens: Int64 = 0, estimatedTokens: Int64 = 0
     var total: Double { recordedCost + estimatedCost }
@@ -479,6 +587,7 @@ struct DailyCost: Identifiable {
     mutating func add(_ bill: TokenBill, tokens: Int64) {
         requests += 1
         recordedCost += bill.total
+        models[bill.model, default: 0] += bill.total
         // Even valid individual counts from a malformed log can overflow a day.
         recordedTokens += min(Int64.max - recordedTokens, tokens)
     }
@@ -496,6 +605,10 @@ struct Period: Identifiable {
     var models = [String: Double]()
     private(set) var recordedDays = [Date: DailyCost]()
     var active: Dictionary<Date, DailyCost>.Keys { recordedDays.keys }
+    // A prompt may arrive before its first priced request, even on another day.
+    var messageDays = [Date: (prompts: Int, replies: Int)]()
+    var prompts: Int { messageDays.values.reduce(0) { $0 + $1.prompts } }
+    var replies: Int { messageDays.values.reduce(0) { $0 + $1.replies } }
     var work = WorkBreakdown()
     var hermesRequests = 0, hermesCost = 0.0
     var unmatchedRequests: Int { requests - work.requests - hermesRequests }
@@ -513,6 +626,10 @@ struct Period: Identifiable {
         var day = calendar.startOfDay(for: from)
         while day < to {
             var point = recordedDays[day] ?? DailyCost(date: day)
+            if let messages = messageDays[day] {
+                point.prompts = messages.prompts
+                point.replies = messages.replies
+            }
             if let history, let tokens = history.tokensByDay[day] {
                 point.estimatedTokens = tokens
                 point.estimatedCost = history.cost(for: tokens)
@@ -556,6 +673,7 @@ struct Snapshot {
     var chatLabels = [Event: ChatLabel]()
     // Session totals can overlap Codex. Never turn them into priced requests.
     var openClaw: [OpenClawDay] = []
+    var messages = [MessageEvent]()
 
     // Mac-only mode has no account identity. Online, never surface another
     // signed-in person's attributed requests while verifying a switch.
@@ -564,6 +682,7 @@ struct Snapshot {
         var view = self
         view.events.removeAll { !$0.hermes && ($0.owner == nil || $0.owner != scope) }
         view.tools.removeAll { $0.owner == nil || $0.owner != scope }
+        view.messages.removeAll { $0.owner == nil || $0.owner != scope }
         if scope == nil {
             view.chatLabels.removeAll()
         } else if chatLabels.keys.contains(where: { $0.owner != scope }) {
@@ -601,6 +720,15 @@ struct Snapshot {
             for j in result.indices {result[j].add(event,calendar:cal,chat:chat)}
         }
         for j in result.indices { result[j].work.finish(calendar: cal) }
+        for message in messages where message.date <= date {
+            let day = cal.startOfDay(for: message.date)
+            for j in result.indices where message.date >= result[j].from && message.date < result[j].to {
+                switch message.kind {
+                case .prompt: result[j].messageDays[day, default: (0, 0)].prompts += 1
+                case .reply: result[j].messageDays[day, default: (0, 0)].replies += 1
+                }
+            }
+        }
         // Counts support the comparison only. Search content may already be in
         // the token bill, and a generation ID cannot establish image cost.
         for tool in tools where tool.date <= date {
@@ -620,7 +748,7 @@ final class Scanner: @unchecked Sendable {
     private let lock = NSLock()
     private struct Entry {
         let mtime:Date, size:Int, events:[Event], tools:[ToolEvent], issue:Bool, weekly:WeeklyUsage?
-        let chats: ChatLog
+        let chats: ChatLog, messages: [MessageKey: MessageEvent]
     }
     private var cache=[URL:Entry]()
     func scan(root:URL=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")) -> Snapshot {
@@ -651,6 +779,7 @@ final class Scanner: @unchecked Sendable {
         var used=[URL:Entry](), all=[Event:Event]()
         var chats = ChatCatalog()
         var tools = [String: ToolEvent]()
+        var messages = [MessageKey: MessageEvent]()
         var weekly:WeeklyUsage?
         for (fileID, f) in files {
             guard let attrs=try? f.resourceValues(forKeys:keys),let mtime=attrs.contentModificationDate,
@@ -661,13 +790,14 @@ final class Scanner: @unchecked Sendable {
                 let reader=Reader(floor)
                 reader.read(f)
                 record=Entry(mtime:mtime,size:size,events:reader.events,tools:reader.tools,issue:reader.issue,weekly:reader.latest,
-                             chats: reader.chats)
+                             chats: reader.chats, messages: reader.messages)
             }
             if let reading=record.weekly,reading.valid(at:now),
                reading.recorded>(weekly?.recorded ?? .distantPast) {weekly=reading}
             used[f]=record
             if record.issue {errors+=1}
             chats.include(record.chats, allowTitles: !duplicateFiles.contains(fileID))
+            messages.merge(record.messages) { $0.date <= $1.date ? $0 : $1 }
             for (i, event) in record.events.enumerated() {
                 let key = event.billingKey
                 chats.attribute(key, to: record.chats.requestIDs[i])
@@ -689,6 +819,14 @@ final class Scanner: @unchecked Sendable {
         }
         let actions = tools.values.sorted { $0.identity < $1.identity }
         let labels = chats.labels(root: root)
-        return Snapshot(events:ordered,issues:errors,files:files.count,date:Date(),weekly:weekly,tools:actions,chatLabels:labels)
+        // A migrated rollout can duplicate an older one in a different
+        // format. Prefer the completed items for that turn and role.
+        let itemTurns = Set(messages.keys.lazy.filter(\.completedItem).compactMap(\.turn))
+        let chatEvents = messages.compactMap { key, event -> MessageEvent? in
+            if !key.completedItem, let turn = key.turn, itemTurns.contains(turn) { return nil }
+            return event
+        }.sorted { $0.date < $1.date }
+        return Snapshot(events:ordered,issues:errors,files:files.count,date:Date(),weekly:weekly,tools:actions,
+                        chatLabels:labels,messages:chatEvents)
     }
 }

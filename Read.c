@@ -22,9 +22,14 @@ typedef struct {
 static int image_call(const unsigned char *p, size_t n) {
     return HAS(p,n,"\"image_generation_call\"") && HAS(p,n,"\"response_item\"");
 }
-static int relevant(const unsigned char *p, size_t n) {
+static int relevant(const unsigned char *p, size_t n, int include_messages) {
+    if (HAS(p,n,"\"event_msg\"")) {
+        if (HAS(p,n,"\"token_count\"")) return 1;
+        if (include_messages && (HAS(p,n,"\"user_message\"") || HAS(p,n,"\"agent_message\""))) return 1;
+        if (include_messages && HAS(p,n,"\"item_completed\"") &&
+            (HAS(p,n,"\"UserMessage\"") || HAS(p,n,"\"AgentMessage\""))) return 1;
+    }
     return HAS(p,n,"\"session_meta\"") || HAS(p,n,"\"turn_context\"") ||
-           (HAS(p,n,"\"event_msg\"") && HAS(p,n,"\"token_count\"")) ||
            (HAS(p,n,"\"web_search_call\"") && HAS(p,n,"\"response_item\"")) ||
            image_call(p,n);
 }
@@ -49,10 +54,11 @@ static void feed(Filter *f, const unsigned char *data, size_t n) {
             // JSON keys can appear in any order. Search the entire bounded
             // record instead of dropping counters after a long metadata prefix.
             if (take<count) {
-                if (relevant(f->line,f->size)) f->failed=1;
+                // A large message attachment alone does not invalidate prices.
+                if (relevant(f->line,f->size,0)) f->failed=1;
                 f->skip=1;
             }
-            if (end && !f->skip && relevant(f->line,f->size))
+            if (end && !f->skip && relevant(f->line,f->size,1))
                 f->receive(f->ctx,f->line,f->size);
         }
         if(end){f->size=0;f->limit=LIMIT;f->skip=0;count++;}

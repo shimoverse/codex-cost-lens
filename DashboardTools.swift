@@ -17,9 +17,9 @@ enum DashboardTool: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .pricing: "list.bullet.rectangle"
+        case .pricing: "cpu"
         case .comparison: "arrow.left.arrow.right"
-        case .activity: "chart.bar.xaxis"
+        case .activity: "waveform.path.ecg"
         case .integrations: "puzzlepiece.extension"
         }
     }
@@ -158,7 +158,7 @@ struct DashboardTools: View {
         VStack(alignment: .leading, spacing: 9) {
             Toggle("Track Telegram usage on this Mac", isOn: tracking)
                 .toggleStyle(.switch).controlSize(.small)
-            Text("Checks all sessions marked Telegram on the local OpenClaw gateway. Only daily totals and check information are saved from reports.")
+            Text("Checks all Telegram sessions on this gateway. Saves only daily totals and check information.")
                 .foregroundStyle(.secondary)
             if tracker.enabled {
                 HStack {
@@ -209,8 +209,9 @@ struct DashboardTools: View {
                 Link("Setup guide ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/openclaw.md")!)
                     .font(.callout)
             }
-            Text("Up to 30 days at Standard API rates for supported OpenAI models. Shown separately because the same work may already appear in Codex.")
+            Label("Separate estimate · May overlap with Codex", systemImage: "info.circle")
                 .font(.callout).foregroundStyle(.secondary)
+                .help("Up to 30 days at Standard API rates for supported OpenAI models.")
             if !meter.canBrowse {
                 Text("Check your Codex sign-in to see estimates.").foregroundStyle(.secondary)
             } else if !rows.isEmpty {
@@ -231,7 +232,7 @@ struct DashboardTools: View {
             controls
             Divider()
             HStack {
-                Text("Hermes").font(.headline)
+                Label("Hermes", systemImage: "terminal").font(.headline)
                 Spacer()
                 if period.hermesRequests > 0 {
                     Text(usd(period.hermesCost) + " included in the main estimate").monospacedDigit()

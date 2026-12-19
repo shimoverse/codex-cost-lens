@@ -361,7 +361,7 @@ struct Setup: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("When does your ChatGPT plan renew?").font(.title2.bold())
                 if meter.plan == nil {
-                    Text("Add your plan to compare the API estimate with your monthly fee. You can do this later.")
+                    Text("Compare your monthly fee with the estimated API cost.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -382,8 +382,10 @@ struct Setup: View {
                     ForEach(1...31, id: \.self) { n in Text("Day \(n)").tag(n) }
                 }.labelsHidden().frame(width: 120)
             }
-            Text("iPhone Settings → your name → Subscriptions → ChatGPT\nGoogle Play → profile → Payments & subscriptions → Subscriptions")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            DisclosureGroup("Subscribed on your phone?") {
+                Text("iPhone Settings → your name → Subscriptions → ChatGPT\nGoogle Play → profile → Payments & subscriptions → Subscriptions")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.font(.callout).disclosureGroupStyle(DashboardDisclosureStyle())
             HStack {
                 Text("Monthly fee in USD")
                 Spacer()
@@ -443,7 +445,7 @@ struct Allowance: View {
             let quota = meter.quota(at: now)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Weekly Codex allowance").font(.headline)
+                    Label("Weekly Codex allowance", systemImage: "gauge.with.dots.needle.67percent").font(.headline)
                     Spacer()
                     if let left = quota.percentage, let weekly = live?.weekly {
                         let checked = "Codex checked " + stamp(weekly.recorded) + " at " + time(weekly.recorded)
@@ -473,7 +475,7 @@ struct Allowance: View {
                     Text("Check your Codex sign-in, then refresh.").font(.callout)
                 }
                 HStack {
-                    Text("Saved resets").fontWeight(.medium)
+                    Label("Saved resets", systemImage: "arrow.counterclockwise.circle").fontWeight(.medium)
                     Spacer()
                     if let n = live?.available {
                         Text(compactCount(n) + " available").fullValue(n.formatted() + " available")
@@ -567,143 +569,239 @@ struct ActivityDetails: View {
     }
 }
 
+private let secondarySeries = Color(nsColor: NSColor(name: nil) { appearance in
+    if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+        return NSColor(srgbRed: 0.04, green: 0.62, blue: 0.53, alpha: 1)
+    }
+    return NSColor(srgbRed: 0.00, green: 0.54, blue: 0.50, alpha: 1)
+})
+
+// Model names and colors follow the same order as the stacked chart.
+func modelColor(_ rank: Int) -> Color {
+    switch rank {
+    case 0: accent
+    case 1: secondarySeries
+    case 2: Color(nsColor: .systemPurple)
+    default: Color(nsColor: .systemIndigo)
+    }
+}
+
+struct CostShareRow: View {
+    let title: String
+    let amount: Double
+    let total: Double
+    let color: Color
+    var subtitle: String? = nil
+    var approximate = false
+
+    var body: some View {
+        let share = total > 0 ? min(1, amount / total) : 0
+        let percent = share > 0 && share < 0.01 ? "<1%" : share.formatted(.percent.precision(.fractionLength(0)))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 9) {
+                Text(title).fontWeight(.medium).lineLimit(1)
+                if let subtitle {
+                    Text(subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Text(percent).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                Text(estimateUSD(amount, modeled: approximate)).font(.headline).monospacedDigit()
+                    .frame(minWidth: 68, alignment: .trailing)
+                    .fullValue((approximate ? "About " : "") + exactUSD(amount, detailed: true))
+            }
+            GeometryReader { box in
+                Capsule().fill(Color.secondary.opacity(0.12))
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(color).frame(width: box.size.width * share)
+                    }
+            }.frame(height: 6).accessibilityHidden(true)
+        }.padding(.vertical, 5).contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+    }
+}
+
+// The whole labeled row, including the value and graph, toggles its details.
+struct DashboardDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { configuration.isExpanded.toggle() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: configuration.isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(width: 12).accessibilityHidden(true)
+                    configuration.label
+                }.frame(maxWidth: .infinity, minHeight: 24, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .accessibilityValue(configuration.isExpanded ? "Expanded" : "Collapsed")
+            if configuration.isExpanded {
+                configuration.content.padding(.leading, 18)
+            }
+        }
+    }
+}
+
 struct PricingDetails: View {
     let period: Period
     let monthlyFee: Double?
     @Binding var byEffort: Bool
 
-    private func amount(_ value: Double) -> String {
-        usd(value, detailed: true)
+    private func requests(_ n: Int) -> String {
+        compactCount(n) + (n == 1 ? " request" : " requests")
     }
 
     private func line(_ title: String, _ item: TokenBill.Line) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text(amount(item.cost)).monospacedDigit().fullValue(exactUSD(item.cost, detailed: true))
-            }
-            Text(compactCount(item.tokens) + " × " + amount(item.rate) + " / 1M tokens")
-                .fullValue(item.tokens.formatted() + " tokens × " + amount(item.rate) + " per million")
-                .font(.caption).foregroundStyle(.secondary)
-        }.font(.callout)
+        HStack {
+            Text(title)
+            Spacer()
+            Text(compactCount(item.tokens) + " × " + usd(item.rate, detailed: true) + " / 1M")
+                .fullValue(item.tokens.formatted() + " tokens × " + exactUSD(item.rate, detailed: true) + " per million")
+                .foregroundStyle(.secondary)
+            Text(usd(item.cost, detailed: true)).monospacedDigit().frame(minWidth: 90, alignment: .trailing)
+        }.font(.callout).accessibilityElement(children: .combine)
     }
 
-    private func effortCard(_ level: ReasoningEffort, _ usage: EffortUsage) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func receipt(_ bill: TokenBill) -> some View {
+        let tier = (bill.speed == .fast ? "Fast" : "Standard") + (bill.long ? " · Long" : "")
+        return VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text(level.title).fontWeight(.semibold)
+                Text(tier).fontWeight(.medium)
+                Text(requests(bill.requests)).foregroundStyle(.secondary)
                 Spacer()
-                Text(amount(usage.total)).fontWeight(.medium).monospacedDigit()
-                    .fullValue(exactUSD(usage.total, detailed: true))
-            }.foregroundStyle(accent)
-            let unit = usage.requests == 1 ? " request" : " requests"
-            let average = usage.total / Double(usage.requests)
-            Text(compactCount(usage.requests) + unit + " · " + usd(average, detailed: average < 0.01) + " avg. per request")
-                .font(.callout)
-                .fullValue(usage.requests.formatted() + unit + " · " + exactUSD(average, detailed: true) + " avg. per request")
-            if usage.reported == usage.requests {
-                let suffix = usage.reasoningTokens == 1 ? " reasoning token" : " reasoning tokens"
-                Text(compactCount(usage.reasoningTokens) + suffix + " · " + amount(usage.reasoningCost) + " included")
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fullValue(usage.reasoningTokens.formatted() + suffix + " · " + exactUSD(usage.reasoningCost, detailed: true) + " included")
+                Text(usd(bill.total, detailed: true)).monospacedDigit()
             }
-        }.fixedSize(horizontal: false, vertical: true)
-            .padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+            line("Regular input", bill.input)
+            if bill.reads.tokens > 0 { line("Cache reads", bill.reads) }
+            if bill.writes.tokens > 0 { line("Cache writes · 30 min", bill.writes) }
+            line("Output incl. reasoning", bill.output)
+        }.padding(12).background(Color.secondary.opacity(0.065), in: RoundedRectangle(cornerRadius: 10))
     }
 
-    @ViewBuilder private var rows: some View {
-        if byEffort {
-            ForEach(ReasoningEffort.allCases, id: \.self) { level in
-                if let usage = period.efforts[level] { effortCard(level, usage) }
-            }
-        } else {
-            let bills = period.bills.values.sorted {
-                $0.total == $1.total ? $0.key < $1.key : $0.total > $1.total
-            }
-            ForEach(bills, id: \.key) { bill in
-                VStack(alignment: .leading, spacing: 8) {
+    private var modelRows: some View {
+        let models = period.modelsByCost
+        return ForEach(models, id: \.self) { model in
+            let bills = period.bills.values.filter { $0.model == model }.sorted { $0.key < $1.key }
+            DisclosureGroup {
+                ForEach(bills, id: \.key) { receipt($0) }
+            } label: {
+                CostShareRow(title: modelTitle(model), amount: period.models[model] ?? 0,
+                             total: period.estimateTotal, color: modelColor(models.firstIndex(of: model) ?? 0),
+                             subtitle: requests(bills.reduce(0) { $0 + $1.requests }))
+            }.help(model + " · Input, cache and output prices")
+        }
+    }
+
+    private var effortRows: some View {
+        let order = ReasoningEffort.allCases.filter { period.efforts[$0] != nil }.sorted {
+            (period.efforts[$0]?.total ?? 0) > (period.efforts[$1]?.total ?? 0)
+        }
+        return ForEach(order, id: \.self) { level in
+            if let usage = period.efforts[level] {
+                DisclosureGroup {
+                    let average = usage.total / Double(usage.requests)
                     HStack {
-                        Text(bill.key).fontWeight(.semibold)
+                        Text("Average per request")
                         Spacer()
-                        Text(amount(bill.total)).fontWeight(.medium).monospacedDigit()
-                            .fullValue(exactUSD(bill.total, detailed: true))
-                    }.foregroundStyle(accent)
-                    line("Regular input", bill.input)
-                    if bill.reads.tokens > 0 { line("Cache reads", bill.reads) }
-                    if bill.writes.tokens > 0 { line("Cache writes · 30 min", bill.writes) }
-                    line("Output incl. reasoning", bill.output)
-                }.padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+                        Text(usd(average, detailed: average < 0.01)).fullValue(exactUSD(average, detailed: true))
+                    }.font(.callout)
+                    if usage.reported == usage.requests {
+                        HStack {
+                            Text(compactCount(usage.reasoningTokens) + " reasoning tokens")
+                                .fullValue(usage.reasoningTokens.formatted() + " reasoning tokens")
+                            Spacer()
+                            Text(usd(usage.reasoningCost) + " included")
+                                .fullValue(exactUSD(usage.reasoningCost, detailed: true) + " included")
+                        }.font(.callout)
+                    }
+                } label: {
+                    CostShareRow(title: level.title, amount: usage.total, total: period.estimateTotal,
+                                 color: accent, subtitle: requests(usage.requests))
+                }
             }
         }
     }
 
-    private func historyBreakdown(_ history: HistoryEstimate) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text("Recorded requests")
-                Spacer()
-                Text(usd(period.total)).monospacedDigit().fullValue(exactUSD(period.total))
-            }
-            HStack {
-                Text("Estimated from account history")
-                Spacer()
-                Text(estimateUSD(history.cost, modeled: true)).monospacedDigit()
-                    .fullValue("About " + exactUSD(history.cost))
-            }
-            let rate = history.ratePerMillion.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US")).precision(.fractionLength(2...4)))
-            Text(compactCount(history.tokens) + " tokens × " + rate + " per 1M")
-                .fullValue(history.tokens.formatted() + " tokens at " + exactUSD(history.ratePerMillion, detailed: true) + " per million")
-                .font(.callout)
-            Text("Based on " + compactCount(history.sampleRequests) + " requests in the last 30 completed days. Earlier models and cache use may differ.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.padding(12).background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+    private func historyRow(_ history: HistoryEstimate) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("The account report includes additional tokens without model or effort details. We use your average rate from " +
+                     requests(history.sampleRequests) + " in the last 30 completed days.")
+                    .fixedSize(horizontal: false, vertical: true)
+                let rate = history.ratePerMillion.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US")).precision(.fractionLength(2...4)))
+                Text(compactCount(history.tokens) + " tokens × " + rate + " per 1M")
+                    .fullValue(history.tokens.formatted() + " tokens at " + exactUSD(history.ratePerMillion, detailed: true) + " per million")
+            }.font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            CostShareRow(title: "Other usage", amount: history.cost, total: period.estimateTotal,
+                         color: .secondary, approximate: true)
+        }
+    }
+
+    private var pricingNotes: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 9) {
+                if period.available {
+                    let active = period.dayCount > 1 ? " · " + days(period.active.count) : ""
+                    Text(usd(period.total) + " across " + requests(period.requests) + active)
+                        .fullValue(exactUSD(period.total, detailed: true) + " across " + period.requests.formatted() + " requests" + active)
+                }
+                Text(byEffort
+                     ? "Reasoning tokens are included in output. Average cost also depends on the model and task."
+                     : "Standard rates apply unless Fast is confirmed. Long rates apply above 272K input tokens per request.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 20) {
+                    Link("How it’s calculated ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/methodology.md")!)
+                    Link("OpenAI prices ↗", destination: URL(string: "https://developers.openai.com/api/docs/pricing")!)
+                }
+            }.font(.callout).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
+        } label: {
+            Label("Pricing details", systemImage: "info.circle").font(.callout.weight(.medium))
+        }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             if period.hasEstimate {
                 HStack(alignment: .firstTextBaseline) {
                     Text(period.estimateLabel).font(.system(size: 26, weight: .semibold))
-                        .fullValue(period.estimateDescription)
+                        .lineLimit(1).minimumScaleFactor(0.65).fullValue(period.estimateDescription)
                     Text("at API rates").foregroundStyle(.secondary)
                     Spacer()
                     if let monthlyFee {
-                        Text("Monthly fee " + usd(monthlyFee)).monospacedDigit().foregroundStyle(.secondary)
+                        Label("Monthly fee " + usd(monthlyFee), systemImage: "creditcard")
+                            .monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
             }
-            if let history = period.history { historyBreakdown(history) }
             if period.available {
-                let unit = period.requests == 1 ? " priced request" : " priced requests"
-                let active = period.dayCount > 1 ? " · " + days(period.active.count) : ""
-                Text(compactCount(period.requests) + unit + active)
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fullValue(period.requests.formatted() + unit + active)
                 Picker("Group costs", selection: $byEffort) {
                     Text("By model").tag(false)
                     Text("By effort").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 320)
-                let count = byEffort ? period.efforts.count : period.bills.count
-                let width: GridItem.Size = count == 1 ? .flexible() : .adaptive(minimum: 310)
-                LazyVGrid(columns: [GridItem(width, spacing: 12, alignment: .topLeading)], spacing: 12) { rows }
-                if byEffort {
-                    Text("Higher effort can use more tokens. Reasoning is included at the output rate. Averages also depend on the model and task.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("Standard rates unless Fast is confirmed. Long rates apply above 272K input tokens.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                if byEffort { effortRows } else { modelRows }
             } else {
-                Text(period.history == nil ? "No priced requests for these dates." : "Model and effort details are available for recorded requests only.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Label(period.history == nil ? "No model costs for these dates." : "Model details aren’t available for these dates.",
+                      systemImage: "cpu").foregroundStyle(.secondary)
             }
-            HStack {
-                Link("How it’s calculated ↗", destination: URL(string: "https://github.com/shimoverse/codex-cost-lens/blob/main/docs/methodology.md")!)
-                Spacer()
-                Link("OpenAI prices ↗", destination: URL(string: "https://developers.openai.com/api/docs/pricing")!)
-            }.font(.callout)
-        }
+            if let history = period.history { historyRow(history) }
+            Divider()
+            pricingNotes
+        }.disclosureGroupStyle(DashboardDisclosureStyle())
+    }
+}
+
+private struct DashboardButtonStyle: ButtonStyle {
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        configuration.label
+            .font(.body.weight(.semibold)).foregroundStyle(accent)
+            .padding(.horizontal, 13).frame(maxWidth: .infinity, minHeight: 38)
+            .background(accent.opacity(configuration.isPressed ? 0.24 : hovering ? 0.16 : 0.09), in: shape)
+            .overlay(shape.strokeBorder(accent.opacity(contrast == .increased ? 1 : hovering ? 0.48 : 0.24)))
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
     }
 }
 
@@ -788,16 +886,15 @@ struct Panel: View {
                let detail = rollingDetail(p, comparedTo: periods[MenuPeriod.current.rawValue]) {
                 Text(detail).font(.callout.weight(.medium)).foregroundStyle(accent)
             }
-            Divider()
             Button { navigation.openDashboard?(selection) } label: {
                 HStack(spacing: 9) {
-                    Label("Open dashboard", systemImage: "chart.bar.fill").fontWeight(.semibold)
+                    Label("Open dashboard", systemImage: "chart.bar.fill")
                     Spacer(minLength: 0)
-                    Text("Daily costs, projects & more").font(.callout).foregroundStyle(.secondary)
-                    Image(systemName: "arrow.up.right").font(.caption)
-                }.frame(minHeight: 28).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel("Open dashboard")
-                .accessibilityHint("Daily costs, projects, chats, pricing and account activity")
+                    Image(systemName: "arrow.right").accessibilityHidden(true)
+                }
+            }.buttonStyle(DashboardButtonStyle()).accessibilityLabel("Open dashboard")
+                .help("See daily costs, messages, projects and pricing")
+                .accessibilityHint("Shows daily costs, messages, projects and pricing for the selected dates")
         }
     }
 

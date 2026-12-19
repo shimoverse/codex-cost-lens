@@ -21,6 +21,7 @@ struct ComparisonView: View {
     let period: Period
     let mode: ProductAnalytics.Mode
     @ObservedObject var session: ComparisonSession
+    @State private var extrasExpanded = false
     @FocusState private var editing: String?
 
     private var chat: Bool { session.chat }
@@ -30,10 +31,10 @@ struct ComparisonView: View {
         usd(value, detailed: value < 1)
     }
 
-    private func price(_ title: String, _ value: Double?) -> some View {
+    private func price(_ title: String, symbol: String, _ value: Double?) -> some View {
         let detail = value.map { estimateHelp(exactUSD($0, detailed: true)) } ?? "No estimate"
         return VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.callout.weight(.medium))
+            Label(title, systemImage: symbol).font(.callout.weight(.medium))
             Text(value.map(amount) ?? "—")
                 .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(accent).monospacedDigit().lineLimit(1).minimumScaleFactor(0.64)
@@ -46,22 +47,27 @@ struct ComparisonView: View {
         let quote = (try? result.get()).flatMap { $0.standard > 0 ? $0 : nil }
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 14) {
-                price("Standard", quote?.standard)
+                price("Standard", symbol: "gauge.with.needle", quote?.standard)
                 Divider().frame(height: 37)
-                price("Fast", quote?.fast)
+                price("Fast", symbol: "bolt.fill", quote?.fast)
             }
             if case .failure(let issue) = result {
-                Text(issue.rawValue).font(.callout).foregroundStyle(.primary)
+                Label(issue.rawValue, systemImage: "exclamationmark.circle").font(.callout)
             } else if let quote {
-                let fee = amount(quote.extras)
-                Text(quote.extras > 0 ? "Both include \(fee) in extras." : "Compare the same work at each speed.")
-                    .font(.callout).foregroundStyle(.secondary)
+                let increase = quote.fastModel - quote.standardModel
+                if increase > 0 {
+                    Text("Fast costs \(amount(increase)) more.").font(.callout)
+                        .help(quote.doublesModelCost ? "Fast doubles the model cost." : exactUSD(increase, detailed: true))
+                } else if quote.standardModel == 0 {
+                    Text("Only extras are included.").font(.callout).foregroundStyle(.secondary)
+                }
             } else {
-                Text(chat ? "Enter tokens or open a ChatGPT export." : "Enter quantities below for an estimate.")
+                Text(chat ? "Enter tokens or open a ChatGPT export." : "No model costs for these dates. Add extras or try Chat text.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .background(accent.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+            .help("Comparisons don’t change your tracked estimate.")
     }
 
     private func number(_ title: String, _ binding: Binding<String>) -> some View {
@@ -93,9 +99,9 @@ struct ComparisonView: View {
         VStack(alignment: .leading, spacing: 8) {
             Picker("Price as", selection: $session.text.model) {
                 ForEach(prices.keys.filter { fastPrices[$0] != nil }.sorted().reversed(), id: \.self) {
-                    Text($0).tag($0)
+                    Text(modelTitle($0)).tag($0)
                 }
-            }
+            }.help(session.text.model + " · Visible text at short-context rates with fresh input.")
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
                 GridRow {
                     Text("Prompt tokens")
@@ -115,44 +121,31 @@ struct ComparisonView: View {
                 session.text.input = String(values.input)
                 session.text.output = String(values.output)
             }.id(attempt)
-            Text("Visible text at short-context rates with fresh input.")
-                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
-    private func recordedWork(_ quote: ComparisonQuote?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if period.available {
-                if quote?.needsRecordedTotal(period) ?? true {
-                    let exact = estimateHelp(exactUSD(period.total, detailed: true))
-                    HStack {
-                        Text("Recorded model estimate").font(.headline)
-                        Spacer()
-                        Text(amount(period.total)).fontWeight(.medium).monospacedDigit()
-                            .help(exact).accessibilityLabel(exact)
-                    }
-                }
-                let unit = period.requests == 1 ? " request" : " requests"
-                let fast = period.confirmedFast > 0 ? " · \(compactCount(period.confirmedFast)) Fast" : ""
-                Text(compactCount(period.requests) + unit + fast).font(.callout).foregroundStyle(.secondary)
-                let increase = period.fastTotal - period.standardTotal
-                if let quote, increase > 0 {
-                    Text(quote.doublesModelCost ? "Fast doubles the model cost."
-                         : "Fast costs about \(amount(increase)) more than Standard.")
-                        .font(.callout)
-                }
-            } else {
-                Text("Enter extras below or try Chat text.").foregroundStyle(.secondary)
+    private func modelRequests(_ quote: ComparisonQuote?) -> some View {
+        HStack {
+            let unit = period.requests == 1 ? " request" : " requests"
+            let fast = period.confirmedFast > 0 ? " · \(compactCount(period.confirmedFast)) Fast" : ""
+            let scope = period.history == nil ? "" : " with known models"
+            Text(compactCount(period.requests) + unit + scope + fast).foregroundStyle(.secondary)
+                .help("Only requests with model details can be compared at both speeds.")
+            Spacer()
+            if quote?.needsRecordedTotal(period) ?? true {
+                let exact = estimateHelp(exactUSD(period.total, detailed: true))
+                Text("Model estimate").foregroundStyle(.secondary)
+                Text(amount(period.total)).fontWeight(.medium).monospacedDigit()
+                    .help(exact).accessibilityLabel(exact)
             }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        }.font(.callout)
     }
 
-    private var extras: some View {
+    private var extraFields: some View {
         let searches = Binding<String>(
             get: { draft.wrappedValue.searches ?? (chat ? "" : String(period.searchCount)) },
             set: { draft.wrappedValue.searches = $0 })
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Extras").font(.headline)
             let detected = chat || period.searchCount == 0 ? "" : " · \(compactCount(period.searchCount)) detected"
             extra("Web searches", "\(usd(ComparisonRates.search)) per call" + detected, searches)
             extra("Active voice minutes", "GPT-Live-1.1 · \(usd(ComparisonRates.voiceMinute)) / min", draft.minutes)
@@ -164,14 +157,40 @@ struct ComparisonView: View {
         }
     }
 
+    private func extras(_ result: Result<ComparisonQuote, ComparisonDraft.Issue>) -> some View {
+        let invalid: Bool
+        switch result {
+        case .failure(.searches), .failure(.minutes), .failure(.image): invalid = true
+        default: invalid = false
+        }
+        return DisclosureGroup(isExpanded: $extrasExpanded) {
+            extraFields.padding(.top, 8)
+        } label: {
+            HStack {
+                Label("Extras", systemImage: "slider.horizontal.3").fontWeight(.medium)
+                Spacer()
+                if invalid {
+                    Label("Check entries", systemImage: "exclamationmark.circle").font(.callout)
+                } else if let quote = try? result.get(), quote.extras > 0 {
+                    Text("\(amount(quote.extras)) in both totals").monospacedDigit().font(.callout)
+                } else {
+                    Text("Web searches, voice and images").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }.padding(12).background(Color.secondary.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+            .onChange(of: invalid, initial: true) {
+                if invalid { extrasExpanded = true }
+            }
+    }
+
     var body: some View {
         let result = draft.wrappedValue.quote(recorded: chat ? nil : period)
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Picker("Compare costs for", selection: $session.chat) {
-                    Text("Recorded work").tag(false)
+                    Text("Model requests").tag(false)
                     Text("Chat text").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 320)
+                }.labelsHidden().pickerStyle(.segmented).fixedSize()
                     .onChange(of: chat) {
                         editing = nil
                         session.importSession = UUID()
@@ -180,21 +199,16 @@ struct ComparisonView: View {
                 Spacer()
                 Button("Reset") {
                     editing = nil
+                    extrasExpanded = false
                     session.importSession = UUID()
                     draft.wrappedValue = ComparisonDraft()
                 }.controlSize(.small).disabled(draft.wrappedValue == ComparisonDraft())
                     .accessibilityLabel("Reset this comparison")
             }
             comparison(result)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 325), spacing: 24, alignment: .topLeading)], spacing: 18) {
-                if chat { chatText }
-                else { recordedWork(try? result.get()) }
-                extras
-            }
-            Text(!chat && period.history != nil
-                 ? "Recorded requests only. Account history estimates stay separate."
-                 : "Your tracked estimate stays the same as you compare.")
-                .font(.caption).foregroundStyle(.secondary)
+            if chat { chatText }
+            else if period.available { modelRequests(try? result.get()) }
+            extras(result).disclosureGroupStyle(DashboardDisclosureStyle())
         }
     }
 }

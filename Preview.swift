@@ -149,6 +149,18 @@ import AppKit
         }
         events[1].hermes = true
         meter.snapshot = Snapshot(events: events, files: 1, date: now, chatLabels: labels)
+        // Messages are independent of request counts. Include a prompt still
+        // waiting for a reply, and dates with model activity but no local chat.
+        for (offset, count) in [1, 0, 2, 1, 3, 2, 4, 1, 0, 2, 3, 1, 2, 2, 3, 0, 1, 3, 2, 2, 1].enumerated() {
+            let day = calendar.date(byAdding: .day, value: -offset, to: now)!
+            for i in 0..<count {
+                let date = day.addingTimeInterval(-Double(i * 300 + 90))
+                meter.snapshot?.messages.append(MessageEvent(date: date, kind: .prompt, owner: "example"))
+                if offset != 3 || i != 0 {
+                    meter.snapshot?.messages.append(MessageEvent(date: date.addingTimeInterval(45), kind: .reply, owner: "example"))
+                }
+            }
+        }
         meter.rebuild(at: now)
         meter.plan = Plan(day: 22, price: 20)
         meter.online = true
@@ -176,9 +188,11 @@ import AppKit
         try render(Panel(meter: meter, navigation: PanelRouter()), "panel-dark", dark: true)
         let destinations = Destinations()
         func browser(_ selection: MenuPeriod? = .current, page: DashboardPage = .chats, project: String? = nil,
-                     query: String = "", effort: Bool = false, chat: Bool = false, small: Bool = false) -> some View {
+                     query: String = "", effort: Bool = false, chat: Bool = false, small: Bool = false,
+                     metric: DailyMetric = .cost) -> some View {
             ProjectDetails(meter: meter, destinations: destinations, selection: selection, page: page,
-                           comparison: ComparisonSession(chat: chat), byEffort: effort, projectID: project, query: query)
+                           dailyMetric: metric, comparison: ComparisonSession(chat: chat), byEffort: effort,
+                           projectID: project, query: query)
                 .frame(width: small ? 800 : 980, height: small ? 490 : 650)
         }
         let sampleCosts = [0.84, 1.75, 0.36, 1.09, 0.62]
@@ -190,6 +204,9 @@ import AppKit
         try render(browser(page: .tool(.integrations), small: true), "openclaw-small", dark: true)
         try render(browser(page: .daily), "daily-costs")
         try render(browser(page: .daily), "daily-dark", dark: true)
+        try render(browser(page: .daily, metric: .models), "daily-models")
+        try render(browser(page: .daily, metric: .messages), "daily-messages", dark: true)
+        try render(browser(page: .daily, small: true, metric: .messages), "messages-small")
         try render(browser(.today, page: .daily), "daily-today")
         try render(browser(.rolling, page: .daily, small: true), "daily-small")
         try render(browser(nil, page: .daily, small: true), "daily-archive", dark: true)
@@ -212,6 +229,18 @@ import AppKit
         try render(browser(page: .tool(.pricing)), "pricing")
         try render(browser(page: .tool(.pricing), effort: true), "effort")
         let fullSnapshot = meter.snapshot
+        for name in prices.keys.sorted().prefix(6) {
+            meter.snapshot?.events.append(Event(date: now, model: name, counts: events[0].counts,
+                                                cumulative: 198600, owner: "example"))
+        }
+        meter.rebuild(at: now)
+        try render(browser(page: .daily, small: true, metric: .models), "many-models", dark: true)
+        try render(browser(page: .tool(.pricing), small: true), "pricing-small", dark: true)
+        meter.snapshot = Snapshot(date: now, messages: fullSnapshot?.messages ?? [])
+        meter.rebuild(at: now)
+        try render(browser(page: .daily, small: true), "messages-only")
+        meter.snapshot = fullSnapshot
+        meter.rebuild(at: now)
         let cutoff = meter.periods[0].from
         meter.snapshot?.events.removeAll { $0.date < cutoff }
         meter.rebuild(at: now)

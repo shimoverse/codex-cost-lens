@@ -60,6 +60,13 @@ private func expectHistory(_ period: Period, _ tokens: Int64, days: Int = 1,
     precondition(points.reduce(0) { $0 + $1.estimatedTokens } == tokens, "History tokens", file: file, line: line)
     precondition(abs(points.reduce(0) { $0 + $1.total } - period.estimateTotal) < 1e-8,
                  "Chart total", file: file, line: line)
+    let chart = DailyChart(period, showing: .models)
+    for point in points {
+        precondition(abs(point.models.values.reduce(0, +) - point.recordedCost) < 1e-8,
+                     "Only attribute priced requests to models", file: file, line: line)
+        precondition(abs((chart.segments(for: point).last?.end ?? 0) - point.total) < 1e-8,
+                     "Model stacks must match daily totals", file: file, line: line)
+    }
     precondition(abs(period.estimateTotal - period.total - cost) < 1e-8, "Estimate", file: file, line: line)
     precondition(period.hasEstimate == (tokens > 0 || period.available), "Availability", file: file, line: line)
     if tokens == 0 {
@@ -261,6 +268,44 @@ private func testHistoryPeriods(_ f: HistoryFixture) throws {
     expectHistory(spring[4], 150_000, days: 2)
 }
 
+private func testDailyCharts(_ f: HistoryFixture) {
+    var source = Snapshot(date: f.now)
+    for model in prices.keys.sorted() {
+        let normal = f.calls(1, count: 1)[0], long = f.calls(1, count: 1, input: 300_000)[0]
+        source.events.append(Event(date: normal.date, model: model, counts: normal.counts,
+                                   cumulative: normal.cumulative))
+        source.events.append(Event(date: long.date, model: model, counts: long.counts,
+                                   cumulative: long.cumulative, speed: .fast))
+    }
+    source.messages = [MessageEvent(date: f.date(1), kind: .prompt),
+                       MessageEvent(date: f.now, kind: .reply), MessageEvent(date: f.now, kind: .prompt)]
+    var period = source.windows(1, calendar: f.calendar)[4]
+    let today = f.calendar.startOfDay(for: f.now)
+    let yesterday = f.calendar.startOfDay(for: f.date(1))
+    period.history = HistoryEstimate(tokensByDay: [yesterday: 200_000, today: 100_000],
+                                     ratePerMillion: 1, sampleRequests: 120)
+    let models = DailyChart(period, showing: .models)
+    let messages = DailyChart(period, showing: .messages)
+    let cost = DailyChart(period, showing: .cost)
+    precondition(models.metrics == [.cost, .models, .messages])
+    precondition(models.legend == period.modelsByCost.prefix(2).map(DailySeries.model) + [.other])
+    let busy = models.days[28], partial = models.days[29]
+    precondition(busy.models == period.models && busy.models.count == prices.count)
+    precondition(abs(models.segments(for: busy).last!.end - busy.total) < 1e-8)
+    precondition(cost.segments(for: busy).count == 1 && cost.segments(for: busy)[0].amount == busy.total)
+    precondition(models.segments(for: partial).map(\.id) == [.other])
+    precondition(messages.segments(for: busy).map(\.id) == [.prompts])
+    let pair = messages.segments(for: partial)
+    precondition(pair.map(\.id) == [.prompts, .replies] && pair.last?.start == 1 && pair.last?.end == 2)
+    precondition(messages.segments(for: messages.days[0]).isEmpty && messages.latest == 29)
+    source.events.removeAll()
+    let localOnly = DailyChart(source.windows(1, calendar: f.calendar)[4], showing: .cost)
+    precondition(localOnly.metrics == [.messages] && localOnly.metric == .messages)
+    source.messages.removeAll()
+    precondition(DailyChart(source.windows(1, calendar: f.calendar)[4], showing: .messages).metrics.isEmpty)
+    print("PASS • daily cost, model grouping, unassigned costs and local message charts")
+}
+
 private func testDailyCosts() throws {
     // Both DST transitions and a day that starts at 01:00. The sample is
     // recorded two to four days ago. History adds a partial and a full day.
@@ -289,6 +334,7 @@ func testHistoryEstimate() throws {
     testHistoryAllocation()
     try testHistoryReconciliation(fixture)
     try testHistoryPeriods(fixture)
+    testDailyCharts(fixture)
     try testDailyCosts()
     print("PASS • historical calibration, account isolation, reconciliation, replay and billing boundaries")
 }

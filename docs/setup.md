@@ -17,7 +17,7 @@ Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and ma
 
 ## 1. Download and open
 
-**Upgrading from Cost Lens?** In version 0.14.2, Finder shows **ChatGPT Cost Lens**. The installer still uses `Cost-Lens.dmg` and the file is still `Cost Lens.app`. Replace the existing copy to keep one installation. Your plan and Mac pairings carry over.
+**Upgrading from Cost Lens?** Since version 0.14.2, Finder shows **ChatGPT Cost Lens**. The installer still uses `Cost-Lens.dmg` and the file is still `Cost Lens.app`. Replace the existing copy to keep one installation. Your plan and Mac pairings carry over.
 
 1. [Download Cost-Lens.dmg](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg) from GitHub. If you see **404**, sign in to GitHub with an account that has access to the release. On the [release page](https://github.com/shimoverse/codex-cost-lens/releases/latest), choose **Cost-Lens.dmg** under **Assets**.
 2. In **Downloads**, double-click **Cost-Lens.dmg**. Drag **ChatGPT Cost Lens** onto **Applications** in the window.
@@ -72,13 +72,13 @@ Click the bubble to see **Weekly Codex allowance**, the next reset and available
 
 Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Choose **Open dashboard → Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
 
-**What does ≈ mean?** ChatGPT Cost Lens estimated part of the total from daily account tokens for past days. Choose **Open dashboard → Models and pricing** to see how much came from recorded requests and how much came from [account history](methodology.md#account-history). **Today** always uses recorded requests only.
+**What does ≈ mean?** ChatGPT Cost Lens estimated part of the total from daily account tokens for past days. Choose **Open dashboard → Models and pricing** and expand **Other usage** for the amount from [account history](methodology.md#account-history). **Today** always uses recorded requests only.
 
 ChatGPT Cost Lens provides best-effort estimates for informational purposes only. In version 0.10.6 or later, hover over the estimated cost to see this reminder.
 
 <p align="center"><img src="menu.png" width="368" alt="Sample menu with an API estimate, weekly reading, saved resets, refresh arrow and power icon"></p>
 
-Select **Last 30 days → Open dashboard** for the [daily cost chart](coverage.md#daily-costs). Hover over a bar to inspect that day or click to keep it selected. Choose **Account activity** in the sidebar for [daily token counts](coverage.md#account-activity) reported by OpenAI. Those totals can lag by several days.
+Select **Last 30 days → Open dashboard** for the [daily cost chart](coverage.md#daily-costs). Hover over a bar to inspect that day or click to keep it selected. Switch to **By model** for a cost breakdown or **Messages** for local prompts and final replies when available. Choose **Account activity** in the sidebar for [daily token counts](coverage.md#account-activity) reported by OpenAI. Those totals can lag by several days.
 
 For [projects and chats](coverage.md#projects-and-chats), click a folder name in the sidebar or search **All chats**. Linked rows open in ChatGPT or Codex for Mac.
 
@@ -123,7 +123,7 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 **Automatic updates** are on by default starting in version 0.12.0. Click the version number under **Local scan** to check now, see the result or switch off automatic updates. The app checks shortly after launch and then daily. When its windows are closed and sync is idle, it checks the download, developer signature and Apple notarization before replacing and quietly restarting the app.
 
-In versions 0.12.0 through 0.14.2, each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to the release. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
+In versions 0.12.0 through 0.15.0, each Mac needs the official signed app in a writable Applications folder and [GitHub CLI](https://cli.github.com/) signed in with access to the release. The app checks for `gh` in `/opt/homebrew/bin` and `/usr/local/bin`. It won’t prompt you to sign in. The Hermes plug-in updates separately.
 
 **Manual update** is available for older versions or Macs without GitHub CLI access. Download the latest [release](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit ChatGPT Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 
