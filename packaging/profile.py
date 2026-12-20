@@ -39,7 +39,12 @@ def signing_fields(profile, bundle, identity, icloud=False):
                            ("com.apple.developer.ubiquity-container-identifiers", container),
                            ("com.apple.developer.icloud-services", "CloudDocuments")):
             allowed = grants.get(key, [])
-            if not isinstance(allowed, list) or value not in allowed and "*" not in allowed:
+            # Developer ID profiles can use a scalar wildcard for services.
+            # Always require the named container and sign only CloudDocuments.
+            services = key == "com.apple.developer.icloud-services"
+            if services and allowed == "*":
+                allowed = [value]
+            if not isinstance(allowed, list) or (value not in allowed and not (services and "*" in allowed)):
                 raise ValueError(f"Missing iCloud profile grant for {key}")
             fields[key] = [value]
         environment = "com.apple.developer.icloud-container-environment"

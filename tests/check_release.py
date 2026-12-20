@@ -37,9 +37,16 @@ assert validate(icloud_profile, bundle, identity, icloud=True) == {
     **validate(profile, bundle, identity), **cloud_grants,
 }
 assert validate(icloud_profile, bundle, identity) == validate(profile, bundle, identity)
+for services in ("*", ["*"], ["CloudDocuments", "CloudKit"]):
+    grants = {**icloud_profile["Entitlements"], "com.apple.developer.icloud-services": services}
+    assert validate(dict(profile, Entitlements=grants), bundle, identity, icloud=True) == {
+        **validate(profile, bundle, identity), **cloud_grants,
+    }
 for key, invalid in [
     ("com.apple.application-identifier", "TEAM.*"),
     ("com.apple.developer.icloud-container-identifiers", ["iCloud.somewhere.else"]),
+    ("com.apple.developer.icloud-container-identifiers", ["*"]),
+    ("com.apple.developer.ubiquity-container-identifiers", "*"),
     ("com.apple.developer.ubiquity-container-identifiers", []),
     ("com.apple.developer.icloud-services", ["CloudKit"]),
     ("com.apple.developer.icloud-container-environment", ["Development"]),
