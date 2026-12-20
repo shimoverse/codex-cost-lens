@@ -1314,6 +1314,7 @@ struct MenuQuotaLabel: View {
     }
 }
 
+#if !ICLOUD_DEVICE_CHECK
 @main struct CostLens {
     @MainActor static func main() {
         let app = NSApplication.shared
@@ -1323,4 +1324,5 @@ struct MenuQuotaLabel: View {
         withExtendedLifetime(controller) { app.run() }
     }
 }
+#endif
 #endif
