@@ -30,7 +30,7 @@ If macOS says it cannot verify the app or reports damage, stop and download the 
 
 ## 2. Choose where to use ChatGPT Cost Lens
 
-If you see **iCloud sync**, your Macs can [connect automatically](sync.md#icloud-sync) using the same Apple Account and iCloud Drive. Choose **Done** to keep syncing. Choose **Turn off iCloud on this Mac** for the options below. This requires an iCloud-enabled build and is unavailable in version 0.16.3.
+If you see **iCloud sync**, your Macs can [connect automatically](sync.md#icloud-sync) using the same Apple Account and iCloud Drive. Choose **Done** to keep syncing. Choose **Turn off iCloud on this Mac** for the options below. The official download includes iCloud sync from 0.17.0. Fresh installs with iCloud Drive start weekly checks and begin sharing eligible usage once the Codex workspace is verified. Turning sync off leaves any copies already in iCloud.
 
 <p align="center"><img src="onboarding.png" width="430" alt="One Mac or several? Continue with Google, connect with a code or use this Mac only."></p>
 
@@ -71,7 +71,7 @@ Look near the top right of your screen for the C-shaped gauge beside your weekly
 
 The menu shows your allowance and estimate. **Open dashboard** opens a resizable window for daily costs, projects, prices, comparisons and optional integrations. Close that window to keep ChatGPT Cost Lens running in the menu bar. The power icon quits the app. **Back** or **Esc** leaves an unfinished plan unchanged.
 
-Click the gauge to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to open your plan’s usage page in a browser. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** shows the last completed local reading. The app scans at launch, about once a minute while awake, and whenever you open the menu or dashboard. An in-progress scan can serve both windows. The circular arrow also requests fresh account history and a Google sync if enabled.
+Click the gauge to see **Weekly Codex allowance**, the next reset and available saved resets. Choose **View in ChatGPT** to open your plan’s usage page in a browser. Hover over the percentage in the panel to see when Codex last checked the balance. **Local scan** shows the last completed local reading. The app scans at launch, about once a minute while awake, and whenever you open the menu or dashboard. An in-progress scan can serve both windows. The circular arrow also requests fresh account history and a sync if iCloud or Google is enabled.
 
 Choose **Today** or **Last 30 days** below the weekly balance. With a saved plan, **This cycle** shows your estimate so far. **Past cycles** lists the three previous periods with their estimates. Choose **Open dashboard → Models and pricing** for a cycle to compare its estimate with your saved monthly fee.
 
@@ -132,6 +132,6 @@ Starting with v0.15.1, the signed app checks GitHub directly shortly after launc
 
 **Manual update** — Versions 0.12.0 through 0.15.0 used a signed-in GitHub CLI for updates. If you’re on an older version without that setup, [download the latest installer](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit ChatGPT Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 
-**Uninstall** — If used, [stop the reset history companion](../reset-history/README.md#check-or-stop), [stop OpenClaw tracking](openclaw.md#turn-it-off) and [disable the Hermes plug-in](../hermes/README.md#privacy-and-removal). Allow a successful sync before [disconnecting this Mac](sync.md#disconnect-a-mac). With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose the power icon, then move ChatGPT Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
+**Uninstall** — If used, [stop the reset history companion](../reset-history/README.md#check-or-stop), [stop OpenClaw tracking](openclaw.md#turn-it-off) and [disable the Hermes plug-in](../hermes/README.md#privacy-and-removal). Allow a successful sync before [disconnecting this Mac](sync.md#disconnect-a-mac). With iCloud, choose **Turn off iCloud on this Mac**. With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose the power icon, then move ChatGPT Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and any iCloud or Firebase copies in place.
 
 Still stuck? [Report an issue](https://github.com/shimoverse/codex-cost-lens/issues) with the macOS and ChatGPT Cost Lens versions, the steps and the symptom. Omit invoices, account details, usage files, codes and private screenshots.

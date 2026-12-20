@@ -16,6 +16,7 @@ what works and what’s pending.
 
 Add the lines that apply. Choose one sync method and replace device and profile names with yours.
 
+- **iCloud** — Install the signed app on both Macs. Verify iCloud Drive, the same Apple Account and ChatGPT workspace, and a combined Mac count. Preserve any existing sync choices.
 - **Local network** — Also install on my Mac mini and pair it by code with this Mac as primary. Verify a fresh sync on both.
 - **Google sync** — Also install on my Mac mini. I want Google sync on both Macs and understand the switch is one-way after each Mac’s first successful sync. Leave Google sign-in to me. Verify a fresh sync on both.
 - **Hermes** — Enable ChatGPT Cost Lens tracking in the default Hermes profile on my Mac mini. It uses only this subscription. Restart Hermes when idle and include its usage in sync.
@@ -60,11 +61,15 @@ plutil -extract CFBundleShortVersionString raw "Cost Lens.app/Contents/Info.plis
 
 ### Check the menu bar
 
-On first launch choose **Use this Mac only** unless the owner requested sync. If available, leave **Share app usage** off unless requested. Preserve existing analytics preferences when updating. For local setup, select **Show weekly allowance left in the menu bar** for online checks. Choose **Use last 30 days** or **Save plan** with a confirmed renewal day and monthly USD fee.
+Fresh installs with iCloud Drive can begin syncing automatically after account verification. For a local setup, select **Turn off iCloud on this Mac** if shown, then **Use this Mac only**. Earlier copies can remain in iCloud. If available, leave **Share app usage** off unless requested. Preserve existing analytics preferences when updating. For local setup, select **Show weekly allowance left in the menu bar** for online checks. Choose **Use last 30 days** or **Save plan** with a confirmed renewal day and monthly USD fee.
 
 Click the C-shaped gauge in the menu bar and check the weekly reading. In 0.14.1 or later, check the version under **Local scan** and confirm that opening the menu starts a fresh scan. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
 
 Choose **Open dashboard** and verify that **Daily costs** opens for the selected dates. A new installation may have no priced records yet. Close the dashboard to leave the app running. The power icon quits ChatGPT Cost Lens.
+
+### Check iCloud sync
+
+On fresh 0.17.0 or later installs using iCloud Drive, open **iCloud sync** on each Mac. Check the same ChatGPT workspace, weekly checks and Mac count. Allow time for transfer, then use **Sync now**. Existing local, code and Google setups keep their choices. See [iCloud sync](sync.md#icloud-sync) before switching.
 
 ### Google sync only when requested
 

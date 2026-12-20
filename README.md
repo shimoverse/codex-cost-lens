@@ -8,7 +8,7 @@
 
 **Apple silicon · macOS 26 or newer** · [Setup guide](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [Latest release](https://github.com/shimoverse/codex-cost-lens/releases/latest) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
 
-The signed download works without a GitHub account, developer tools or an API key. Choose **Use this Mac only** to get started. For a live weekly balance, sign in to a [supported Codex client](docs/setup.md#before-you-start) with your own ChatGPT account. A browser login alone won’t supply that reading.
+The signed download works without a GitHub account, developer tools or an API key. Starting with 0.17.0, fresh installs with iCloud Drive can [connect your Macs automatically](docs/sync.md#icloud-sync). For a live weekly balance, sign in to a [supported Codex client](docs/setup.md#before-you-start) with your own ChatGPT account. A browser login alone won’t supply that reading.
 
 <p align="center">
   <picture>
@@ -30,14 +30,14 @@ The signed download works without a GitHub account, developer tools or an API ke
 | [Models and pricing](#compare-costs) | Compare your monthly fee with API rates. Inspect input, cache and output costs by model or see averages by reasoning effort. |
 | [Compare API costs](docs/coverage.md#compare-api-costs) | Compare Standard and Fast pricing, add search, voice or image costs, or estimate the text in a ChatGPT export. |
 | [Account activity](docs/coverage.md#account-activity) | See daily token counts reported by OpenAI, including the latest date available. |
-| [Mac sync](#use-more-than-one-mac) | Combine eligible usage across up to six Macs using a local code or Google sync. |
+| [Mac sync](#use-more-than-one-mac) | Combine eligible usage across up to six Macs using iCloud Drive, a local code or Google sync. |
 | [Hermes plug-in](#hermes-plug-in) | Add new direct Hermes requests to the estimate and choose whether to share them with your other Macs. |
 | [OpenClaw · Telegram](docs/openclaw.md) | See daily OpenAI token counts and estimated cost on the gateway Mac or a synced Mac. No extra plug-in required. |
 
 ## Start on one Mac
 
 1. Open **Cost-Lens.dmg**, drag **ChatGPT Cost Lens** to **Applications**, eject the disk image and launch the installed app.
-2. Choose **Use this Mac only**. Leave weekly checks on for account readings, or turn them off to use local records only.
+2. If you see **iCloud sync**, choose **Done** to stay connected or **Turn off iCloud on this Mac** for other options. For local use choose **Use this Mac only**. Leave weekly checks on for account readings, or turn them off to use local records only.
 3. Choose **Use last 30 days** or enter your [renewal day and monthly fee](docs/setup.md#find-your-renewal-day) and choose **Save plan**.
 4. Click the C-shaped gauge beside your percentage in the menu bar. The Orbit icon uses Aurora colors in Finder and the menu header, and a single color in the Mac menu bar. Pick a date range, then **Open dashboard** for **Daily costs**.
 
@@ -101,10 +101,11 @@ Open **Models and pricing** to see which models contributed most. Expand a model
 
 ## Use more than one Mac
 
-Use the same ChatGPT account and workspace in Codex on each Mac. Different Apple Accounts work. Sync shares eligible usage records and plan settings. The app excludes project names, chat titles, prompts, replies, invoices and Codex credentials from sync.
+Use the same ChatGPT account and workspace in Codex on each Mac. With iCloud Drive enabled on the same Apple Account, fresh installations connect automatically. Existing setups keep their sync choice. Use a code or Google for different Apple Accounts. Sync shares eligible usage records and plan settings. The app excludes project names, chat titles, prompts, replies, invoices and Codex credentials from sync.
 
 | Method | When to use it |
 | --- | --- |
+| [iCloud Drive](docs/sync.md#icloud-sync) | Your Macs use the same Apple Account. Open Cost Lens on each Mac and set your plan once. |
 | [Connect with a code](docs/sync.md#pair-two-macs) | Your Macs share a local network and the primary Mac can stay awake for sync. |
 | [Continue with Google](docs/sync.md#google-sync) | Your Macs use different networks or come online at different times. The official download uses the project’s shared Firebase service. |
 
@@ -147,6 +148,7 @@ open ".build/Cost Lens.app"
 | Feature | [Signed download](https://github.com/shimoverse/codex-cost-lens/releases/latest) | Default source build |
 | --- | --- | --- |
 | Local estimates, weekly checks and code pairing | Yes | Yes |
+| iCloud Drive | Automatic on eligible new installs | Unavailable |
 | Google sync | Optional, uses the project’s Firebase service | Unavailable |
 | Updates | Signed releases from GitHub | Pull the latest code and rebuild |
 | [Reset history companion](reset-history/README.md) | Separate install | Requires the signed app |
