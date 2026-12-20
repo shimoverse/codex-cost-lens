@@ -6,9 +6,9 @@ const burn = 'https://github.com/getagentseal/codeburn/blob/desktop-v0.9.29'
 const products = [
   {
     name: 'Cost Lens',
-    note: 'Compare your plan fee with estimated API costs since renewal. See costs for identifiable local projects and chats. Sync usage across up to six Macs by code or Google sign-in, with optional sharing of Hermes Agent requests and OpenClaw Telegram estimates. The optional local reset companion records observed weekly refills and estimates possible future resets. Price the same work at both speeds and estimate costs from visible ChatGPT export text.',
+    note: 'Compare your plan fee with estimated API costs since renewal. See costs for identifiable local projects and chats. Fresh installs with iCloud Drive combine eligible requests and plan settings across up to six Macs. Code pairing and Google sync also support optional sharing of Hermes Agent requests and OpenClaw Telegram estimates. The optional local reset companion records observed weekly refills and estimates possible future resets. Price the same work at both speeds and estimate costs from visible ChatGPT export text.',
     links: [
-      ['v0.16.3', 'https://github.com/shimoverse/codex-cost-lens/releases/tag/v0.16.3'],
+      ['v0.17.0', 'https://github.com/shimoverse/codex-cost-lens/releases/tag/v0.17.0'],
       ['Dashboard', '/docs/dashboard/'], ['Estimates', '/docs/estimates/'], ['Mac sync', '/docs/sync/'], ['Personal agents', '/docs/integrations/'], ['Reset history', '/docs/integrations/#resets']
     ]
   },
@@ -59,6 +59,7 @@ const unknown = 'Unconfirmed'
 const features = [
   ['Plan fee vs. estimated API cost this cycle', [yes, unknown, unknown, unknown, yes]],
   ['Codex cost by project and chat',             [yes, unknown, yes,     unknown, yes]],
+  ['Combine usage automatically with iCloud Drive', [yes, unknown, unknown, unknown, unknown]],
   ['Sync usage across Macs and agents (Hermes, OpenClaw)', [yes, unknown, unknown, unknown, yes]],
   ['Mac-to-Mac pairing with a code',             [yes, unknown, unknown, unknown, yes]],
   ['Weekly reset history and early-reset estimates', [yes, unknown, unknown, unknown, unknown]],

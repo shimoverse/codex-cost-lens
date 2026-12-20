@@ -57,6 +57,11 @@ for (const [path, content] of files) {
   }
 }
 const comparison = home.match(/<section [^>]*id="compare"[^>]*>[\s\S]*?<\/section>/)?.[0];
+if (!comparison?.includes('Combine usage automatically with iCloud Drive') ||
+    !files.get('/docs/sync/index.html')?.toString().includes('/screens/icloud.webp') ||
+    !files.get('/docs/privacy/index.html')?.toString().includes('Earlier copies stay in iCloud')) {
+  errors.add('Missing iCloud comparison, sample panel or retention guidance');
+}
 if (!comparison?.includes('id="compare-table"')) errors.add('Missing homepage comparison');
 else {
   if (/compare-key|Not documented|i-close|A cross means/i.test(comparison)) errors.add('Remove comparison legend and negative claims');
