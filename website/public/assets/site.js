@@ -68,12 +68,21 @@ for (const link of document.querySelectorAll('.shot')) {
     const img = link.querySelector('img')
     large.src = img.src
     large.alt = img.alt
-    dialog.querySelector('p').textContent = innerWidth < 760 && img.naturalWidth > 1200 ? 'Swipe to explore the screenshot.' : img.alt
-    const reading = innerWidth < 760 && img.naturalWidth > 1200
+    // A visitor can tap a newly selected screen before its image has loaded.
+    const dashboard = img.getAttribute('width') === '1960'
+    const reading = innerWidth < 760 && dashboard
+    dialog.querySelector('p').textContent = reading ? 'Swipe to explore the screenshot.' : img.alt
     setScale(reading ? 'read' : 'fit')
     dialog.showModal()
     viewport.scrollTo(0, 0)
-    if (reading && img.naturalWidth === 1960) viewport.scrollLeft = 253
+    // On phones, start beside the dashboard sidebar once the layout is ready.
+    if (reading) {
+      const showChart = () => {
+        if (zoom.dataset.scale === 'read') viewport.scrollLeft = 253
+      }
+      if (large.complete) showChart()
+      else large.addEventListener('load', showChart, { once: true })
+    }
   })
 }
 dialog.addEventListener('click', event => {
