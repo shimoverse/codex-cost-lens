@@ -93,6 +93,8 @@ jobs:
         env:
           COST_LENS_FIREBASE_PLIST_BASE64: ${{ secrets.COST_LENS_FIREBASE_PLIST_BASE64 }}
           COST_LENS_ANALYTICS: ${{ vars.COST_LENS_ANALYTICS == 'true' }}
+          COST_LENS_ICLOUD: ${{ vars.COST_LENS_ICLOUD == 'true' }}
+          COST_LENS_ICLOUD_PROFILE_BASE64: ${{ secrets.COST_LENS_ICLOUD_PROFILE_BASE64 }}
           COST_LENS_PROFILE_BASE64: ${{ secrets.COST_LENS_PROFILE_BASE64 }}
           LENS_RUNNER: ${{ runner.environment }}
           DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}

@@ -12,7 +12,7 @@ import FirebaseCore
         case planSetup = "cl_plan_setup", featureOpened = "cl_feature_opened", engagement = "cl_engagement"
         case paired = "cl_multi_mac"
     }
-    enum Mode: String, CaseIterable { case google, code, local }
+    enum Mode: String, CaseIterable { case google, code, local, icloud }
     enum Entry: String, CaseIterable { case onboarding, settings, upgrade, menu, background }
     enum Outcome: String, CaseIterable {
         case started, success, cancelled, failed, paused, resumed, deleted, skipped

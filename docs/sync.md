@@ -1,13 +1,26 @@
 # Combine usage from your Macs
 
-Combine recorded usage across up to six Macs, even with different Apple Accounts. [Install ChatGPT Cost Lens](setup.md) on each Mac, sign in to Codex with **the same ChatGPT account and workspace** and enable weekly checks. Each Mac checks the balance independently. ChatGPT Cost Lens never adds percentages together.
+Combine recorded usage across up to six Macs, with the same Apple Account or, using Google or a code, with different Apple Accounts. [Install ChatGPT Cost Lens](setup.md) on each Mac, sign in to Codex with **the same ChatGPT account and workspace** and enable weekly checks. Each Mac checks the balance independently. ChatGPT Cost Lens never adds percentages together.
 
 | Choose | How updates work | Where the shared records go |
 | --- | --- | --- |
+| [iCloud sync](#icloud-sync) (iCloud-enabled builds only) | Eligible new installations connect automatically, even on different networks. | The app’s private container in your iCloud Drive. |
 | [Continue with Google](#google-sync) | The Macs can be on different networks and awake at different times. | Firebase, under the Google account you use on all the Macs. |
 | [Connect with a code](#pair-two-macs) | A primary Mac and a linked Mac need to be awake on the same local network. | Directly between your Macs. |
 
-If you’re unsure, choose **Use this Mac only**. You can add sync later from the menu bar. Neither method requires a phone app. [What leaves your Mac](coverage.md#privacy).
+If you’re unsure, choose **Use this Mac only**. You can add sync later from the menu bar. No phone app is required. [What leaves your Mac](coverage.md#privacy).
+
+## iCloud sync
+
+**Availability** — This feature requires a build signed for iCloud. Version 0.16.3 and the default source build don’t include it.
+
+On each Mac, turn on iCloud Drive for the same Apple Account and use the same ChatGPT account and workspace in Codex. On a fresh install, open Cost Lens. Weekly checks start automatically so the app can verify your workspace. There’s no code to enter or primary Mac to choose.
+
+Open **iCloud sync** to see how many Macs have contributed. Set the plan once on either Mac. The most recent edit supplies the renewal day, monthly fee and time zone. The app checks about once a minute while awake. You can also choose **Sync now**. Allow time for iCloud Drive to transfer files, especially after working offline. Check iCloud storage if updates stop.
+
+An upgrade keeps your existing setup. From local mode, enable weekly checks and choose **Sync Macs → Sync with iCloud**. A shared plan takes priority over a local plan. Disconnect code pairing before switching. A Mac that has completed Google sync stays in Google mode.
+
+Changing Apple Accounts, changing workspaces or losing verification pauses sharing. Return to the original accounts to resume. To stop sharing, choose **iCloud sync → Turn off iCloud on this Mac**. Existing copies stay in iCloud. [What sync shares](coverage.md#what-sync-shares).
 
 ## Google sync
 
@@ -54,7 +67,7 @@ For each additional Mac, open the Mac count on the primary and choose **Show cod
 
 ## Share OpenClaw estimates
 
-Both sync methods can share **OpenClaw · Telegram**. Update all participating Macs to 0.14.0 or later, including the primary Mac for code pairing.
+Code pairing and Google sync can share **OpenClaw · Telegram**. Update all participating Macs to 0.14.0 or later, including the primary Mac for code pairing.
 
 1. On the Mac running the gateway, [turn on tracking](openclaw.md) and check a day with usage. Open **Dashboard → Hermes & OpenClaw** and turn on **Share this Mac’s OpenClaw estimates in sync**. Use one reporting Mac per gateway. Leave tracking off on Macs used only for viewing.
 2. With code pairing, choose **Sync now** on the linked Mac. If another linked Mac will display the report, sync that one next. With Google, choose **Google sync → Sync now** on the gateway Mac first, then on the viewing Mac.

@@ -30,13 +30,15 @@ If macOS says it cannot verify the app or reports damage, stop and download the 
 
 ## 2. Choose where to use ChatGPT Cost Lens
 
+If you see **iCloud sync**, your Macs can [connect automatically](sync.md#icloud-sync) using the same Apple Account and iCloud Drive. Choose **Done** to keep syncing. Choose **Turn off iCloud on this Mac** for the options below. This requires an iCloud-enabled build and is unavailable in version 0.16.3.
+
 <p align="center"><img src="onboarding.png" width="430" alt="One Mac or several? Continue with Google, connect with a code or use this Mac only."></p>
 
 - **Use this Mac only** keeps your estimate on this Mac. You can connect other Macs later from **Sync Macs**.
 - **Connect with a code** lets you [pair nearby Macs](sync.md#pair-two-macs) on the same Wi-Fi or Ethernet network.
 - **Continue with Google** lets you [sync across networks](sync.md#google-sync) through Firebase. After the first successful sync, this Mac can only use Google sync. You can still pause, sign out or delete shared data.
 
-Both sync options require weekly checks and the same ChatGPT account and workspace in Codex. The [default source build](../README.md#build-from-source) offers local use and code pairing. Analytics is optional. If your release includes **Share app usage**, it starts off and you can change it under **Privacy** at the bottom of the menu. [What’s shared](coverage.md#privacy).
+All sync options require weekly checks and the same ChatGPT account and workspace in Codex. The [default source build](../README.md#build-from-source) offers local use and code pairing. Analytics is optional. If your release includes **Share app usage**, it starts off and you can change it under **Privacy** at the bottom of the menu. [What’s shared](coverage.md#privacy).
 
 ## 3. Choose what to show
 

@@ -79,22 +79,26 @@ struct CostLensTitle: View {
     let sync: LocalSync
     let openClaw: OpenClawTracker
     let cloud: CloudSync
+    let iCloud: ICloudSync
     weak var syncWindow: NSWindow?
     private var previousPairing = false
     private var agentLaunch = OpenClawLaunch()
     private var accountExpiry: Timer?
     private var requestCloudRefresh = false
-    var mode: ProductAnalytics.Mode { cloud.committed ? .google : sync.state == nil ? .local : .code }
-    var billingCalendar: Calendar { cloud.calendar ?? linked?.calendar ?? .billing }
+    var mode: ProductAnalytics.Mode { cloud.committed ? .google : iCloud.enabled ? .icloud : sync.state == nil ? .local : .code }
+    var billingCalendar: Calendar { cloud.calendar ?? iCloud.calendar ?? linked?.calendar ?? .billing }
     var agentCalendar: Calendar {
         // The saved group zone is available before the first account check.
         var calendar = Calendar.billing
         if cloud.committed { calendar.timeZone = cloud.savedTimeZone ?? .current }
+        else if let shared = iCloud.calendar { calendar = shared }
         else if let group = sync.state { calendar = group.calendar }
         return calendar
     }
     var canEditPlan: Bool {
-        cloud.committed ? (cloud.matched && cloud.signedIn && !cloud.busy) : sync.state?.hosting != false
+        if cloud.committed { return cloud.matched && cloud.signedIn && !cloud.busy }
+        if iCloud.enabled { return online && account?.fresh(Date()) == true && iCloud.matches(account?.syncID) }
+        return sync.state?.hosting != false
     }
     private var localSnapshot: Snapshot?
     private var localPlan: Plan?
@@ -109,8 +113,10 @@ struct CostLensTitle: View {
         cloud = CloudSync(load: start)
         sync = LocalSync(load: start && !cloud.committed)
         localPlan = start && !cloud.committed ? Plan.load() : nil
+        iCloud = ICloudSync(load: start && !cloud.committed && sync.state == nil && sync.notice == nil,
+                            existing: localPlan != nil)
         plan = localPlan
-        online = start && UserDefaults.standard.bool(forKey: "online")
+        online = start && ((UserDefaults.standard.object(forKey: "online") as? Bool) ?? iCloud.enabled)
         if start {
             if cloud.committed { try? sync.retire() }
             openClaw.changed = { [weak self] in
@@ -128,6 +134,7 @@ struct CostLensTitle: View {
                 self.presentTotals()
             }
             cloud.changed = { [weak self] in self?.presentTotals() }
+            iCloud.changed = { [weak self] in self?.presentTotals() }
             cloud.migrated = { [weak self] in
                 guard let self else { return }
                 self.localPlan = nil
@@ -147,7 +154,10 @@ struct CostLensTitle: View {
     func configure(_ value: Plan?, live: Bool) {
         if let value {
             if cloud.committed { cloud.editPlan(value) }
-            else { value.save(); localPlan = value }
+            else if iCloud.enabled {
+                guard canEditPlan else { return }
+                iCloud.edit(value, scope: account?.syncID, zone: billingCalendar.timeZone.identifier)
+            } else { value.save(); localPlan = value }
         }
         online = live
         UserDefaults.standard.set(live, forKey: "online")
@@ -163,8 +173,23 @@ struct CostLensTitle: View {
 
     var linked: SyncState? { cloud.committed || sync.combined == nil ? nil : sync.active }
 
+    func setICloud(_ enabled: Bool) {
+        guard !cloud.committed, !cloud.authorizing, sync.state == nil, !sync.pending else { return }
+        if enabled {
+            guard online || UserDefaults.standard.object(forKey: "online") == nil else { return }
+            iCloud.start(seed: localPlan, account: account)
+            guard iCloud.enabled else { return }
+            online = true
+        } else {
+            iCloud.stop()
+        }
+        UserDefaults.standard.set(online, forKey: "online")
+        updateSync()
+        reload()
+    }
+
     func startGoogle(entry: ProductAnalytics.Entry, restart: Bool = false) {
-        guard let syncWindow, !sync.pending else { return }
+        guard let syncWindow, !sync.pending, !iCloud.enabled else { return }
         cloud.signIn(window: syncWindow, plan: plan, zone: billingCalendar.timeZone.identifier,
                      owner: sync.state?.owner, entry: entry, restart: restart) {
             await Task.detached(priority: .userInitiated) { try? AccountReader.read().syncID }.value
@@ -181,6 +206,16 @@ struct CostLensTitle: View {
 
     private func updateSync() {
         let active = online && account?.fresh(Date()) == true ? account : nil
+        if iCloud.enabled {
+            if active == nil || (!checking && !loading) {
+                iCloud.observe(account: active, local: localSnapshot, force: requestCloudRefresh)
+                requestCloudRefresh = false
+            } else if !checking {
+                iCloud.observe(account: active, local: nil)
+            }
+            presentTotals()
+            return
+        }
         if !cloud.committed {
             sync.update(scope: active?.syncID, snapshot: localSnapshot, plan: localPlan,
                         checked: active?.checked ?? .distantPast)
@@ -204,6 +239,10 @@ struct CostLensTitle: View {
                 snapshot = localSnapshot?.localView(online: online, scope: fresh)
             }
             plan = cloud.plan
+        } else if iCloud.enabled {
+            let matched = online && iCloud.matches(fresh)
+            snapshot = (matched ? iCloud.result?.snapshot : nil) ?? localSnapshot?.localView(online: online, scope: fresh)
+            plan = matched ? (iCloud.plan ?? localPlan) : localPlan
         } else if let linked {
             snapshot = sync.combined
             plan = linked.hosting ? localPlan : linked.plan
@@ -215,7 +254,8 @@ struct CostLensTitle: View {
     }
 
     func rebuild(at now: Date = Date()) {
-        let verified = linked != nil || (cloud.committed && cloud.matched && cloud.signedIn &&
+        let shared = iCloud.result != nil && online && account?.fresh(now) == true && iCloud.matches(account?.syncID)
+        let verified = linked != nil || shared || (cloud.committed && cloud.matched && cloud.signedIn &&
                                           !cloud.paused && cloud.combined != nil)
         periods = snapshot?.estimatedWindows(plan?.day ?? 1, calendar: billingCalendar,
                                              activity: visibleActivity(at: now), scope: account?.syncID,
@@ -296,7 +336,7 @@ struct CostLensTitle: View {
     func scanOnOpen() { reload(force: false, opening: true) }
 
     func reload(force: Bool = true, opening: Bool = false) {
-        if force && cloud.committed { requestCloudRefresh = true }
+        if force && (cloud.committed || iCloud.enabled) { requestCloudRefresh = true }
         refreshAccount(force: force || opening, refreshHistory: force)
         openClaw.refresh(calendar: agentCalendar, force: force || opening)
         guard !loading else { return }
@@ -1015,7 +1055,7 @@ struct Panel: View {
             HStack {
                 CostLensTitle()
                 Spacer()
-                Button(meter.cloud.committed ? "Google sync" : meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action: openSync)
+                Button(meter.cloud.committed ? "Google sync" : meter.iCloud.enabled ? "iCloud sync" : meter.linked.map { "\($0.sources.count + 1) Macs" } ?? "Sync Macs", action: openSync)
                     .controlSize(.small)
                 if meter.canEditPlan {
                     Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: openPlan).controlSize(.small)

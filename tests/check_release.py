@@ -25,6 +25,31 @@ profile = {
                      "keychain-access-groups": ["TEAM.*"]},
 }
 assert validate(profile, bundle, identity)["keychain-access-groups"] == [app_id]
+container = "iCloud.local.costlens.CodexMeter"
+cloud_grants = {
+    "com.apple.developer.icloud-container-identifiers": [container],
+    "com.apple.developer.ubiquity-container-identifiers": [container],
+    "com.apple.developer.icloud-services": ["CloudDocuments"],
+    "com.apple.developer.icloud-container-environment": "Production",
+}
+icloud_profile = dict(profile, Entitlements={**profile["Entitlements"], **cloud_grants})
+assert validate(icloud_profile, bundle, identity, icloud=True) == {
+    **validate(profile, bundle, identity), **cloud_grants,
+}
+assert validate(icloud_profile, bundle, identity) == validate(profile, bundle, identity)
+for key, invalid in [
+    ("com.apple.application-identifier", "TEAM.*"),
+    ("com.apple.developer.icloud-container-identifiers", ["iCloud.somewhere.else"]),
+    ("com.apple.developer.ubiquity-container-identifiers", []),
+    ("com.apple.developer.icloud-services", ["CloudKit"]),
+    ("com.apple.developer.icloud-container-environment", ["Development"]),
+]:
+    try:
+        validate(dict(profile, Entitlements={**icloud_profile["Entitlements"], key: invalid}),
+                 bundle, identity, icloud=True)
+    except ValueError:
+        continue
+    raise AssertionError(f"Invalid iCloud grant accepted for {key}")
 for bad in [{"ExpirationDate": datetime(2000, 1, 1)}, {"DeveloperCertificates": [b"foreign"]},
             {"ProvisionsAllDevices": False}, {"Platform": ["iOS"]},
             *[{"Entitlements": {**profile["Entitlements"], key: value}} for key, value in (
