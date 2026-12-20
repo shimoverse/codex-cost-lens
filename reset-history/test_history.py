@@ -10,7 +10,7 @@ from unittest.mock import patch
 import alerts
 import history as h
 from analysis import Reading, changes, consistent, credit_activity, credit_clues, daily, forecast, WEEK
-from dashboard import publish
+from dashboard import possibilities, publish, timeline
 
 T = 1780000000
 DAY = h.DAY
@@ -96,6 +96,56 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(estimate[1],T+15*DAY+WEEK)
         sparse = rows[:2]+rows[6:]
         self.assertLess(len(forecast(sparse,changes(sparse))[1]),3)
+
+    def test_displaced_deadline_is_temporary_and_keeps_the_history_model(self):
+        a = Reading(T-600, 24, T+2*DAY)
+        b = Reading(T, 100, T+WEEK)
+        events = changes([a, b])
+        best, intervals = forecast([a, b], events)
+        def choices(now, rows=events, current=b):
+            return possibilities(current, rows, best, intervals, now)
+        self.assertEqual(choices(T), [
+            dict(source='previous', start=a.due, end=a.due),
+            dict(source='weekly', start=T+WEEK-600, end=T+WEEK)])
+        self.assertEqual(choices(a.due)[0]['source'], 'weekly')
+        self.assertEqual(choices(b.due), [])
+        shifted = Reading(T+3600, 97, T+6*DAY)
+        self.assertEqual(choices(shifted.at, changes([a, b, shifted]), shifted), [])
+        self.assertEqual(possibilities(b, changes([a, Reading(T,24,b.due)]), None, [], T), [])
+        self.assertEqual(possibilities(b, events, (T+900, T+1200), [DAY]*3, T)[0]['source'], 'personal')
+
+    def test_last_reading_per_pacific_day_with_refills_and_gaps(self):
+        import datetime
+        # Cross the spring clock change with a genuine zero and a missing day.
+        now = datetime.datetime(2026,3,10,15,tzinfo=h.PT).timestamp()
+        rows = [Reading(now-3*DAY, 0, now+DAY), Reading(now-3600, 100, now+WEEK-3600),
+                Reading(now, 81, now+WEEK-3600)]
+        chart = timeline(rows, changes(rows), now)
+        self.assertEqual(len(chart['days']), 10)
+        self.assertEqual([r['left'] for r in chart['days'][-4:]], [0, None, None, 81])
+        self.assertEqual(chart['days'][-1]['label'], 'Mar 10')
+        self.assertTrue(chart['days'][-1]['refill'])
+        self.assertEqual(sum(day['refill'] for day in chart['days']), 1)
+        self.assertEqual([r['refill'] for r in chart['trend']], [False, True, False])
+
+    def test_original_forecast_survives_an_early_refill(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            a = live(T-600, 27, T+2*DAY)
+            b = live(T, 100, T+WEEK)
+            h.record(self.db, a, T, True)
+            publish(self.db, folder, T-600, capture=True)
+            h.record(self.db, b, T)
+            publish(self.db, folder, T, capture=True)
+            saved = self.db.execute('SELECT * FROM forecasts ORDER BY at').fetchall()
+            self.assertEqual([r['due'] for r in saved], [a['due'], b['due']])
+            self.assertIsNone(saved[0]['earliest'])
+            self.assertEqual(saved[1]['latest'], b['due'])
+            data = json.loads((folder/'reset-history.json').read_text())
+            self.assertEqual(data['outlook'][0]['start'], a['due'])
+            self.assertEqual(data['due'], b['due'])
+            self.assertEqual(data['refills'], 1)
+            self.assertEqual(data['alerts'], [])
 
     def test_snapshot_is_frozen_and_daily_gaps_are_visible(self):
         with tempfile.TemporaryDirectory() as root:

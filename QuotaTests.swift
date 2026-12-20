@@ -122,6 +122,46 @@ func testQuota() throws {
     func dashboard() -> ResetHistory.Report? { ResetHistory(for: details, now: checked, in: folder)?.report }
     try snapshot(details.syncID!)
     assert(dashboard()?.trend.first?.left == 83 && dashboard()?.events.count == 1)
+    // The old date can remain a possibility after an early refill. The
+    // account's new date is authoritative and can invalidate the snapshot.
+    try observe(due: 62_000)
+    var sample = try JSONSerialization.jsonObject(with: Data(contentsOf: dataFile)) as! [String: Any]
+    sample["at"] = 59_800
+    sample["now"] = 59_900
+    sample["due"] = 65_000
+    sample["trend"] = [["at": 55_800, "left": 100, "segment": 1, "refill": true],
+                       ["at": 59_800, "left": 83, "segment": 1, "refill": false]]
+    sample["daily"] = [["1970-01-01","46% → 83%","","","Early","",""]]
+    func journal() throws -> ResetHistory {
+        try JSONSerialization.data(withJSONObject: sample).write(to: dataFile)
+        return ResetHistory(for: details, now: checked, in: folder)!
+    }
+    let schedule = details.weekly!.resets
+    let old = try journal()
+    assert(old.nextPossible(at: checked, scheduled: schedule)?.start == 62_000)
+    assert(old.nextPossible(at: checked, scheduled: nil) == nil)
+    assert(old.nextPossible(at: checked.addingTimeInterval(2000), scheduled: schedule) == nil)
+    assert(old.nextPossible(at: checked, scheduled: schedule.addingTimeInterval(900)) == nil)
+    let prior: [String: Any] = ["start": 62_000, "end": 62_000, "source": "previous"]
+    let personal: [String: Any] = ["start": 63_000, "end": 64_000, "source": "personal"]
+    sample["outlook"] = [prior, personal]
+    let enhanced = try journal()
+    assert(enhanced.nextPossible(at: checked, scheduled: schedule)?.source == .previous)
+    assert(enhanced.nextPossible(at: checked.addingTimeInterval(2000), scheduled: schedule)?.source == .personal)
+    assert(enhanced.nextPossible(at: checked.addingTimeInterval(4000), scheduled: schedule) == nil)
+    let days = enhanced.report!.balanceDays(at: checked, live: details.weekly)
+    assert(days.count == 10 && days.dropLast().allSatisfy { $0.left == nil })
+    assert(days.last?.refill == true && days.last?.left == 67)
+    let logged = enhanced.report!.balanceDays(at: checked, live: nil)
+    assert(logged.last?.left == 83 && logged.last?.refill == true)
+    let zero = WeeklyUsage(used: 100, recorded: checked, resets: schedule)
+    assert(enhanced.report!.balanceDays(at: checked, live: zero).last?.left == 0)
+    sample["outlook"] = [prior]
+    try observe(due: 55_000, kind: "Fits schedule")
+    let scheduledRefill = try journal()
+    assert(scheduledRefill.nextPossible(at: checked, scheduled: schedule) == nil)
+    print("PASS • prior deadlines, estimate expiry, live schedule changes and daily refill bars")
+
     try snapshot(digest("other"))
     assert(dashboard() == nil)
     try snapshot(details.syncID!, percent: 150)

@@ -79,14 +79,17 @@ struct UpdateSettings: View {
 }
 
 extension Meter {
+    var dashboardNow: Date {
+        #if RENDER
+        snapshot?.date ?? Date()
+        #else
+        Date()
+        #endif
+    }
+
     var canBrowse: Bool {
         guard online else { return true }
-        #if RENDER
-        let now = snapshot?.date ?? Date()
-        #else
-        let now = Date()
-        #endif
-        return account?.syncID != nil && account?.fresh(now) == true
+        return account?.syncID != nil && account?.fresh(dashboardNow) == true
     }
 }
 
@@ -245,7 +248,7 @@ struct ProjectDetails: View {
         VStack(alignment: .leading, spacing: 8) {
             CostLensTitle().padding(.horizontal, 10).padding(.bottom, 4)
             link(.daily, "Daily costs", "chart.bar")
-            if let history = meter.visibleResetHistory(at: Date()) {
+            if let history = meter.visibleResetHistory(at: meter.dashboardNow) {
                 Button {
                     searching = false
                     page = .resets

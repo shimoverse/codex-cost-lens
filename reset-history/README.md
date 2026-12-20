@@ -4,6 +4,22 @@ With the optional companion installed, select **Reset history** in the weekly me
 
 Update the companion on each Mac to publish the native dashboard data. The standalone **Weekly Resets.html** shortcut on the Desktop remains available for a browser view and CSV downloads. It refreshes every 15 minutes while open.
 
+## Reading the dashboard
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../docs/reset-history-dark.png">
+    <img src="../docs/reset-history.png" width="900" alt="Reset history with sample data. The earlier Monday date is unconfirmed. ChatGPT lists Friday as the next scheduled reset. Arrows mark days with refills.">
+  </picture>
+</p>
+
+- **Next possible reset** shows the earliest available estimate. After an early refill, the date ChatGPT previously showed can stay here until it passes. It’s unconfirmed. Another refill that day is uncertain. The companion also estimates a window from past refills. This comparison never triggers an alert or changes the original forecast in the daily log.
+- **Next scheduled reset** comes directly from your current signed-in account. Use this date for planning. If the schedule changes, the dashboard waits for the recorder to catch up before displaying a new estimate.
+- **Weekly balance left** shows the last percentage recorded each day over ten Pacific dates. Today includes the latest live reading. An arrow marks a day when a refill was first observed. An empty dashed bar means no reading. A measured zero is labeled 0%. Hover over a column for its time.
+- **Last observed reset** shows the balance change. Hover for the observation window or see **Refills** for the previous schedule.
+
+For the full 0.16.3 view, [update the companion](#install-or-update-locally) too. Each Mac keeps its own history, so estimates may differ.
+
 ## What the numbers mean
 
 - **Refills** compares the deadline before a balance increase with the last lower and first higher readings. The actual change could have happened anywhere in that range. A date change alone, a plan switch or a gap of a week or longer cannot establish a refill. The table separates these cases.

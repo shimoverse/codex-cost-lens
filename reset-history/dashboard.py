@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import median
 
 from alerts import permission
-from analysis import Reading, WEEK, changes, consistent, credit_activity, credit_clues, daily, forecast
+from analysis import MARGIN, Reading, WEEK, changes, consistent, credit_activity, credit_clues, daily, forecast
 from history import DAY, atomic, local, setting
 
 
@@ -25,6 +25,10 @@ def window(a, b):
 
 
 def pct(value):
+    if 0 < value < 100 - 99.9:
+        return '<0.1%'
+    if 99.9 < value < 100:
+        return '>99.9%'
     return f'{value:g}%'
 
 
@@ -41,35 +45,49 @@ def csv_file(path, header, rows):
     atomic(path, out.getvalue())
 
 
+def possibilities(last, events, best, periods, now):
+    # A displaced deadline is a date to watch, never a new scheduled
+    # reset, a training sample, an alert, or a replacement for a saved forecast.
+    if not last or last.due <= now:
+        return []
+    items = []
+    if events and events[-1].kind == 'Early':
+        e = events[-1]
+        if now < e.before.due <= last.due - MARGIN and abs(e.after.due - last.due) < MARGIN:
+            items.append(dict(source='previous', start=e.before.due, end=e.before.due))
+    if best and best[1] > now and best[0] <= last.due:
+        items.append(dict(source='personal' if len(periods) >= 3 else 'weekly',
+                          start=best[0], end=best[1]))
+    return sorted(items, key=lambda item: item['start'])
+
+
 def timeline(rows, events, now):
-    # Keep the latest observation per hour plus the endpoints of each change.
-    # Never draw a continuous curve across a period with no recent evidence.
-    ticks = [local(now).replace(hour=0, minute=0, second=0, microsecond=0)]
-    for _ in range(9):
-        ticks.insert(0, ticks[0] - datetime.timedelta(days=1))
-    first = ticks[0].timestamp()
-    x = lambda t: round(47 + (t-first) / (now-first) * 924, 1)
-    y = lambda r: round(126 - r.left*1.04, 1)
-    hourly = {int(r.at//3600): r for r in rows if first <= r.at <= now}
+    # Keep hourly points for installed older apps. Each day's last reading
+    # is included, even when the Pacific clock changes overnight.
+    today = local(now).date()
+    dates = [today - datetime.timedelta(days=i) for i in reversed(range(10))]
+    first = (local(now).replace(hour=0, minute=0, second=0, microsecond=0) - datetime.timedelta(days=9)).timestamp()
+    recent = [r for r in rows if first <= r.at <= now]
+    hourly = {int(r.at//3600): r for r in recent}
     points = set(hourly.values())
-    marks = []
+    refilled = set()
     for e in events:
-        if e.after.at >= first:
+        if first <= e.after.at <= now:
             points.add(e.after)
             if e.before.at >= first:
                 points.add(e.before)
             if e.refill:
-                marks.append([x(e.after.at), e.kind, stamp(e.after.at)])
-    segments, trend = [], []
-    previous = None
-    for r in sorted(points, key=lambda r:r.at):
-        if previous is None or r.at-previous.at > 6*3600 or abs(r.due-previous.due) >= 600:
-            segments.append([])
-        trend.append(dict(at=r.at, left=r.left, segment=len(segments)))
-        segments[-1].append([x(r.at), y(r), stamp(r.at) + ' · ' + pct(r.left)])
+                refilled.add(e.after)
+    previous, segment, trend = None, 0, []
+    days = {date: dict(label=date.strftime('%b %-d'), left=None, refill=False) for date in dates}
+    for r in sorted(points, key=lambda r: (r.at, r.due, r.left)):
+        if previous is None or r.at-previous.at > 6*3600 or abs(r.due-previous.due) >= MARGIN:
+            segment += 1
+        trend.append(dict(at=r.at, left=r.left, segment=segment, refill=r in refilled))
+        day = days[local(r.at).date()]
+        day.update(left=r.left, percent=pct(r.left), at=stamp(r.at), refill=day['refill'] or r in refilled)
         previous = r
-    return dict(trend=trend, start=first, ticks=[[x(t.timestamp()), t.strftime('%b %-d')] for t in ticks],
-                segments=segments, marks=marks)
+    return dict(trend=trend, start=first, days=list(days.values()))
 
 
 def event_row(e, clue=None, estimates=()):
@@ -206,6 +224,7 @@ def publish(db, folder, now, capture=False):
         expiry=min((c['expires'] for c in grants if c['key'] in current and c['state']=='available'
                     and c['expires']), default=None),
         prediction=prediction, reason=reason, count=count, total=len(days),
+        outlook=possibilities(last, events, best, periods, now),
         start=local(rows[0].at).strftime('%b %-d, %Y') if rows else '—',
         early=len(early), fits=sum(e.kind=='Fits schedule' for e in refills), refills=len(refills),
         twice=twice, oldEarly=sum(e.kind=='Early' for e in older), oldCount=sum(bool(d[1]) for d in past_days),

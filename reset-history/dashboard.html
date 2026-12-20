@@ -23,6 +23,7 @@ section,.cards{background:var(--card);border:1px solid var(--line);border-radius
 #latest{color:var(--ink);font-size:14px}#alertStatus{font-size:13px;white-space:nowrap}
 .label{font-size:13px;color:var(--muted);font-weight:550;display:block}
 strong{display:block;line-height:1.25;margin:7px 0 8px;font-size:21px;font-weight:650;letter-spacing:-.5px}
+#estimate{color:var(--accent);font-size:23px}#expected{color:var(--ok);font-size:23px}
 #balance{font-size:34px;line-height:1;color:var(--accent)}
 .gauge{border-radius:6px;height:6px;background:var(--line);margin:12px 0;overflow:hidden}
 #fill{height:100%;background:var(--accent);border-radius:6px}
@@ -54,12 +55,12 @@ footer{padding:0 4px}#extra h2{margin-top:18px;font-size:16px}
 <div class="cards">
 <div><span class="label">Weekly allowance left</span><strong id="balance"></strong><div class="gauge"><div id="fill"></div></div><p id="pace"></p></div>
 <div><span class="label">Scheduled by ChatGPT</span><strong id="expected"></strong><p id="until"></p><p id="saved"></p></div>
-<div><span class="label">Estimate from your history</span><strong id="estimate"></strong><p id="reason"></p></div>
+<div><span class="label">Next possible reset</span><strong id="estimate"></strong><p id="reason"></p></div>
 <div class="row observed"><div><span class="label">Last observed reset</span><p id="latest"></p></div>
 <a id="alertStatus" href="#notifications"></a></div>
 </div>
-<section><div class="row"><h2>Balance over 10 days</h2><small>Gaps mean no recent readings</small></div>
-<div class="plot"><svg id="chart" viewBox="0 0 1010 163" role="img" aria-label="Weekly percentage remaining over the last ten days"></svg></div></section>
+<section><div class="row"><h2>Weekly balance left by day</h2><small>Last reading each day · ↑ Refill · — No reading</small></div>
+<div class="plot"><svg id="chart" viewBox="0 0 1010 176" role="img"></svg></div></section>
 <section>
 <nav aria-label="History views">
 <button data-page="resets">Refills</button>
@@ -72,6 +73,7 @@ footer{padding:0 4px}#extra h2{margin-top:18px;font-size:16px}
 <div id="table"></div><div id="extra"></div>
 </section>
 <section><h2>How to plan</h2><p id="guide"></p>
+<p id="historyEstimate"></p>
 <details id="notifications"><summary>Early reset alerts</summary>
 <p id="alertDetail"></p>
 <p>Cost Lens checks the balance again before sending a banner. A plan switch, a fall in saved resets, a reported redemption or a deadline change alone won’t trigger one. Click a banner to open this page.</p>
@@ -99,7 +101,12 @@ function update(){
  txt('attention',[stale?(d.state==='Checked'?'Reading out of date. Reload this page for the latest check.':d.state+' · Showing history only. '):'',d.note].filter(Boolean).join(' '));
  txt('balance',stale?'—':d.left+'%');el('fill').style.width=(stale?0:d.left)+'%';
  txt('pace',stale?(d.left==null?'No recent balance':'Last seen at '+d.left+'%'):wait>=86400?'Budget about '+(d.left*86400/wait).toFixed(1)+' points per day.':'Less than a day to the scheduled reset.');
- txt('expected',wait>0?d.expected:'Awaiting confirmation');
+ txt('expected',stale?'Awaiting confirmation':d.expected);
+ const possible=!stale && d.outlook.find(item=>item.end>now);
+ const previous=possible && possible.source==='previous';
+ txt('estimate',!possible?'No estimate yet':previous?fmt(possible.start):d.prediction);
+ txt('reason',!possible?(stale?'Waiting for a weekly reading':'Waiting for more history'):previous?
+     'Previous schedule, unconfirmed':possible.source==='personal'?'Based on past refills':'One week after the last observed refill');
  txt('until',stale?'Last reported date · '+d.expected:Math.floor(wait/86400)+'d '+Math.floor(wait/3600%24)+'h '+Math.floor(wait/60%60)+'m to go');
  const savedStale=stale||now-d.savedAt>1800||(d.expiry&&d.expiry<=now);
  txt('saved',d.saved===null?'Saved balance unknown':(savedStale?'Last seen · ':'')+d.saved+' saved reset'+(d.saved===1?'':'s')+(d.expiry&&d.saved>0?' · '+(d.expiry>now?'expires ':'expiry ')+fmt(d.expiry):''));
@@ -108,7 +115,7 @@ update();setInterval(update,30000);
 const opened=Date.now();
 function refresh(){if(!document.hidden && Date.now()-opened>=900000)location.reload()}
 document.addEventListener('visibilitychange',refresh);setInterval(refresh,60000);
-txt('estimate',d.prediction);txt('reason',d.reason);
+txt('historyEstimate','History estimate · '+d.prediction+' · '+d.reason);
 const recent=d.events.find(refill);
 txt('latest',recent?[recent[2],recent[3],recent[5],recent[6]==='Use reported'?'Saved reset used':''].filter(Boolean).join(' · '):'No reset observed yet.');
 const allowed=['submitted','allowed'].includes(d.permission), active=d.alertMode!=='off';
@@ -117,26 +124,27 @@ txt('alertStatus','Early alerts · '+alertLabel);
 txt('alertDetail',!active?'Alerts are off for this tracker.':(allowed?'Alerts are enabled. ':'Allow notifications to see banners. ')+'You can manage them in System Settings → Notifications → Cost Lens Alerts.');
 el('alertStatus').onclick=()=>{el('notifications').open=true};
 el('publicDetail').hidden=d.alertMode!=='on';
-txt('guide','Plan around the scheduled reset. OpenAI can apply extra resets without a fixed schedule. '+(d.twice?d.twice+' pairs of observed refills fit within seven days.':'So far, the account records do not establish two refills within seven days.'));
+txt('guide','A previous schedule shows the date ChatGPT gave before an early refill. Another refill on that date is uncertain. Plan around the scheduled reset. OpenAI can apply extra resets without a fixed schedule. '+(d.twice?d.twice+' pairs of observed refills fit within seven days.':'So far, the account records do not establish two refills within seven days.'));
 txt('coverage',d.count+' of '+d.total+' calendar days have readings tied to this account since '+d.start+'. '+d.oldCount+' older days have unverified readings.');
 function draw(tag,attrs,label,parent=el('chart')){
  const s=document.createElementNS('http://www.w3.org/2000/svg',tag);
  for (const [k,v] of Object.entries(attrs))s.setAttribute(k,v);
  if(label)s.textContent=label;parent.append(s);return s
 }
-for(const [y,v] of [[22,'100%'],[74,'50%'],[126,'0%']]){
- draw('line',{x1:47,x2:971,y1:y,y2:y,stroke:'var(--line)'});
- draw('text',{x:38,y:y+4,'text-anchor':'end'},v)
-}
-d.chart.ticks.forEach(([x,t],i)=>{if(i%2===0||i===9)draw('text',{x,y:150,'text-anchor':'middle'},t)});
-for(const [x,k,t] of d.chart.marks){
- draw('line',{x1:x,x2:x,y1:21,y2:126,stroke:'var(--ok)','stroke-dasharray':'3 3'});
- draw('text',{x:Math.min(x+4,886),y:14,style:'fill:var(--ok);font-weight:600'},k)
-}
-for (const s of d.chart.segments){
- draw('polyline',{fill:'none',stroke:'var(--accent)','stroke-width':2.6,'stroke-linejoin':'round',points:s.map(([x,y])=>x+','+y).join(' ')});
- s.forEach(([cx,cy,t],i)=>draw('title',{},t,draw('circle',{cx,cy,r:i===0||i===s.length-1?3.6:1.7,fill:'var(--accent)'})))
-}
+const descriptions=d.chart.days.map((day,i)=>{
+ const x=50+101*i, color=day.refill?'var(--ok)':'var(--accent)', missing=day.left===null;
+ const summary=missing?day.label+', no reading':day.at+', '+day.percent+' left'+(day.refill?', refill observed':'');
+ const group=draw('g',{});
+ draw('title',{},summary,group);
+ draw('rect',{x:x-21,y:34,width:42,height:100,rx:5,fill:missing?'none':'var(--line)',
+      stroke:missing?'var(--muted)':'none','stroke-dasharray':'4 4'},null,group);
+ if(!missing)draw('rect',{x:x-21,y:134-day.left,width:42,height:day.left,rx:5,fill:color},null,group);
+ draw('text',{x,y:22,'text-anchor':'middle',style:'font-size:16px;font-weight:600;fill:'+(day.refill?color:'var(--ink)')},
+      missing?'—':(day.refill?'↑ ':'')+day.percent,group);
+ draw('text',{x,y:158,'text-anchor':'middle',style:'font-size:14px'},day.label,group);
+ return summary
+});
+el('chart').setAttribute('aria-label',descriptions.join('. '));
 function add(parent,tag,text,cls){
  let node=document.createElement(tag);if(cls)node.className=cls;if(text)node.textContent=text;parent.append(node);return node
 }
@@ -168,7 +176,7 @@ function page(which){
   const box=add(extra,'details');add(box,'summary',name);table(box,head,items)
  }
  if(which==='resets'){
-  title(d.refills+' observed · '+d.early+' early · '+d.fits+' fit the schedule','Verified account since '+d.start+' · '+d.count+' days with readings. Each range shows the last check before a change and the first one after. The cause can be unknown.',1);
+  title(d.refills+' observed · '+d.early+' early · '+d.fits+' fit the schedule','Verified account since '+d.start+' · '+d.count+' days with readings.',1);
   table(view,events,d.events.filter(refill));more('Early alert log',['Observed','Balance change','Public report','Mac status'],d.alerts);
   more('Other date changes and gaps',events,d.events.filter(r=>!refill(r)))
  }else if(which==='saved'){

@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 
 /// The companion owns the journal. This view only consumes the matching
 /// account's published snapshot and the app's live weekly balance.
@@ -19,70 +18,152 @@ struct ResetHistoryView: View {
     }
     @State private var section: Section = .refills
 
-    private func stat(_ label: String, _ value: String, _ hint: String) -> some View {
+    @Environment(\.colorScheme) private var scheme
+    private var refillColor: Color {
+        scheme == .dark ? Color(red: 0.34, green: 0.87, blue: 0.75) : Color(red: 0.00, green: 0.43, blue: 0.36)
+    }
+
+    private func day(_ date: Date, weekday: Bool = true) -> String {
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        if weekday { style = style.weekday(.abbreviated) }
+        style.timeZone = ResetHistory.calendar.timeZone
+        return date.formatted(style)
+    }
+
+    private func clock(_ date: Date) -> String {
+        var style = Date.FormatStyle.dateTime.hour().minute()
+        style.timeZone = ResetHistory.calendar.timeZone
+        return date.formatted(style)
+    }
+
+    private func dateCard(_ title: String, icon: String, value: String, detail: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.callout).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.semibold)).monospacedDigit()
-            Text(hint).font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading)
+            Label(title, systemImage: icon).font(.headline).foregroundStyle(color)
+            Text(value).font(.system(size: 23, weight: .semibold)).monospacedDigit()
+                .lineLimit(2).minimumScaleFactor(0.8)
+            Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 16).padding(.vertical, 13)
+        .background(color.opacity(scheme == .dark ? 0.12 : 0.075), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func prediction(_ history: ResetHistory, _ now: Date, _ scheduled: Date?) -> (String, String) {
+        guard let possible = history.nextPossible(at: now, scheduled: scheduled) else {
+            if let report = history.report, report.outlook == nil, let scheduled,
+               abs((report.due ?? 0) - scheduled.timeIntervalSince1970) < 600,
+               report.prediction != "Still learning", !report.reason.contains("has passed") {
+                return (report.prediction, "Estimate from past refills")
+            }
+            return ("No estimate yet", scheduled == nil ? "Waiting for a weekly reading" : "Waiting for more history")
+        }
+        let start = Date(timeIntervalSince1970: possible.start)
+        let end = Date(timeIntervalSince1970: possible.end)
+        if possible.source == .previous {
+            return (day(start), clock(start) + " · Earlier date, unconfirmed")
+        }
+        let sameDay = ResetHistory.calendar.isDate(start, inSameDayAs: end)
+        let date = sameDay ? day(start) : day(start, weekday: false) + " – " + day(end, weekday: false)
+        let window = sameDay ? clock(start) + " – " + clock(end) + " · " : ""
+        return (date, window + (possible.source == .personal ? "Past refills" : "Weekly estimate"))
     }
 
     private func summary(_ history: ResetHistory, _ now: Date) -> some View {
         let quota = meter.quota(at: now)
         let next = quota.percentage != nil ? meter.account?.weekly?.resets : nil
+        let possible = prediction(history, now, next)
         let last = history.last
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 18) {
-                stat("Weekly balance", quota.percentage.map { $0 + " left" } ?? "Unavailable",
-                     meter.account?.available.map { "\($0) saved reset" + ($0 == 1 ? "" : "s") } ?? "Saved balance unknown")
-                stat("Next scheduled reset", next.map { stamp($0) } ?? "Awaiting update",
-                     next.map { time($0) + " local time" } ?? "Check your connection")
-                stat("Last observed reset", last?.dates ?? "None yet",
-                     last.map { $0.change + "\n" + $0.window } ?? "Waiting for a refill")
-                    .help(last?.help ?? "A scheduled date alone cannot establish a refill.")
-            }
-            if let report = history.report {
-                HStack(alignment: .firstTextBaseline) {
-                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary)
-                    Text("History estimate").fontWeight(.medium)
-                    Text(report.prediction).foregroundStyle(.secondary)
-                }.font(.callout).help(report.reason)
-            }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.secondary.opacity(0.075), in: RoundedRectangle(cornerRadius: 12))
+        let saved = meter.account?.available.map { "\($0) saved reset" + ($0 == 1 ? "" : "s") }
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                dateCard("Next possible reset", icon: "clock.badge.questionmark",
+                         value: possible.0, detail: possible.1, color: accent)
+                dateCard("Next scheduled reset", icon: "calendar.badge.checkmark",
+                         value: next.map { day($0) } ?? "Awaiting update",
+                         detail: next.map { clock($0) + " · Scheduled by ChatGPT" } ?? "Waiting for a weekly reading",
+                         color: refillColor)
+            }.fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Weekly balance").foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(quota.percentage.map { $0 + " left" } ?? "Unavailable").font(.title3.bold())
+                        if let saved { Text(saved).font(.callout).foregroundStyle(.secondary) }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
+                    .accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Last observed reset").foregroundStyle(.secondary)
+                    if let last {
+                        let start = Date(timeIntervalSince1970: last.before)
+                        let end = Date(timeIntervalSince1970: last.after)
+                        let dates = ResetHistory.calendar.isDate(start, inSameDayAs: end)
+                            ? day(start) : day(start, weekday: false) + " – " + day(end, weekday: false)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(dates).font(.title3.bold())
+                            Text(last.change).font(.callout.weight(.semibold)).foregroundStyle(refillColor)
+                        }
+                    } else { Text("None yet").font(.title3.bold()) }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(last?.accessibility ?? "No observed resets yet")
+                    .help(last?.help ?? "Waiting for a refill")
+            }.monospacedDigit()
+        }
     }
 
-    private func trend(_ report: Report) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private func balanceBar(_ item: ResetHistory.BalanceDay, today: Bool) -> some View {
+        let label = day(item.date, weekday: false)
+        let color = item.refill ? refillColor : accent
+        let percent = item.left.map { QuotaDisplay.number(remaining: $0) + "%" }
+        let detail = [day(item.date), item.reading.map { clock($0) + " PT" },
+                      percent.map { $0 + " left" } ?? "No reading", item.refill ? "Refill observed" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+        return VStack(spacing: 5) {
+            HStack(spacing: 1) {
+                if item.refill { Image(systemName: "arrow.up").font(.caption.bold()) }
+                Text(percent ?? "—").monospacedDigit()
+            }.font(.callout.weight(.semibold)).foregroundStyle(item.refill ? color : .primary)
+                .lineLimit(1).minimumScaleFactor(0.72)
+            ZStack(alignment: .bottom) {
+                if let value = item.left {
+                    RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.10))
+                    RoundedRectangle(cornerRadius: 4).fill(color)
+                        .frame(height: CGFloat(value) * 0.76)
+                } else {
+                    RoundedRectangle(cornerRadius: 4).strokeBorder(Color.secondary.opacity(0.35),
+                                                                    style: StrokeStyle(dash: [3, 3]))
+                }
+            }.frame(maxWidth: 32).frame(height: 76)
+            Text(today ? "Today" : label).font(.caption.weight(today ? .semibold : .regular))
+                .foregroundStyle(today ? Color.primary : .secondary).lineLimit(1).minimumScaleFactor(0.82)
+        }.frame(maxWidth: .infinity).contentShape(Rectangle())
+            .help(detail).accessibilityElement(children: .ignore).accessibilityLabel(detail)
+    }
+
+    private func trend(_ report: Report, _ now: Date) -> some View {
+        let live = meter.quota(at: now).percentage == nil ? nil : meter.account?.weekly
+        let days = report.balanceDays(at: now, live: live)
+        return VStack(alignment: .leading, spacing: 12) {
+            Divider()
             HStack {
-                Text("Weekly balance").font(.headline)
+                Text("Weekly balance left").font(.headline)
+                Text("Last reading each day").foregroundStyle(.secondary)
                 Spacer()
-                Text("Last 10 days").foregroundStyle(.secondary)
-            }
-            Chart {
-                ForEach(report.trend.indices, id: \.self) { i in
-                    let p = report.trend[i]
-                    let date = Date(timeIntervalSince1970: p.at)
-                    LineMark(x: .value("Time", date), y: .value("Remaining", p.left),
-                             series: .value("Period", String(p.segment)))
-                        .foregroundStyle(accent).lineStyle(StrokeStyle(lineWidth: 2))
-                    if i == 0 || i == report.trend.count-1 || report.trend[i-1].segment != p.segment {
-                        PointMark(x: .value("Time", date), y: .value("Remaining", p.left))
-                            .foregroundStyle(accent).symbolSize(26)
-                    }
+                if days.contains(where: { $0.refill }) {
+                    Label("Refill", systemImage: "arrow.up").foregroundStyle(refillColor)
                 }
-            }
-            .chartXScale(domain: Date(timeIntervalSince1970: report.trendStart)...Date(timeIntervalSince1970: report.now))
-            .chartYScale(domain: 0...100)
-            .chartYAxis {
-                AxisMarks(position: .leading, values: [0, 50, 100]) { mark in
-                    AxisGridLine()
-                    if let n = mark.as(Int.self) { AxisValueLabel { Text("\(n)%") } }
+                if days.contains(where: { $0.left == nil }) {
+                    Text("— No reading").foregroundStyle(.secondary)
                 }
-            }
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisValueLabel(format: .dateTime.month().day()) } }
-            .frame(height: 136)
-            .accessibilityLabel("Percentage of weekly allowance remaining over ten days")
+            }.font(.callout)
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(days.indices, id: \.self) { i in
+                    balanceBar(days[i], today: i == days.count - 1)
+                }
+            }.accessibilityElement(children: .contain)
+                .accessibilityLabel("Weekly allowance left at the last reading each day")
         }
     }
 
@@ -92,7 +173,7 @@ struct ResetHistoryView: View {
                 Text(title).fontWeight(.medium)
                 Spacer(minLength: 8)
                 Text(value).fontWeight(.semibold).monospacedDigit()
-                    .foregroundStyle(early ? Color.green : .primary)
+                    .foregroundStyle(early ? refillColor : .primary)
             }
             if !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(.secondary) }
             Divider().padding(.top, 5)
@@ -126,8 +207,6 @@ struct ResetHistoryView: View {
             let resets = report.events.filter { kinds.contains($0.first.flatMap { $0 } ?? "") }
             let others = report.events.filter { !kinds.contains($0.first.flatMap { $0 } ?? "") }
             Text("\(report.refills) observed · \(report.early) early · \(report.fits) fit the schedule").font(.headline)
-            Text("Each range spans the last lower balance and the first higher one. Times in Pacific time.")
-                .font(.callout).foregroundStyle(.secondary)
             eventRows(resets)
             if !others.isEmpty {
                 DisclosureGroup("Other changes and gaps") { eventRows(others) }
@@ -164,12 +243,12 @@ struct ResetHistoryView: View {
         }
     }
 
-    private func reportBody(_ report: Report) -> some View {
+    private func reportBody(_ report: Report, _ now: Date) -> some View {
         let enabled = ["allowed", "submitted"].contains(report.permission)
         let alerts = report.alertMode == "off" ? "Off" : enabled ? "On" : "Check settings"
         let choices = Section.allCases.filter { $0 != .older || !report.past.isEmpty || !report.older.isEmpty }
         return Group {
-            if !report.trend.isEmpty { trend(report) }
+            if !report.trend.isEmpty || meter.quota(at: now).percentage != nil { trend(report, now) }
             HStack {
                 Picker("History", selection: $section) {
                     ForEach(choices, id: \.self) { item in Text(item.rawValue).tag(item) }
@@ -184,6 +263,8 @@ struct ResetHistoryView: View {
             records(report)
             DisclosureGroup("How estimates and alerts work") {
                 VStack(alignment: .leading, spacing: 8) {
+                    Text("After an early refill, the previous date from ChatGPT stays visible until it passes. Another refill on that date is uncertain.")
+                    Text("History estimate · " + report.prediction).fontWeight(.medium)
                     Text(report.reason)
                     Text("Early reset alerts · " + alerts).fontWeight(.medium)
                     Text("When alerts are on, this Mac checks again before sending a notification. Manage banners in System Settings → Notifications → Cost Lens Alerts.")
@@ -196,13 +277,13 @@ struct ResetHistoryView: View {
     }
 
     var body: some View {
-        let now = Date()
+        let now = meter.dashboardNow
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Reset history").font(.title2.weight(.semibold))
                 Spacer()
                 if let detail = meter.visibleResetHistory(at: now)?.report {
-                    Text("Last reading " + detail.updated + " PT").font(.caption).foregroundStyle(.secondary)
+                    Text("Pacific time · Last logged " + detail.updated).font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 12)
             if let history = meter.visibleResetHistory(at: now) {
@@ -210,7 +291,7 @@ struct ResetHistoryView: View {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         summary(history, now)
                         if let report = history.report {
-                            reportBody(report)
+                            reportBody(report, now)
                         } else {
                             Text("Update the local reset history companion to see the full log here.").foregroundStyle(.secondary)
                         }

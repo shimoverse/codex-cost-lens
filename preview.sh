@@ -14,6 +14,7 @@ render_artwork "$OUT/preview-art" --dmg
 cp Info.plist "$OUT/preview.plist"
 plutil -replace CFBundleIdentifier -string local.costlens.CodexMeter.preview "$OUT/preview.plist"
 swiftc "${FLAGS[@]}" -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$OUT/preview.plist" -D RENDER "${CORE[@]}" "${UI[@]}" Preview.swift "${OBJECTS[@]}" -o "$OUT/preview"
+python3 reset-history/preview.py "$OUT/reset-sample"
 "$OUT/preview"
 
 # Publish only the public sample screens. Leave experiments and local files alone.
@@ -21,7 +22,7 @@ if [[ "${1:-}" == --update-docs ]]; then
     for name in app-icon activity chat-search chat-text community comparison daily-costs daily-dark \
         daily-messages daily-models effort enter-code google-connected google hermes-local hermes \
         install linked menu-bar onboarding openclaw pricing project-chats-dark project-chats \
-        projects rolling setup sync; do
+        projects reset-history reset-history-dark rolling setup sync; do
         cp "$OUT/$name.png" "docs/$name.png"
     done
     cp "$OUT/panel.png" docs/menu.png

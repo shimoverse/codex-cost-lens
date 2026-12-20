@@ -47,7 +47,7 @@ import AppKit
     @MainActor static func menuBar(_ sample: QuotaDisplay, now: Date) throws {
         precondition(CostLensMark.menuIcon.isTemplate && CostLensMark.menuIcon.size == NSSize(width: 18, height: 18))
         precondition(!CostLensMark.lightTitle.isTemplate && !CostLensMark.darkTitle.isTemplate)
-        for symbol in [LensSymbol.messages, LensSymbol.resetHistory, LensSymbol.pairingCode,
+        for symbol in ["clock.badge.questionmark", "calendar.badge.checkmark", LensSymbol.messages, LensSymbol.resetHistory, LensSymbol.pairingCode,
                        LensSymbol.cloudSync, LensSymbol.externalLink] {
             precondition(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, symbol)
         }
@@ -143,8 +143,29 @@ import AppKit
         try render(start, "google-signed-out")
     }
 
+    @MainActor static func resetScreens() throws {
+        let meter = Meter(start: false)
+        let calendar = ResetHistory.calendar
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 14))!
+        let scheduled = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 12))!
+        meter.online = true
+        meter.snapshot = Snapshot(date: now)
+        meter.account = AccountStatus(checked: now, weekly: WeeklyUsage(used: 24, recorded: now, resets: scheduled),
+                                      available: 2, nextExpiry: nil, scope: nil, syncID: String(repeating: "a", count: 64))
+        meter.plan = Plan(day: 22, price: 20)
+        meter.rebuild(at: now)
+        meter.loadSampleHistory(at: now, from: URL(fileURLWithPath: ".build/reset-sample"))
+        let history = meter.visibleResetHistory(at: now)
+        precondition(history?.nextPossible(at: now, scheduled: scheduled)?.source == .previous)
+        let page = ProjectDetails(meter: meter, destinations: Destinations(), selection: .current, page: .constant(.resets))
+        try render(page.frame(width: 980, height: 650), "reset-history")
+        try render(page.frame(width: 980, height: 650), "reset-history-dark", dark: true)
+        try render(page.frame(width: 800, height: 490), "reset-history-small")
+    }
+
     @MainActor static func main() throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        try resetScreens()
         try installer()
         try setupScreens()
         let meter = Meter(start: false)

@@ -9,18 +9,74 @@ struct ResetHistory {
     let last: Observation?
     let report: Report?
 
+    // Dates in the companion's daily log and CSV are always Pacific.
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        return calendar
+    }()
+
+    struct Possibility: Decodable {
+        enum Source: String, Decodable { case previous, personal, weekly }
+        let source: Source
+        let start, end: Double
+    }
+
+    struct BalanceDay {
+        let date: Date
+        var reading: Date?
+        var left: Double?
+        var refill = false
+    }
+
     struct Report: Decodable {
         struct Point: Decodable {
             let at, left: Double
             let segment: Int
+            let refill: Bool?
         }
         let scope, state, updated, prediction, reason, start: String
         let permission, alertMode: String
         let at, now, trendStart: Double
+        let due: Double?
+        let outlook: [Possibility]?
         let trend: [Point]
         let early, fits, refills: Int
         let events, older: [[String?]]
         let daily, past, credits, deltas, alerts: [[String]]
+
+        func balanceDays(at now: Date, live: WeeklyUsage?) -> [BalanceDay] {
+            let calendar = ResetHistory.calendar
+            let today = calendar.startOfDay(for: now)
+            var days = (-9...0).map { BalanceDay(date: calendar.date(byAdding: .day, value: $0, to: today)!) }
+            func include(_ date: Date, _ left: Double, _ refill: Bool) {
+                guard date <= now, let i = days.lastIndex(where: { $0.date <= date }) else { return }
+                if refill { days[i].refill = true }
+                if date >= (days[i].reading ?? .distantPast) {
+                    days[i].reading = date
+                    days[i].left = left
+                }
+            }
+            for point in trend {
+                include(Date(timeIntervalSince1970: point.at), point.left, point.refill == true)
+            }
+            if let live, live.valid(at: now), (0...100).contains(live.remaining) {
+                include(live.recorded, live.remaining, false)
+            }
+            // Old companions already mark confirmed refills in the daily log.
+            if outlook == nil {
+                let format = Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()
+                for i in days.indices where days[i].left != nil {
+                    let key = days[i].date.formatted(format)
+                    days[i].refill = daily.contains { row in
+                        row.count == 7 && row[0] == key && row[4].components(separatedBy: " · ").contains {
+                            Observation.Kind(rawValue: $0) != nil
+                        }
+                    }
+                }
+            }
+            return days
+        }
 
         static func load(from directory: URL, scope: String) -> Report? {
             let url = directory.appendingPathComponent("reset-history.json")
@@ -34,6 +90,26 @@ struct ResetHistory {
                       (report.trendStart...report.now).contains($0.at) && (0...100).contains($0.left)
                   }) else { return nil }
             return report
+        }
+    }
+
+    func nextPossible(at now: Date, scheduled: Date?) -> Possibility? {
+        // A new live deadline can arrive before the companion's next poll.
+        // Suppress the old cycle until both readings agree.
+        guard let report, let due = report.due, let scheduled, scheduled > now,
+              abs(scheduled.timeIntervalSince1970 - due) < 600,
+              let last, last.after <= report.at else { return nil }
+        let deadline = scheduled.timeIntervalSince1970
+        let previous = Possibility(source: .previous, start: last.due, end: last.due)
+        let candidates = report.outlook ?? [previous]
+        return candidates.first { item in
+            guard item.start <= item.end, item.end - item.start <= 86400,
+                  item.start <= deadline, item.end > now.timeIntervalSince1970 else { return false }
+            if item.source == .previous {
+                return last.kind == .early && report.events.first?.first == "Early" &&
+                    item.start == last.due && item.end == last.due && last.due <= deadline - 600
+            }
+            return item.start > last.before
         }
     }
 
@@ -131,6 +207,12 @@ struct QuotaDisplay {
     let title: String
     let accessibility: String
 
+    static func number(remaining value: Double) -> String {
+        if value > 0 && value < 100 - 99.9 { return "<0.1" }
+        if value < 100 && value > 99.9 { return ">99.9" }
+        return value.formatted(.number.precision(.fractionLength(0...1)))
+    }
+
     init(online: Bool, checking: Bool, report: AccountStatus?, now: Date) {
         guard online, let report, report.fresh(now), let weekly = report.weekly,
               weekly.valid(at: now), (0...100).contains(weekly.used) else {
@@ -140,11 +222,7 @@ struct QuotaDisplay {
             accessibility = "ChatGPT Cost Lens, weekly Codex allowance on your ChatGPT plan, " + status
             return
         }
-        let value = weekly.remaining
-        let number: String
-        if weekly.used < 100 && weekly.used > 99.9 { number = "<0.1" }
-        else if weekly.used > 0 && weekly.used < 0.1 { number = ">99.9" }
-        else { number = value.formatted(.number.precision(.fractionLength(0...1))) }
+        let number = Self.number(remaining: weekly.remaining)
         title = number + "%"
         percentage = title
         accessibility = "ChatGPT Cost Lens, " + number + " percent of weekly Codex allowance remaining on your ChatGPT plan"

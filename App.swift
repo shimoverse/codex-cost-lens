@@ -319,6 +319,12 @@ struct CostLensTitle: View {
         QuotaDisplay(online: online, checking: checking, report: account, now: now)
     }
 
+    #if RENDER
+    func loadSampleHistory(at now: Date, from folder: URL) {
+        resetHistory = ResetHistory(for: account, now: now, in: folder)
+    }
+    #endif
+
     func visibleResetHistory(at now: Date) -> ResetHistory? {
         guard online, !checking, let account, account.fresh(now), let history = resetHistory,
               account.syncID == history.scope else { return nil }

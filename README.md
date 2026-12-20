@@ -24,7 +24,7 @@ The signed download works without a GitHub account, developer tools or an API ke
 | Feature | What you can do |
 | --- | --- |
 | [Menu bar](docs/setup.md#4-check-the-menu-bar) | Check your weekly balance, next reset, saved resets and earliest expiry when available. |
-| [Reset history](reset-history/README.md) | Review observed refills and daily balances with the optional local companion. Install it separately on each Mac you want to track. |
+| [Reset history](reset-history/README.md) | Compare a possible early reset with ChatGPT’s schedule and see [daily balances and refill days](docs/reset-history.png). Install the optional companion on each Mac you want to track. |
 | [Daily costs](docs/coverage.md#daily-costs) | See the daily estimate, [cost by model](docs/daily-models.png) or [prompts and replies on this Mac](docs/daily-messages.png). Click a bar to keep that day selected. |
 | [Projects and chats](#projects-and-chats) | Rank local projects by cost, search chats, open a conversation in ChatGPT or Codex, or reveal a folder in Finder. |
 | [Models and pricing](#compare-costs) | Compare your monthly fee with API rates. Inspect input, cache and output costs by model or see averages by reasoning effort. |
