@@ -18,10 +18,10 @@ export const guides = [
       <ol>
         <li>Check your chip and macOS version in <strong>Apple menu → About This Mac</strong>.</li>
         <li><a href="${repo}/releases/latest/download/Cost-Lens.dmg">Download the signed Mac installer</a> and open <strong>Cost-Lens.dmg</strong>. Drag <strong>ChatGPT Cost Lens</strong> into <strong>Applications</strong>.</li>
-        <li>Eject the disk image. Open the app from Applications and choose <strong>Use this Mac only</strong>. You can <a href="/docs/sync/">connect another Mac</a> later.</li>
+        <li>Eject the disk image. Open the app from Applications. With iCloud Drive enabled, a fresh install can <a href="/docs/sync/#icloud">connect automatically</a>. Choose <strong>Done</strong> to stay connected. For local use, choose <strong>Turn off iCloud on this Mac</strong> if shown, then <strong>Use this Mac only</strong>.</li>
       </ol>
       ${screen('install', 'A drag arrow leads from the Cost Lens icon to the Applications folder.', 'Open the copy in Applications after installation.', 1240, 700)}
-      ${screen('onboarding', 'Welcome screen with options for using one Mac, connecting by code or signing in with Google.', 'Choose Use this Mac only to get started without syncing.', 808, 758)}
+      ${screen('onboarding', 'Welcome screen with options for using one Mac, connecting by code or signing in with Google.', 'These choices appear when iCloud sync is off.', 808, 758)}
 
       <h2>Connect your weekly balance</h2>
       <p>Sign in with ChatGPT in a supported Codex client on your Mac. Cost Lens looks for Codex inside ChatGPT for Mac first, then Codex for Mac, then the Codex command-line app. Sign in to the first one installed. A browser session alone won’t supply the reading.</p>
@@ -109,7 +109,14 @@ export const guides = [
     intro: 'Combine eligible usage from up to six Macs. Each Mac reads the same weekly balance independently, so the percentages never add together.',
     body: `
       <h2>Before you connect</h2>
-      <p><a href="/docs/setup/">Install Cost Lens</a> on each Mac. Enable weekly checks and sign in to Codex with the same ChatGPT account and workspace. Different Apple Accounts are fine. Review <a href="/docs/privacy/">what sync shares</a> before connecting.</p>
+      <p><a href="/docs/setup/">Install Cost Lens</a> on each Mac. Enable weekly checks and sign in to Codex with the same ChatGPT account and workspace. With different Apple Accounts, use code pairing or Google sync. Review <a href="/docs/privacy/">what sync shares</a> before connecting.</p>
+
+      <h2 id="icloud">Connect automatically with iCloud Drive</h2>
+      <p>Use the same Apple Account with iCloud Drive enabled on each Mac. Open the signed Cost Lens app, version 0.17.0 or later. A fresh install checks your Codex workspace and connects automatically. No code or primary Mac is needed.</p>
+      <p>Set your renewal day and fee once. The most recent edit sets the plan and billing time zone on both Macs. Matching requests count once, even if both Macs recorded them.</p>
+      ${screen('icloud', 'Cost Lens showing usage from two Macs with options to edit the plan, sync now or turn off iCloud.', 'Open iCloud sync to see how many Macs have contributed. Sample data shown.', 808, 756)}
+      <p><strong>Upgrading?</strong> Your existing choice stays in place. For a local setup, choose <strong>Sync Macs → Sync with iCloud</strong>. Disconnect code pairing before changing methods. Macs already using Google stay in Google mode.</p>
+      <p>Cost Lens checks about once a minute while awake. Allow time for iCloud to download files, then choose <strong>Sync now</strong>. Changing the Apple Account or workspace pauses sharing.</p>
 
       <h2>Pair nearby Macs with a code</h2>
       <p>Choose this option to send records directly between your Macs. Keep both awake on the same Wi-Fi or Ethernet network with Cost Lens running. Allow Local Network access if prompted.</p>
@@ -164,7 +171,7 @@ export const guides = [
     intro: 'Cost Lens calculates estimates on your Mac. You control account checks, syncing, software updates and optional analytics separately.',
     body: `
       <h2>Work from local records</h2>
-      <p>Choose <strong>Use this Mac only</strong> during setup to keep estimates out of sync. For local records alone, turn off weekly checks in plan settings and <strong>Automatic updates</strong> under the version number. Leave analytics and optional integrations off.</p>
+      <p>For local use, choose <strong>Turn off iCloud on this Mac</strong> if shown, then <strong>Use this Mac only</strong>. For local records alone, turn off weekly checks in plan settings and <strong>Automatic updates</strong> under the version number. Leave analytics and optional integrations off.</p>
       <p>Turning off weekly checks clears local account history and pauses sync. Without account verification, usage from different accounts sharing the same Mac folders can appear together.</p>
 
       <h2>What stays on this Mac?</h2>
@@ -178,11 +185,12 @@ export const guides = [
       </ul>
 
       <h2>What changes when I sync?</h2>
-      <p>Both <a href="/docs/sync/">sync methods</a> share your plan, billing time zone, device identifiers and usage records. Records can include hashed request identifiers, times, model, source, token counts, speed, effort and tool categories. Codex credentials, original logs, invoices and chat exports stay out of sync.</p>
+      <p>All <a href="/docs/sync/">sync methods</a> share your plan, billing time zone, device identifiers and usage records. Records can include hashed request identifiers, times, model, source, token counts, speed, effort and tool categories. Codex credentials, original logs, invoices and chat exports stay out of sync.</p>
+      <p>On a new installation with iCloud Drive, sharing starts automatically once your Codex workspace is verified. Each Mac saves its own records in a private Cost Lens container in iCloud. Hermes and OpenClaw records stay out of iCloud sync.</p>
       <p>Code pairing sends records directly between your Macs. Google sync stores shared records in the maintainers’ Firebase project. After your first successful Google sync, that Mac stays in Google mode. Sharing Hermes or OpenClaw usage requires a separate choice for each.</p>
 
       <h2>Stop sharing</h2>
-      <p>For code pairing, remove the linked Mac from the primary and disconnect on the linked Mac. For Google, <strong>Sign out</strong> disconnects this Mac and leaves the cloud copy in place. <strong>Delete synced data</strong> removes the shared plan and usage for <strong>every Mac in the workspace</strong>. Devices can retain earlier local copies.</p>
+      <p>Choose <strong>iCloud sync → Turn off iCloud on this Mac</strong> to stop future sharing. Earlier copies stay in iCloud. For code pairing, remove the linked Mac from the primary and disconnect on the linked Mac. For Google, <strong>Sign out</strong> disconnects this Mac and leaves the cloud copy in place. <strong>Delete synced data</strong> removes the shared plan and usage for <strong>every Mac in the workspace</strong>. Devices can retain earlier local copies.</p>
       <p>Read the <a href="${source}/docs/coverage.md#privacy">full app privacy details</a> and <a href="${source}/docs/sync.md#disconnect-a-mac">disconnection instructions</a>.</p>
 
       <h2 id="contact-data">When you contact us</h2>

@@ -125,14 +125,15 @@ const tour = `<section id="tour" class="wrap section">
 
 const features = [
   ['lock', 'Calculated on your Mac', 'Cost Lens never syncs your prompts, replies or project names. Analytics starts off.', 'privacy','Privacy details'],
-  ['sync', 'Up to six Macs', 'Pair by code or sync through Google. See one estimate even when your Macs use different Apple Accounts.', 'sync','Compare sync options'],
+  ['sync', 'Up to six Macs', 'Open Cost Lens on each Mac to combine usage automatically with iCloud Drive. For different Apple Accounts, use a code or Google.', 'sync','Compare sync options'],
   ['chip', 'Track agent usage', 'Include direct Hermes requests with a plug-in. See OpenClaw usage from Telegram separately.', 'integrations','Set up integrations']
 ]
 const faq = [
   ['Is Cost Lens free?', `Yes. It’s free and <a href="${repo}">open source</a>. You don’t need an API key or a GitHub account. Your ChatGPT subscription is separate.`],
   ['How do I know if my subscription is worth keeping?', `<a href="/docs/setup/#plan">Enter your monthly fee and renewal day</a>, then choose a full month under <strong>Past cycles</strong>. If the API estimate is $42.60 and your plan costs $20, your fee is $22.60 lower for that month. If the estimate is lower, consider how much you use the other features in your plan before switching.`],
   ['Will I be charged for the usage I see?', `Cost Lens doesn’t bill you or run your work again. It uses OpenAI API rates to estimate the cost of your recorded work. Missing records can affect the total. <a href="/docs/estimates/">How estimates work</a>`],
-  ['Is Cost Lens completely local?', `Cost estimates run on your Mac. The live weekly balance connects to OpenAI, and update checks connect to GitHub. To work offline, choose <strong>Use this Mac only</strong> during setup, turn off weekly checks and automatic updates, and leave sync, analytics and integrations off. <a href="/docs/privacy/">Privacy settings</a>`],
+  ['Is Cost Lens completely local?', `Cost estimates run on your Mac. The live weekly balance connects to OpenAI, and update checks connect to GitHub. On a new Mac with iCloud Drive, eligible usage syncs automatically. To work offline, turn off iCloud sync in Cost Lens, choose <strong>Use this Mac only</strong> during setup, turn off weekly checks and automatic updates, and leave sync, analytics and integrations off. <a href="/docs/privacy/">Privacy settings</a>`],
+  ['How do I connect a second Mac?', 'Open Cost Lens on both Macs with iCloud Drive enabled, using the same Apple Account and ChatGPT workspace in Codex. Fresh installs connect automatically. Existing setups keep their sync choice. <a href="/docs/sync/#icloud">Check your connection</a>'],
   ['Which Macs can run Cost Lens?', `You need Apple silicon and macOS 26 or later. For a live weekly balance, sign in to <a href="/docs/setup/">Codex on your Mac</a> with a ChatGPT account that reports a weekly limit.`],
   ['Does it include ChatGPT on my phone or in a browser?', `That activity can count toward your weekly balance and daily account totals. Those totals don’t identify individual chats. You can <a href="/docs/estimates/#exports">estimate the visible text in a ChatGPT export</a> separately on your Mac.`]
 ]
