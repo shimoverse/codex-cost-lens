@@ -51,9 +51,19 @@ export function installAnalytics(win, doc) {
   let loaded = false;
   let openedFromSettings = false;
   let tag;
+  const page = {
+    page_location: pageLocation(canonical, win.location.href),
+    page_referrer: pageReferrer(doc.referrer),
+    page_title: doc.title,
+  };
+  if (new URL(win.location.href).searchParams.get('analytics_debug') === '1') page.debug_mode = true;
+  const collection = {
+    ...page, send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
+  };
+  const allowed = { ...advertisingDenied, analytics_storage: 'granted' };
 
   function track(event, parameters = {}) {
-    if (enabled) tag('event', event, parameters);
+    if (enabled) tag('event', event, { ...page, ...parameters, send_to: measurementId });
   }
 
   function enable() {
@@ -61,22 +71,17 @@ export function installAnalytics(win, doc) {
     win['ga-disable-' + measurementId] = false;
     if (!loaded) {
       win.dataLayer = win.dataLayer || [];
-      tag = function () { win.dataLayer.push(arguments); };
-      tag('consent', 'default', { ...advertisingDenied, analytics_storage: 'denied' });
+      win.gtag = function gtag() { win.dataLayer.push(arguments); };
+      tag = win.gtag;
+      // Basic consent: the tag is only initialized after an affirmative choice.
+      tag('consent', 'default', allowed);
+      // Set these before config, including for automatic engagement events.
+      tag('set', collection);
       tag('js', new Date());
+    } else {
+      tag('consent', 'update', allowed);
     }
-    tag('consent', 'update', { ...advertisingDenied, analytics_storage: 'granted' });
-    const config = {
-      send_page_view: false,
-      allow_google_signals: false,
-      allow_ad_personalization_signals: false,
-      page_location: pageLocation(canonical, win.location.href),
-      page_referrer: pageReferrer(doc.referrer),
-      page_title: doc.title,
-    };
-    // DebugView traffic is excluded from normal reports by the developer-traffic filter.
-    if (new URL(win.location.href).searchParams.get('analytics_debug') === '1') config.debug_mode = true;
-    tag('config', measurementId, config);
+    tag('config', measurementId, collection);
     enabled = true;
     track('page_view');
     if (!loaded) {
