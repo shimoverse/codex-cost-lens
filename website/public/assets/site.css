@@ -120,28 +120,25 @@ figcaption a,.features a,.faq>div>a,.library>a,.next a{white-space:nowrap;font-w
 .comparison tbody th{font-weight:500;letter-spacing:-.012em;text-wrap:pretty;color:#e4ecfa}
 .comparison thead th{padding-block:20px;color:#d2dff0;font-size:clamp(16px,1.33vw,19px);font-weight:620;letter-spacing:-.028em}
 .comparison thead th:first-child{color:var(--quiet);font-size:15px;font-weight:510;letter-spacing:0}
+.comparison thead small{display:block;color:var(--quiet);font-size:12px;font-weight:450;letter-spacing:0}
 .comparison td:nth-child(2){background:#42e6c110}
 .comparison thead th:nth-child(2){background:linear-gradient(180deg,#42e6c123,#42e6c110);box-shadow:inset 0 2px var(--mint);border-radius:12px 12px 0 0;color:var(--mint);white-space:nowrap}
 .comparison .i-orbit{margin-right:6px}
 .comparison tbody tr:hover{background:#ffffff06}
-.verdict{display:grid;place-items:center;margin:auto;width:26px;height:26px;border-radius:50%}
+.verdict{display:grid;place-items:center;margin:auto;width:26px;height:26px;border-radius:50%;color:#8496b0}
 .comparison .i-check{color:var(--mint);stroke-width:2.6}
 .verdict .i-check{height:21px;width:21px}
-.comparison .i-close{color:#8496b0}
-.verdict .i-close{height:18px;width:18px}
 .comparison td:nth-child(2) .verdict{background:var(--mint)}
 .comparison td:nth-child(2) .i-check{color:#042e32;stroke-width:3;width:17px;height:17px}
-.compare-key,.comparison details{font-size:14px;color:var(--quiet)}
-.compare-key{display:flex;gap:18px;align-items:center;margin-top:18px}
-.compare-key span{display:flex;align-items:center;gap:6px}
-.comparison details{padding:0}
+.comparison details{padding:0;font-size:14px;color:var(--quiet)}
 .comparison summary{font-size:15px;color:var(--bright);padding-block:15px 22px;justify-content:start;gap:9px;width:fit-content}
 .comparison summary .i{color:currentColor}
 .comparison details p{max-width:850px;margin:0 0 12px}
 .comparison dl{margin:20px 0 26px}
-.comparison dl div{display:flex;gap:12px;padding-block:5px}
+.comparison dl div{display:flex;gap:12px;padding-block:10px}
 .comparison dt{font-weight:560;color:var(--text);min-width:90px}
 .comparison dd{margin:0;display:flex;gap:6px 22px;flex-wrap:wrap}
+.comparison dd p{flex-basis:100%;margin:0}
 .comparison+.faq{padding-top:0}
 .faq{display:grid;grid-template-columns:34% 58%;gap:8%}
 .faq h2{margin:16px 0 24px}
@@ -308,7 +305,6 @@ article .shot{margin:0 auto}
   .interactive tbody th{font-size:14px;padding-block:12px}
   .interactive thead th,.interactive thead th:first-child{font-size:clamp(13px,3.6vw,15px);padding-block:15px}
   .interactive .i-orbit{display:none}
-  .compare-key{font-size:13px}
   .comparison dl div{display:block}
   .comparison dd{margin-top:4px}
 }

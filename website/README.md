@@ -14,9 +14,9 @@ Open http://127.0.0.1:4862/ for the site and /docs/ for the manual. HTML, robots
 
 Edit the homepage table and its source links in `compare.mjs`. Both layouts use the same table. On narrow screens, check the default ChatGPT view and each option under Compare with. With scripts disabled, all columns should remain available by horizontal scrolling.
 
-Include only features Cost Lens offers that distinguish it from at least one alternative. Each row needs an explicit decision for every product, in column order. A check covers documented support, including features that need setup or separate commands. A cross means the exact capability was not documented in the version reviewed.
+Compare specific tasks for Codex users. Each row needs an explicit decision for every product, in column order. Use `yes` for a verified match, including features that need setup or separate commands. Use `unknown` for an unconfirmed match. Render it as a neutral dash and credit related features under Sources and scope. Never infer lack of support from missing evidence.
 
-When refreshing the comparison, verify personal plan features in OpenAI’s usage guide, check the linked versions against the latest releases and update the review date and repository selection criteria. Distinguish provider credits, remaining allowance and estimated API prices.
+When refreshing the comparison, verify personal plan features in OpenAI’s usage guide, check the linked versions against the latest releases and update the review date and evidence links. Distinguish provider credits from API cost estimates, recorded speeds from repricing the same work, and Codex reports from other providers’ reports.
 
 ## Publishing
 

@@ -44,6 +44,15 @@ for (const path of readdirSync(root, { recursive: true })) {
 }
 
 if (!pages.has('/index.html')) errors.add('Missing public/index.html');
+const comparison = files.get('/index.html')?.toString().match(/<section [^>]*id="compare"[^>]*>[\s\S]*?<\/section>/)?.[0];
+if (!comparison?.includes('id="compare-table"')) errors.add('Missing homepage comparison');
+else {
+  if (/compare-key|Not documented|i-close|A cross means/i.test(comparison)) errors.add('Remove comparison legend and negative claims');
+  for (const [, cell] of comparison.matchAll(/<td>([\s\S]*?)<\/td>/g)) {
+    if (!(cell.includes('aria-label="Verified"') && cell.includes('i-check')) &&
+        !(cell.includes('aria-label="Unconfirmed"') && cell.includes('—'))) errors.add('Missing comparison evidence label');
+  }
+}
 for (const [name, link] of links) {
   const url = new URL(link, origin + name);
   if (url.href === installer) downloads++;

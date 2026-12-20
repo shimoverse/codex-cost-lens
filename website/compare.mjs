@@ -1,49 +1,77 @@
 import { icon } from './icons.mjs'
 
 const bar = 'https://github.com/steipete/CodexBar/blob/v0.87.0'
+const usage = 'https://github.com/ccusage/ccusage/blob/v20.1.3/docs/guide'
 const burn = 'https://github.com/getagentseal/codeburn/blob/desktop-v0.9.29'
 const products = [
-  { name: 'Cost Lens', links: [
-    ['Dashboard', '/docs/dashboard/'], ['Estimates', '/docs/estimates/'], ['Mac pairing', '/docs/sync/']
-  ] },
-  { name: 'ChatGPT', links: [
-    ['Personal plan usage and Top chats', 'https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan'],
-    ['Chat exports', 'https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data']
-  ] },
-  { name: 'CodexBar', links: [
-    ['v0.87.0 · Codex', `${bar}/docs/codex.md`], ['Reporting periods', `${bar}/docs/cost-reporting-periods.md`],
-    ['iCloud sync', `${bar}/docs/configuration.md#icloud-sync`]
-  ] },
-  { name: 'ccusage', links: [
-    ['v20.1.3 · Codex reports', 'https://github.com/ccusage/ccusage/blob/v20.1.3/docs/guide/codex/index.md']
-  ] },
-  { name: 'CodeBurn', links: [
-    ['Desktop v0.9.29', 'https://github.com/getagentseal/codeburn/tree/desktop-v0.9.29'],
-    ['Plans', `${burn}/docs/plans-and-quota.md`], ['Codex', `${burn}/docs/providers/codex.md`],
-    ['Paired devices', `${burn}/README.md#L492-L494`]
-  ] }
+  {
+    name: 'Cost Lens',
+    note: 'Compare your plan fee with estimated API costs since renewal. See costs for identifiable local projects and price the same requests at both speeds side by side. ChatGPT export estimates cover visible text. Sync up to six Macs by code or through Firebase with Google sign-in.',
+    links: [
+      ['v0.16.3', 'https://github.com/shimoverse/codex-cost-lens/releases/tag/v0.16.3'],
+      ['Dashboard', '/docs/dashboard/'], ['Estimates', '/docs/estimates/'], ['Mac sync', '/docs/sync/']
+    ]
+  },
+  {
+    name: 'ChatGPT', scope: 'Personal plans',
+    note: 'On personal plans, Top chats can show lifetime credits for recent chats on this device, plus model, effort and speed when available. You can also request a data export.',
+    links: [
+      ['Personal plan usage and Top chats', 'https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan'],
+      ['Chat exports', 'https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data']
+    ]
+  },
+  {
+    name: 'CodexBar',
+    note: 'See project costs, performance by effort and a cost breakdown by the speeds used. Share usage snapshots through iCloud or compare Macs over SSH.',
+    links: [
+      ['v0.87.0 · Codex', `${bar}/docs/codex.md`], ['Project reports and SSH', `${bar}/docs/cli.md`],
+      ['Effort', `${bar}/Sources/CodexBar/SpendDashboard/SpendSessionPerformanceView.swift#L136-L174`],
+      ['Speed breakdown', `${bar}/Sources/CodexBar/Menu/CostHistoryChartMenuView.swift#L1009-L1020`],
+      ['iCloud sync', `${bar}/docs/configuration.md#icloud-sync`]
+    ]
+  },
+  {
+    name: 'ccusage',
+    note: 'Run two reports on the same Codex logs, one at Standard rates and one at Fast rates. Codex reports group costs by date or session. The project grouping option applies to Claude Code.',
+    links: [
+      ['v20.1.3 · Codex reports', `${usage}/codex/index.md`], ['Speed pricing', `${usage}/codex/index.md#speed-pricing`],
+      ['Project options', `${usage}/cli-options.md#claude-project-options`]
+    ]
+  },
+  {
+    name: 'CodeBurn',
+    note: 'Set a custom monthly plan and reset day to compare the fee with estimated API costs. See project costs and each session’s recorded effort. Pair devices locally by PIN or send usage to a team server.',
+    links: [
+      ['Desktop v0.9.29', 'https://github.com/getagentseal/codeburn/tree/desktop-v0.9.29'],
+      ['Plans', `${burn}/docs/plans-and-quota.md`], ['Billing cycle', `${burn}/src/plan-usage.ts#L217-L269`],
+      ['Projects', `${burn}/docs/how-it-works.md#per-tool-data-locations-and-parsing`],
+      ['Effort', `${burn}/docs/providers/codex.md#recorded-effort`],
+      ['Local pairing', `${burn}/docs/web.md#combine-usage-across-your-devices`], ['Team sync', `${burn}/docs/sync/README.md`]
+    ]
+  }
 ]
 
-// Explicit verdicts keep a missing entry from silently turning into a cross.
+// Each cell records evidence for the exact task. Unknown never means unsupported.
+const yes = 'Verified'
+const unknown = 'Unconfirmed'
 const features = [
-  ['Plan fee vs. API cost this billing cycle', [true, false, false, false, true]],
-  ['Average cost by reasoning effort',         [true, false, false, false, false]],
-  ['Cost by project',                          [true, false, true,  false, true]],
-  ['Standard vs. Fast for the same work',      [true, false, false, true,  false]],
-  ['Cost estimates from ChatGPT exports',      [true, false, false, false, false]],
-  ['Local Mac pairing by code',                [true, false, false, false, true]],
-  ['Google sync across networks',              [true, false, false, false, false]]
+  ['Plan fee vs. estimated API cost this cycle', [yes, unknown, unknown, unknown, yes]],
+  ['Average request cost by reasoning effort',   [yes, unknown, unknown, unknown, unknown]],
+  ['Codex cost by project',                      [yes, unknown, yes,     unknown, yes]],
+  ['Standard vs. Fast for the same work',        [yes, unknown, unknown, yes,     unknown]],
+  ['Cost estimates from ChatGPT exports',        [yes, unknown, unknown, unknown, unknown]],
+  ['Local Mac pairing by code',                  [yes, unknown, unknown, unknown, yes]],
+  ['Sync Macs across networks with Google',      [yes, unknown, unknown, unknown, unknown]]
 ]
 for (const [label, cells] of features) {
-  if (cells.length !== products.length || !cells[0] || cells.every(Boolean) ||
-      Array.from(cells).some(value => typeof value !== 'boolean')) {
+  if (cells.length !== products.length || cells[0] !== yes || !cells.includes(unknown) ||
+      Array.from(cells).some(value => value !== yes && value !== unknown)) {
     throw new Error(`Check comparison row: ${label}`)
   }
 }
 
-function mark(supported) {
-  const status = supported ? 'Supported' : 'Not documented'
-  return `<span class="verdict" role="img" aria-label="${status}">${icon(supported ? 'check' : 'close')}</span>`
+function mark(status) {
+  return `<span class="verdict" role="img" aria-label="${status}" title="${status}">${status === yes ? icon('check') : '—'}</span>`
 }
 
 export const comparison = `<section class="wrap section comparison" id="compare" aria-labelledby="compare-title">
@@ -54,10 +82,10 @@ export const comparison = `<section class="wrap section comparison" id="compare"
     </select>
   </label>
   <div class="compare-scroll">
-    <table id="compare-table" aria-labelledby="compare-title" aria-describedby="compare-key">
+    <table id="compare-table" aria-labelledby="compare-title">
       <thead><tr>
-        <th scope="col">Features</th>
-        ${products.map(({name}, n) => `<th scope="col">${n === 0 ? icon('orbit') : ''}${name}</th>`).join('')}
+        <th scope="col">Codex features</th>
+        ${products.map(({name, scope}, n) => `<th scope="col">${n === 0 ? icon('orbit') : ''}${name}${scope ? `<small>${scope}</small>` : ''}</th>`).join('')}
       </tr></thead>
       <tbody>
         ${features.map(([label, cells]) => `<tr>
@@ -67,15 +95,12 @@ export const comparison = `<section class="wrap section comparison" id="compare"
       </tbody>
     </table>
   </div>
-  <p class="compare-key" id="compare-key">
-    <span>${icon('check')} Supported</span><span>${icon('close')} Not documented</span>
-  </p>
   <details>
     <summary>Sources and scope ${icon('plus')}</summary>
-    <p>Reviewed <time datetime="2026-12-19">December 19, 2026</time>. We compared selected Cost Lens features with ChatGPT personal plans and three open-source Codex trackers with over 10,000 GitHub stars each. A cross means we found no documented way to do that specific task in the version reviewed.</p>
-    <p>Cost Lens uses your saved fee and renewal day to compare your plan with estimated API costs. Your bill may differ. Export estimates cover visible chat text. Standard vs. Fast compares the same recorded work at both rates.</p>
-    <p>Combine eligible usage from up to six Macs, even with different Apple Accounts. Pair nearby Macs with a code or sign in to Google on each Mac to sync through Firebase. Project names and chat titles stay local.</p>
-    <p>ChatGPT’s Top chats shows lifetime credits where available. CodexBar supports iCloud snapshots and comparisons over SSH. CodeBurn supports custom plans and paired devices. ccusage can price the same work at Standard and Fast rates in separate reports.</p>
-    <dl>${products.map(({name, links}) => `<div><dt>${name}</dt><dd>${links.map(([label, url]) => `<a href="${url}">${label}</a>`).join('')}</dd></div>`).join('')}</dl>
+    <p>Reviewed <time datetime="2026-12-19">December 19, 2026</time>. This comparison covers the specific tasks we could verify in OpenAI’s personal plan guides and the linked releases. Other versions and plans may differ.</p>
+    <dl>${products.map(({name, note, links}) => `<div>
+      <dt>${name}</dt>
+      <dd><p>${note}</p>${links.map(([label, url]) => `<a href="${url}">${label}</a>`).join('')}</dd>
+    </div>`).join('')}</dl>
   </details>
 </section>`
