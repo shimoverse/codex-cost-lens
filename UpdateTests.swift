@@ -57,6 +57,26 @@ import Foundation
     rejected { _ = try release("v2.0.0", beta: true).isNewer(than: "0.1.0") }
     let data = Data("abc".utf8)
     try next.verify(data)
+    let tagURL = ReleaseSource.releasesURL.appending(path: "tag/v0.12.0")
+    let tag = try ReleaseSource.publicTag(from: tagURL)
+    let checksum = Data("\(digest.dropFirst(7))  Cost-Lens.dmg\n".utf8)
+    let direct = try ReleaseSource.publicRelease(tag: tag, checksum: checksum, size: 3)
+    precondition(direct.tagName == next.tagName)
+    try direct.verify(data)
+    let directURL = try ReleaseSource.installerURL(direct)
+    precondition(directURL.absoluteString == "https://github.com/shimoverse/codex-cost-lens/releases/download/v0.12.0/Cost-Lens.dmg")
+    for invalid in [ReleaseSource.publicLatestURL, URL(string: "https://github.com/other/repo/releases/tag/v0.12.0")!,
+                    tagURL.appending(path: "extra"), ReleaseSource.releasesURL.appending(path: "tag/v0.12.0-beta"),
+                    URL(string: tagURL.absoluteString + "?unexpected=1")!] {
+        rejected { _ = try ReleaseSource.publicTag(from: invalid) }
+    }
+    for invalid in ["", "\(digest.dropFirst(7))  Other.dmg", "bad  Cost-Lens.dmg",
+                    "\(digest.dropFirst(7))  Cost-Lens.dmg\nextra"] {
+        rejected { _ = try ReleaseSource.publicRelease(tag: tag, checksum: Data(invalid.utf8), size: 3) }
+    }
+    rejected { _ = try ReleaseSource.publicRelease(tag: tag, checksum: checksum, size: -1) }
+    rejected { _ = try ReleaseSource.publicRelease(tag: tag, checksum: checksum, size: 100_000_001) }
+    rejected { _ = try ReleaseSource.publicRelease(tag: "v0.12.0-beta", checksum: checksum, size: 3) }
     rejected { try next.verify(Data("abc!".utf8)) }
     rejected { try next.verify(Data("bad".utf8)) }
     for assets: [UpdateRelease.Asset] in [[], [dmg, dmg], [.init(name: "other", size: 3, digest: digest)],
