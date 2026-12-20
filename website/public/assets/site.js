@@ -58,6 +58,56 @@ if (comparison) {
   comparison.classList.add('interactive')
 }
 
+const contact = document.querySelector('#contact-form')
+if (contact) {
+  const button = contact.querySelector('button')
+  const status = contact.querySelector('[role="status"]')
+  const message = contact.elements.message
+  contact.addEventListener('input', () => {
+    message.setCustomValidity('')
+    status.textContent = ''
+    status.className = ''
+  })
+  contact.addEventListener('submit', async event => {
+    event.preventDefault()
+    if (button.disabled) return
+    if (!message.value.trim()) {
+      message.setCustomValidity('Please enter a message.')
+      message.reportValidity()
+      return
+    }
+    const data = Object.fromEntries(new FormData(contact))
+    button.disabled = true
+    message.readOnly = contact.elements.email.readOnly = true
+    status.className = ''
+    status.textContent = 'Sending…'
+    try {
+      const response = await fetch(contact.action, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data), signal: AbortSignal.timeout(15000),
+        credentials: 'omit', referrerPolicy: 'same-origin', mode: 'same-origin'
+      })
+      if (response.ok && (await response.json()).sent === true) {
+        contact.reset()
+        status.className = 'success'
+        status.textContent = 'Message sent. Thanks for getting in touch!'
+      } else {
+        status.className = 'error'
+        status.textContent = response.status === 429 ? 'Please try again later or email us directly.'
+          : response.status === 400 ? 'Check your email address and message, then try again.'
+          : 'We couldn’t send your message. Please email us directly.'
+      }
+    } catch {
+      status.className = 'error'
+      status.textContent = 'We couldn’t confirm delivery. Your message is still here. You can email us directly.'
+    } finally {
+      message.readOnly = contact.elements.email.readOnly = false
+      button.disabled = false
+    }
+  })
+  contact.hidden = false
+}
+
 const dialog = document.querySelector('dialog')
 const viewport = dialog.querySelector('.viewport')
 const zoom = dialog.querySelector('.large-shot')

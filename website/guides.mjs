@@ -93,7 +93,7 @@ export const guides = [
       <p>In <strong>Compare API costs → Model requests</strong>, compare the same recorded work at Standard and Fast prices. Adjust searches or expand <strong>Extras</strong> for voice and image output. These comparisons leave your tracked total unchanged.</p>
       ${screen('comparison', 'Standard and Fast prices side by side for the same set of model requests.', 'Sample comparison. The calculator excludes estimated account history.')}
 
-      <h2>What about phone and browser chats?</h2>
+      <h2 id="exports">What about phone and browser chats?</h2>
       <p>Work on another device can affect the same weekly allowance. Daily account totals can include those tokens without identifying the chat or device. To price the visible text separately, use a ChatGPT export if your plan supports it.</p>
       <ol>
         <li><a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data">Request an export from ChatGPT</a> and download it to your Mac.</li>
@@ -184,6 +184,9 @@ export const guides = [
       <h2>Stop sharing</h2>
       <p>For code pairing, remove the linked Mac from the primary and disconnect on the linked Mac. For Google, <strong>Sign out</strong> disconnects this Mac and leaves the cloud copy in place. <strong>Delete synced data</strong> removes the shared plan and usage for <strong>every Mac in the workspace</strong>. Devices can retain earlier local copies.</p>
       <p>Read the <a href="${source}/docs/coverage.md#privacy">full app privacy details</a> and <a href="${source}/docs/sync.md#disconnect-a-mac">disconnection instructions</a>.</p>
+
+      <h2 id="contact-data">When you contact us</h2>
+      <p>The <a href="/#contact">website contact form</a> sends your email address and message through Vercel to our AgentMail inbox so we can reply. We keep your message in our mailbox and temporarily use your IP address to limit spam. The form doesn’t attach app data or logs. Please leave out private chat text, invoices, pairing codes and passwords.</p>
     `,
   },
 ]

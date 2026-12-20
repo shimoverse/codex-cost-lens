@@ -25,7 +25,7 @@ header a,footer a,.secondary{color:inherit}
 .brand{display:inline-flex;gap:9px;align-items:center;font-size:22px;font-weight:680;letter-spacing:-.045em;white-space:nowrap}
 .brand img{margin-left:-4px}
 header nav,footer nav{display:flex;align-items:center;gap:34px;font-size:14px;font-weight:520}
-header nav{margin-left:auto}
+header nav{margin-left:auto;white-space:nowrap}
 header nav a,footer nav a,.secondary{transition:color .18s;color:#e4ecfa}
 header a:hover,footer a:hover,.actions a:hover,.demo a:hover,.eyebrow:hover{text-decoration:none}
 header nav a:hover,footer nav a:hover,.secondary:hover{color:var(--mint)}
@@ -140,8 +140,8 @@ figcaption a,.features a,.faq>div>a,.library>a,.next a{white-space:nowrap;font-w
 .comparison dd{margin:0;display:flex;gap:6px 22px;flex-wrap:wrap}
 .comparison dd p{flex-basis:100%;margin:0}
 .comparison+.faq{padding-top:0}
-.faq{display:grid;grid-template-columns:34% 58%;gap:8%}
-.faq h2{margin:16px 0 24px}
+.faq,.contact{display:grid;grid-template-columns:34% 58%;gap:8%}
+.faq h2,.contact h2{margin:16px 0 24px}
 details{border-bottom:1px solid var(--line);padding:22px 0}
 summary{display:flex;align-items:center;justify-content:space-between;gap:24px;font-size:18px;font-weight:540;letter-spacing:-.018em;list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -149,6 +149,22 @@ summary:hover,details[open] summary{color:var(--bright)}
 summary .i{transition:transform .2s;color:var(--quiet)}
 details[open] .i{transform:rotate(45deg)}
 .faq p{margin:12px 44px 0 0}
+.contact{border-top:1px solid var(--line);padding-block:64px 84px}
+.contact p{color:var(--quiet);max-width:36ch}
+.email{display:inline-block;margin-top:12px;font-size:18px;font-weight:540}
+.contact form{padding-top:16px}
+.contact label{display:block;font-weight:540;margin-bottom:7px}
+.contact :is(input,textarea){display:block;width:100%;background:#0d192c;border:1px solid #647893;border-radius:11px;padding:12px 15px;font:inherit;color:inherit}
+.contact input{margin-bottom:18px}
+.contact textarea{resize:vertical;min-height:118px}
+#contact-help{max-width:none;font-size:14px;margin:10px 0 22px}
+#contact-help a{text-decoration:underline;text-underline-offset:3px}
+.send{display:flex;align-items:center;gap:16px}
+.send button{flex:none}
+.send button:disabled{cursor:wait;opacity:.72;transform:none}
+.send p{font-size:14px}
+.send .success{color:var(--mint)}
+.send .error{color:#ffc6b8}
 .end{text-align:center;padding:68px 20px 116px;background:linear-gradient(to bottom,var(--night),#060d1a66 55%,var(--night)),url(aurora.webp) center 73%/cover}
 .end img{margin:0 auto 20px}
 .end p{margin-top:14px;color:#dcecff}
@@ -234,11 +250,14 @@ article .shot{margin:0 auto}
   .pitch p{max-width:510px;margin-inline:auto}
   .actions{justify-content:center}
   .demo{text-align:left;width:min(90%,404px)}
-  header{gap:25px}
-  header nav{gap:21px}
+  header{gap:18px}
+  header nav{gap:16px}
   .section{padding-block:68px}
   .choices button{padding:11px 12px;font-size:13px;gap:6px}
-  .faq{grid-template-columns:1fr;gap:24px}
+  .faq,.contact{grid-template-columns:1fr;gap:24px}
+  .contact{padding-block:48px}
+  .contact form{padding-top:0}
+  .contact p{max-width:none}
   .features{gap:4%}
   .features h3{font-size:20px}
   .features p,.features a{font-size:14px}
@@ -247,7 +266,7 @@ article .shot{margin:0 auto}
   .back{display:inline-block;font-size:15px;margin-bottom:26px}
   .library,.handbook{padding-block:48px 80px}
 }
-@media(max-width:760px){
+@media(max-width:840px){
   header{height:72px;gap:14px}
   .brand{font-size:19px;gap:6px}
   .brand img{width:40px}
@@ -287,7 +306,9 @@ article .shot{margin:0 auto}
   .features>div{padding-left:48px;position:relative}
   .features>div>.i{position:absolute;top:0;left:0;width:26px;height:26px}
   .features p{margin:10px 0}
-  .faq h2{margin:0 0 14px}
+  .faq h2,.contact h2{margin:0 0 14px}
+  .send{flex-direction:column;align-items:start;gap:10px}
+  .send p:empty{display:none}
   .faq p{margin-right:8px;font-size:15px}
   summary{font-size:16px}
   .end{padding:48px 18px 84px}
