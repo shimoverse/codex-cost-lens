@@ -14,7 +14,7 @@ const products = [
   },
   {
     name: 'ChatGPT', scope: 'Personal plans',
-    note: 'On personal plans, Top chats can show lifetime credits for recent chats on this device, plus model, effort and speed when available. Settings show allowance and scheduled resets, and Codex has a history of saved and purchased resets. You can also request a data export.',
+    note: 'On personal plans, Top chats can show lifetime credits for recent chats on this device, plus model, effort and speed when available. Settings show allowance and scheduled resets, and Codex shows 30 days of banked-reset activity. You can also request a data export.',
     links: [
       ['Personal plan usage and Top chats', 'https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan'],
       ['Chat exports', 'https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data'],
