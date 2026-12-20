@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url'
 import { icon as i } from './icons.mjs'
 import { guides } from './guides.mjs'
 import { comparison } from './compare.mjs'
+import { inbox, site as origin, messageLimit } from './contact.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
-const origin = 'https://getcostlens.vercel.app'
 const repo = 'https://github.com/shimoverse/codex-cost-lens'
 const release = repo + '/releases/latest'
 const dmg = release + '/download/Cost-Lens.dmg'
@@ -16,7 +16,7 @@ const download = `<a class="primary" href="${dmg}">${i('apple')}Download for Mac
 const nav = `<header class="wrap">
   ${brand}
   <nav aria-label="Main" id="nav">
-    <a href="/#tour">App tour</a><a href="/#compare">Compare</a><a href="/docs/">Docs</a><a href="/#faq">FAQ</a>
+    <a href="/#tour">App tour</a><a href="/#compare">Compare</a><a href="/docs/">Docs</a><a href="/#faq">FAQ</a><a href="/#contact">Contact</a>
     <a href="${repo}">GitHub ${i('external')}</a>
   </nav>
   <a class="small-download" href="${dmg}">${i('download')}Download</a>
@@ -25,7 +25,7 @@ const nav = `<header class="wrap">
 const footer = `<footer class="wrap">
   <div>${brand}<p>Independent, open-source software. Unaffiliated with OpenAI.</p></div>
   <nav aria-label="More"><a href="/docs/">Documentation</a><a href="/docs/privacy/">Privacy</a>
-  <a href="${release}">Releases</a><a href="${repo}/issues">Support</a><a href="${repo}">GitHub ${i('external')}</a></nav>
+  <a href="${release}">Releases</a><a href="/#contact">Contact us</a><a href="${repo}">GitHub ${i('external')}</a></nav>
 </footer>
 <dialog aria-label="Screenshot viewer">
   <form method="dialog"><button type="button" class="scale">Zoom in</button><button aria-label="Close screenshot">${i('close')}</button></form>
@@ -129,21 +129,41 @@ const features = [
   ['chip', 'Track agent usage', 'Include direct Hermes requests with a plug-in. See OpenClaw usage from Telegram separately.', 'integrations','Set up integrations']
 ]
 const faq = [
-  ['Is Cost Lens free?', `Yes. The Mac app is free and <a href="${repo}">open source</a>. You can install it without a GitHub account or API key. Your ChatGPT plan is separate.`],
-  ['What do I need for a weekly balance?', `Use a Mac with Apple silicon running macOS 26 or later. Sign in to a <a href="/docs/setup/">supported Codex client</a> on that Mac with a ChatGPT account that reports a weekly limit. A browser sign-in alone won’t supply a reading.`],
-  ['Will I be charged the amount I see?', `No. Cost Lens estimates what your recorded work would cost at OpenAI API rates. Check your provider’s billing statement for actual charges. <a href="/docs/estimates/">How estimates work</a>`],
-  ['Does it count my phone and browser activity?', `Eligible activity can affect the weekly balance and daily account totals. Those totals don’t identify individual chats or devices. You can also estimate the text in a ChatGPT export on your Mac. <a href="/docs/estimates/">See what’s included</a>`],
-  ['Why is there a dash in my menu bar?', `A dash means there’s no current weekly reading. Check that weekly checks are on and that the right account and workspace are active in Codex, then reopen the menu. <a href="/docs/setup/#troubleshooting">Troubleshoot setup</a>`]
+  ['Is Cost Lens free?', `Yes. It’s free and <a href="${repo}">open source</a>. You don’t need an API key or a GitHub account. Your ChatGPT subscription is separate.`],
+  ['How do I know if my subscription is worth keeping?', `<a href="/docs/setup/#plan">Enter your monthly fee and renewal day</a>, then choose a full month under <strong>Past cycles</strong>. If the API estimate is $42.60 and your plan costs $20, your fee is $22.60 lower for that month. If the estimate is lower, consider how much you use the other features in your plan before switching.`],
+  ['Will I be charged for the usage I see?', `Cost Lens doesn’t bill you or run your work again. It uses OpenAI API rates to estimate the cost of your recorded work. Missing records can affect the total. <a href="/docs/estimates/">How estimates work</a>`],
+  ['Is Cost Lens completely local?', `Cost estimates run on your Mac. The live weekly balance connects to OpenAI, and update checks connect to GitHub. To work offline, choose <strong>Use this Mac only</strong> during setup, turn off weekly checks and automatic updates, and leave sync, analytics and integrations off. <a href="/docs/privacy/">Privacy settings</a>`],
+  ['Which Macs can run Cost Lens?', `You need Apple silicon and macOS 26 or later. For a live weekly balance, sign in to <a href="/docs/setup/">Codex on your Mac</a> with a ChatGPT account that reports a weekly limit.`],
+  ['Does it include ChatGPT on my phone or in a browser?', `That activity can count toward your weekly balance and daily account totals. Those totals don’t identify individual chats. You can <a href="/docs/estimates/#exports">estimate the visible text in a ChatGPT export</a> separately on your Mac.`]
 ]
 
+const contact = `<section id="contact" class="wrap contact" aria-labelledby="contact-heading">
+  <div>
+    <h2 id="contact-heading">Contact us</h2>
+    <p>Ask a question, report a bug or suggest a feature.</p>
+    <a class="email" href="mailto:${inbox}">${inbox}</a>
+  </div>
+  <form id="contact-form" action="/api/contact/" method="post" hidden>
+    <label for="reply-email">Your email</label>
+    <input id="reply-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+    <label for="message">Message</label>
+    <textarea id="message" name="message" rows="4" maxlength="${messageLimit}" aria-describedby="contact-help" required></textarea>
+    <div hidden><label>Leave this field empty<input name="website" autocomplete="off" tabindex="-1"></label></div>
+    <p id="contact-help">Please leave out chat logs, invoices, keys and pairing codes. <a href="/docs/privacy/#contact-data">How we handle your message</a></p>
+    <div class="send"><button class="primary" type="submit">Send message ${i('arrow')}</button>
+      <p role="status" aria-live="polite"></p>
+    </div>
+  </form>
+</section>`
+
 page('/', 'Cost Lens for Mac — Track Codex usage and estimated API costs',
-  'See your weekly Codex balance in the Mac menu bar. Explore estimated API costs by day, project, chat and model. Free and open source for Apple silicon.',
+  'Is your ChatGPT plan worth keeping? Compare your monthly fee with estimated OpenAI API costs for your Codex work. Check your weekly balance in the Mac menu bar.',
   `<section class="hero">
   <div class="wrap hero-inner">
     <div class="pitch">
       <a class="eyebrow" href="${repo}"><span></span> Free &amp; open source</a>
       <h1>Your Codex usage,<br><em>at a glance.</em></h1>
-      <p>See your weekly balance in the Mac menu bar. Find out what each project and chat would cost at OpenAI API rates.</p>
+      <p>Is your ChatGPT plan worth keeping? Compare your monthly fee with estimated OpenAI API costs. See costs by project and chat, and check your weekly balance in the Mac menu bar.</p>
       <div class="actions">${download}<a class="secondary" href="#tour">Explore the app ${i('down')}</a></div>
       <p class="spec">macOS 26+ <span>·</span> Apple silicon <span>·</span> Signed &amp; notarized</p>
     </div>
@@ -159,6 +179,7 @@ ${comparison}
   <div><h2>Common questions</h2><a href="/docs/">Browse the docs ${i('arrow')}</a></div>
   <div>${faq.map(([q,a])=>`<details><summary>${q}${i('plus')}</summary><p>${a}</p></details>`).join('')}</div>
 </section>
+${contact}
 <section class="end">
   <img width="92" height="92" src="/assets/icon.png" alt="">
   <h2>Get Cost Lens for Mac</h2><p>Free for Apple silicon Macs with macOS 26 or later.</p>

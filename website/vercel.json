@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "node build.mjs && node check.mjs",
+  "buildCommand": "node --test contact.test.mjs && node build.mjs && node check.mjs",
   "outputDirectory": "public",
   "trailingSlash": true,
   "headers": [

@@ -1,4 +1,5 @@
 // node check.mjs [https://production-host/]
+import { inbox, messageLimit } from './contact.mjs';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 
 const root = new URL('./public/', import.meta.url);
@@ -44,7 +45,18 @@ for (const path of readdirSync(root, { recursive: true })) {
 }
 
 if (!pages.has('/index.html')) errors.add('Missing public/index.html');
-const comparison = files.get('/index.html')?.toString().match(/<section [^>]*id="compare"[^>]*>[\s\S]*?<\/section>/)?.[0];
+const home = files.get('/index.html')?.toString() ?? '';
+const hero = home.match(/<section class="hero">[\s\S]*?<\/section>/)?.[0] ?? '';
+if (!/monthly fee/.test(hero) || !/OpenAI API/.test(hero)) errors.add('Missing plan vs. API comparison');
+if (!home.includes('Is Cost Lens completely local?') || !home.includes('Past cycles')) errors.add('Missing privacy or billing FAQ');
+if (!home.includes(`href="mailto:${inbox}"`) || !home.includes('action="/api/contact/" method="post"') ||
+    !home.includes(`maxlength="${messageLimit}"`)) errors.add('Missing contact address or form');
+for (const [path, content] of files) {
+  if (content.includes('COST_LENS_CONTACT_KEY') || content.includes('api.agentmail.to')) {
+    errors.add(`${path} contains server-only contact code`);
+  }
+}
+const comparison = home.match(/<section [^>]*id="compare"[^>]*>[\s\S]*?<\/section>/)?.[0];
 if (!comparison?.includes('id="compare-table"')) errors.add('Missing homepage comparison');
 else {
   if (/compare-key|Not documented|i-close|A cross means/i.test(comparison)) errors.add('Remove comparison legend and negative claims');

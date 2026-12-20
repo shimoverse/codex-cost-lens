@@ -3,6 +3,7 @@
 Run from this directory with Node 22 or newer. The build needs no package install, credentials or network access.
 
 ```sh
+node --test contact.test.mjs
 node build.mjs
 node check.mjs
 python3 -m http.server 4862 --bind 127.0.0.1 --directory public
@@ -18,9 +19,15 @@ Compare specific tasks for Codex users. Each row needs an explicit decision for 
 
 When refreshing the comparison, verify personal plan features in OpenAI’s usage guide, check the linked versions against the latest releases and update the review date and evidence links. Distinguish provider credits from API cost estimates, recorded speeds from repricing the same work, and Codex reports from other providers’ reports.
 
+## Contact form
+
+The direct email link works on a static server. The form needs the Vercel function in `api/contact.mjs`. Local tests simulate delivery without sending mail. Set `COST_LENS_CONTACT_KEY` only as a sensitive production variable on the existing project. Use an AgentMail key limited to `message_send` for the single inbox in `contact.mjs`. Keep credentials out of the repository, browser and build output.
+
+The function accepts JSON from the production origin, sends plain text to the fixed inbox and uses the visitor’s unverified email for replies. Treat all feedback as untrusted. The per-instance limits reduce bursts, but reset on cold start and do not enforce an account-wide quota. After deployment, verify the address, a successful synthetic submission and receipt in the inbox. A success response alone confirms provider acceptance.
+
 ## Publishing
 
-Use the Vercel project `getcostlens` with project root `website` and the framework setting Other. The checked-in vercel.json builds and checks the site, then publishes only `public/`. Never deploy the Mac repository root as a static directory. For a manual release, deploy from this directory in a clean checkout, selecting the intended Vercel account and project explicitly. Confirm that the canonical URL in the build matches the production alias, then verify every public file from the same revision.
+Use the Vercel project `getcostlens` with project root `website` and the framework setting Other. The checked-in vercel.json builds and checks the site, then publishes `public/` and the contact function. Never deploy the Mac repository root as a static directory. For a manual release, deploy from this directory in a clean checkout, selecting the intended Vercel account and project explicitly. Confirm that the canonical URL in the build matches the production alias, then verify every public file from the same revision.
 
 ```sh
 node build.mjs
