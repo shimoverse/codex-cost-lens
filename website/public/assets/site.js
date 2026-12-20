@@ -41,6 +41,23 @@ selectButtons('.choices button', button => {
   }
 })
 
+// Only narrow screens hide columns. Without JS the full table scrolls horizontally.
+const comparison = document.querySelector('#compare')
+if (comparison) {
+  const picker = comparison.querySelector('select')
+  const rows = comparison.querySelector('table').rows
+  function chooseProduct() {
+    for (const row of rows) {
+      for (let index = 2; index < row.cells.length; index++) {
+        row.cells[index].classList.toggle('alternate', index !== picker.selectedIndex + 2)
+      }
+    }
+  }
+  picker.addEventListener('change', chooseProduct)
+  chooseProduct()
+  comparison.classList.add('interactive')
+}
+
 const dialog = document.querySelector('dialog')
 const viewport = dialog.querySelector('.viewport')
 const zoom = dialog.querySelector('.large-shot')

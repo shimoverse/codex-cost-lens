@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { icon as i } from './icons.mjs'
 import { guides } from './guides.mjs'
+import { comparison } from './compare.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const origin = 'https://getcostlens.vercel.app'
@@ -15,7 +16,7 @@ const download = `<a class="primary" href="${dmg}">${i('apple')}Download for Mac
 const nav = `<header class="wrap">
   ${brand}
   <nav aria-label="Main" id="nav">
-    <a href="/#tour">App tour</a><a href="/docs/">Docs</a><a href="/#faq">FAQ</a>
+    <a href="/#tour">App tour</a><a href="/#compare">Compare</a><a href="/docs/">Docs</a><a href="/#faq">FAQ</a>
     <a href="${repo}">GitHub ${i('external')}</a>
   </nav>
   <a class="small-download" href="${dmg}">${i('download')}Download</a>
@@ -153,6 +154,7 @@ ${tour}
 <section class="wrap features" aria-label="More features">
   ${features.map(([glyph,heading,copy,slug,label])=>`<div>${i(glyph)}<h3>${heading}</h3><p>${copy}</p><a href="/docs/${slug}/">${label} ${i('arrow')}</a></div>`).join('')}
 </section>
+${comparison}
 <section class="wrap section faq" id="faq">
   <div><h2>Common questions</h2><a href="/docs/">Browse the docs ${i('arrow')}</a></div>
   <div>${faq.map(([q,a])=>`<details><summary>${q}${i('plus')}</summary><p>${a}</p></details>`).join('')}</div>

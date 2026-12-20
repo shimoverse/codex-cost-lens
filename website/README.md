@@ -10,6 +10,12 @@ python3 -m http.server 4862 --bind 127.0.0.1 --directory public
 
 Open http://127.0.0.1:4862/ for the site and /docs/ for the manual. HTML, robots.txt and sitemap.xml are generated locally and on Vercel. Change page templates in `build.mjs`, guide content in `guides.mjs` and styles or interactions in `public/assets/`. Run the checks after building. Use a fresh checkout when removing or renaming pages to avoid stale generated output.
 
+## Product comparison
+
+Edit the homepage table and its source links in `compare.mjs`. Both layouts use the same table. On narrow screens, check the default ChatGPT view and each option under Compare with. With scripts disabled, all columns should remain available by horizontal scrolling.
+
+When refreshing the comparison, verify personal plan features in OpenAI’s usage guide, check the linked versions against the latest releases and update the review date and repository selection criteria. Distinguish provider credits, remaining allowance and estimated API prices. Describe the documented workflow for each tool without treating omissions in its docs as missing features.
+
 ## Publishing
 
 Use the Vercel project `getcostlens` with project root `website` and the framework setting Other. The checked-in vercel.json builds and checks the site, then publishes only `public/`. Never deploy the Mac repository root as a static directory. For a manual release, deploy from this directory in a clean checkout, selecting the intended Vercel account and project explicitly. Confirm that the canonical URL in the build matches the production alias, then verify every public file from the same revision.
