@@ -21,7 +21,7 @@ python3 reset-history/preview.py "$OUT/reset-sample"
 if [[ "${1:-}" == --update-docs ]]; then
     for name in app-icon activity chat-search chat-text community comparison daily-costs daily-dark \
         daily-messages daily-models effort enter-code google-connected google hermes-local hermes \
-        install linked menu-bar onboarding openclaw pricing project-chats-dark project-chats \
+        icloud install linked menu-bar onboarding openclaw pricing project-chats-dark project-chats \
         projects reset-history reset-history-dark rolling setup sync; do
         cp "$OUT/$name.png" "docs/$name.png"
     done

@@ -26,7 +26,6 @@ if [[ "$mode" == release || -n "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
         test -s "$app/Contents/Resources/Firebase-NOTICES.txt"
     else
         test ! -e "$app/Contents/Resources/Firebase-NOTICES.txt"
-        test ! -e "$app/Contents/embedded.provisionprofile"
         if strings "$app/Contents/MacOS/CostLens" | grep 'FIRAnalytics' >/dev/null; then
             echo "Unexpected analytics library" >&2
             exit 1
@@ -35,6 +34,9 @@ if [[ "$mode" == release || -n "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
     for style in Light Dark; do
         cmp "packaging/google/SignIn$style.png" "$app/Contents/Resources/SignIn$style.png"
     done
+    if [[ "$mode" != release || ( "${COST_LENS_ANALYTICS:-false}" != true && "${COST_LENS_ICLOUD:-false}" != true ) ]]; then
+        test ! -e "$app/Contents/embedded.provisionprofile"
+    fi
 else
     test ! -e "$app/Contents/Resources/GoogleService-Info.plist"
 fi
@@ -68,14 +70,20 @@ if otool -L "$app/Contents/MacOS/CostLens" | tail -n +2 | grep -Ev '^[[:space:]]
 fi
 codesign --verify --strict --deep --verbose=2 "$app"
 if [[ "$mode" == release ]]; then
-    if [[ "${COST_LENS_ANALYTICS:-false}" == true ]]; then
+    if [[ "${COST_LENS_ANALYTICS:-false}" == true || "${COST_LENS_ICLOUD:-false}" == true ]]; then
         test -s "$app/Contents/embedded.provisionprofile"
-        codesign -d --entitlements :- "$app" 2>/dev/null | python3 -c '
-import plistlib, sys
+        codesign -d --entitlements - --xml "$app" 2>/dev/null | python3 -c '
+import os, plistlib, sys
 fields = plistlib.loads(sys.stdin.buffer.read())
 app_id = fields["com.apple.application-identifier"]
 assert app_id.split(".", 1)[1] == "local.costlens.CodexMeter"
 assert fields["keychain-access-groups"] == [app_id]
+if os.environ.get("COST_LENS_ICLOUD") == "true":
+    container = "iCloud.local.costlens.CodexMeter"
+    assert fields.pop("com.apple.developer.ubiquity-container-identifiers") == [container]
+    assert fields.pop("com.apple.developer.icloud-container-identifiers") == [container]
+    assert fields.pop("com.apple.developer.icloud-services") == ["CloudDocuments"]
+    assert fields.pop("com.apple.developer.icloud-container-environment", "Production") == "Production"
 assert set(fields) == {"com.apple.application-identifier", "com.apple.developer.team-identifier", "keychain-access-groups"}'
     fi
     codesign --verify --strict --verbose=2 "$image"

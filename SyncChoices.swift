@@ -40,6 +40,8 @@ import SwiftUI
             GoogleSyncPane(meter: meter, sync: sync, cloud: cloud,
                            entry: cloud.committed ? .settings : firstRun ? .onboarding : .upgrade, back: { page = beforeGoogle },
                            showPlan: showPlan, close: close)
+        } else if meter.iCloud.enabled {
+            iCloudPane
         } else if sync.state != nil || page == .code || sync.pending {
             let upgrade: (() -> Void)? = cloud.available ? { google() } : nil
             SyncView(meter: meter, sync: sync, back: { page = .options },
@@ -47,6 +49,39 @@ import SwiftUI
         } else {
             options
         }
+    }
+
+    private var iCloudPane: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if firstRun { CostLensTitle() } else { BackButton(action: close) }
+            Label("iCloud sync", systemImage: "icloud").font(.title.bold())
+            Text("Your Macs connect automatically when they use the same Apple Account and ChatGPT workspace.")
+                .fixedSize(horizontal: false, vertical: true)
+            Text(meter.online ? meter.iCloud.status : "Sync is paused. Turn on weekly checks to resume.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            Text("iCloud Drive shares your plan and Codex usage records. Prompts, replies, project names and chat titles stay on this Mac.")
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
+            if firstRun && cloud.available { AnalyticsConsent() }
+            HStack {
+                if meter.online {
+                    Button(meter.plan == nil ? "Set up plan" : "Edit plan", action: showPlan)
+                        .disabled(!meter.canEditPlan)
+                } else {
+                    Button("Enable weekly checks") { meter.configure(nil, live: true) }
+                }
+                Spacer()
+                if !firstRun && meter.online {
+                    Button("Sync now") { meter.reload() }.disabled(meter.iCloud.busy)
+                }
+                Button("Done", action: close).buttonStyle(.borderedProminent)
+            }
+            Button("Turn off iCloud on this Mac") { meter.setICloud(false) }
+                .buttonStyle(.plain).foregroundStyle(accent)
+            Text("Stops sharing on this Mac and shows other sync options. Existing copies stay in iCloud.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.padding(22).frame(width: panelWidth)
     }
 
     private var options: some View {
@@ -63,9 +98,18 @@ import SwiftUI
                     .foregroundStyle(.secondary)
             }
             VStack(spacing: 9) {
+                if meter.iCloud.supported {
+                    let ready = meter.iCloud.available
+                    let canStart = meter.online || UserDefaults.standard.object(forKey: "online") == nil
+                    choice("Sync with iCloud", !ready ? "Turn on iCloud Drive in System Settings." :
+                           !canStart ? "Turn on weekly checks in plan settings." :
+                           "Use the same Apple Account on each Mac.", icon: "icloud", featured: ready && canStart) {
+                        meter.setICloud(true)
+                    }.disabled(!ready || !canStart)
+                }
                 if cloud.available {
                     choice("Continue with Google", "Sync your Macs over the internet.",
-                           icon: LensSymbol.cloudSync, featured: true, action: google)
+                           icon: LensSymbol.cloudSync, featured: !meter.iCloud.available, action: google)
                 }
                 choice("Connect with a code", "Pair Macs on the same Wi-Fi or Ethernet network.",
                        icon: LensSymbol.pairingCode, featured: !cloud.available) {
@@ -74,6 +118,7 @@ import SwiftUI
                 }
                 choice("Use this Mac only", firstRun ? "Start now. You can add sync later."
                        : "Usage stays on this Mac.", icon: "desktopcomputer", current: !firstRun) {
+                    meter.iCloud.stop()
                     ProductAnalytics.shared.track(.modeSelected, mode: .local, entry: firstRun ? .onboarding : .settings)
                     if firstRun { showPlan() } else { close() }
                 }

@@ -188,6 +188,7 @@ private func testInvoices(_ directory: URL, _ calendar: Calendar) throws {
         try testQuota()
         try await cloudAuthTests()
         try await cloudSyncTests()
+        try await testICloudSync(dir)
         productAnalyticsTests()
         testDisplayNumbers()
         testSinglePanelNavigation()

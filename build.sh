@@ -30,6 +30,10 @@ cp LICENSE "$APP/Contents/Resources/CostLens-LICENSE.txt"
 cp "$ZSTD/LICENSE" "$APP/Contents/Resources/Zstandard-LICENSE.txt"
 cp "$OPENSSL/LICENSE.txt" "$APP/Contents/Resources/OpenSSL-LICENSE.txt"
 cp hermes/cost-lens/{__init__.py,plugin.yaml} "$APP/Contents/Resources/cost-lens/"
+if [[ "${COST_LENS_ICLOUD_DEVICE_CHECK:-false}" == true ]]; then
+    FLAGS+=(-D ICLOUD_DEVICE_CHECK)
+    UI+=(packaging/ICloudCheck.swift)
+fi
 swiftc "${FLAGS[@]}" -O "${CORE[@]}" "${UI[@]}" "${OBJECTS[@]}" -o "$APP/Contents/MacOS/CostLens"
 codesign --force --sign - "$APP"
 codesign --verify --strict --deep "$APP"

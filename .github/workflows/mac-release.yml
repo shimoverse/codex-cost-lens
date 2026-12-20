@@ -11,6 +11,14 @@ on:
         description: 'Existing version tag to publish or retry. Leave blank for a packaging test.'
         required: false
         type: string
+      verify_icloud:
+        description: 'Verify iCloud signing and notarization on main without uploading an installer or publishing. Leave the release tag blank.'
+        type: boolean
+        default: false
+      sample_recipient:
+        description: 'Optional public certificate (base64 DER) for an encrypted, sample-only two-Mac check. Only with verify_icloud.'
+        type: string
+        required: false
       alternate_mac:
         description: 'Use the macOS 15 Apple silicon image with Xcode 26 for this retry.'
         required: false
@@ -43,10 +51,20 @@ jobs:
         id: source
         env:
           REQUESTED_TAG: ${{ inputs.release_tag }}
+          VERIFY_ICLOUD: ${{ inputs.verify_icloud }}
+          ICLOUD_ENABLED: ${{ vars.COST_LENS_ICLOUD == 'true' }}
+          SAMPLE_RECIPIENT: ${{ inputs.sample_recipient }}
         run: |
           set -euo pipefail
           tag="$REQUESTED_TAG"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          if [[ -n "$SAMPLE_RECIPIENT" && "$VERIFY_ICLOUD" != true ]]; then exit 1; fi
+          if [[ "$VERIFY_ICLOUD" == true ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && -z "$tag" && "$ICLOUD_ENABLED" == true ]] || {
+              echo "::error::iCloud verification requires main, iCloud enabled and no tag."
+              exit 1
+            }
+          fi
           if [[ -n "$tag" ]]; then
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
             revision="$(git rev-parse --verify "refs/tags/$tag^{commit}")"
@@ -86,13 +104,19 @@ jobs:
       - name: Render setup, pairing and the menu bar with sample data
         run: bash preview.sh
       - name: Check the drag-to-Applications image without publishing
-        if: steps.source.outputs.tag == ''
+        if: steps.source.outputs.tag == '' && !inputs.verify_icloud
         run: bash packaging/package.sh preview
       - name: Sign, notarize and verify the installer
-        if: github.event_name != 'pull_request' && steps.source.outputs.tag != ''
+        if: >-
+          (github.event_name != 'pull_request' && steps.source.outputs.tag != '') ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+           inputs.verify_icloud && steps.source.outputs.tag == '')
         env:
           COST_LENS_FIREBASE_PLIST_BASE64: ${{ secrets.COST_LENS_FIREBASE_PLIST_BASE64 }}
           COST_LENS_ANALYTICS: ${{ vars.COST_LENS_ANALYTICS == 'true' }}
+          COST_LENS_ICLOUD: ${{ vars.COST_LENS_ICLOUD == 'true' }}
+          COST_LENS_ICLOUD_DEVICE_CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_icloud && inputs.sample_recipient != '' && steps.source.outputs.tag == '' }}
+          COST_LENS_ICLOUD_PROFILE_BASE64: ${{ secrets.COST_LENS_ICLOUD_PROFILE_BASE64 }}
           COST_LENS_PROFILE_BASE64: ${{ secrets.COST_LENS_PROFILE_BASE64 }}
           LENS_RUNNER: ${{ runner.environment }}
           DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
@@ -101,6 +125,23 @@ jobs:
           APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
           APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
         run: bash packaging/sign-ci.sh
+      - name: Encrypt the sample-only device check
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_icloud && inputs.sample_recipient != '' && steps.source.outputs.tag == ''
+        env:
+          SAMPLE_RECIPIENT: ${{ inputs.sample_recipient }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SAMPLE_RECIPIENT" | base64 -D | openssl x509 -inform DER -out "$RUNNER_TEMP/recipient.pem"
+          openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/verified/Cost-Lens.dmg" \
+            -out "$RUNNER_TEMP/sample.cms" "$RUNNER_TEMP/recipient.pem"
+      - name: Retain the encrypted device check for one day
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_icloud && inputs.sample_recipient != '' && steps.source.outputs.tag == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: encrypted-sample
+          path: ${{ runner.temp }}/sample.cms
+          if-no-files-found: error
+          retention-days: 1
       - name: Pass only verified release files to the publisher
         id: upload
         if: github.event_name != 'pull_request' && steps.source.outputs.tag != ''
@@ -142,7 +183,7 @@ jobs:
 
           1. Download **Cost-Lens.dmg** under Assets, open it and drag **ChatGPT Cost Lens** into **Applications**.
           2. Launch it from Applications. For weekly limits, sign in to Codex with ChatGPT.
-          3. Choose **Use this Mac only**, **Connect with a code** on the same network, or **Continue with Google** across networks. Existing Mac pairings keep working.
+          3. If you see **iCloud sync**, Macs using the same Apple Account, iCloud Drive and ChatGPT workspace connect automatically. Turn off iCloud sync for other options. Existing sync choices are preserved.
           4. Use the last 30 days or set your plan. Click the menu bar percentage to see the estimate.
 
           Google sync becomes the sync method on this Mac after its first successful exchange. You can pause, sign out or delete the shared records. See [privacy and optional analytics]($guides/coverage.md#optional-analytics).

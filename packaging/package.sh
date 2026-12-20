@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mode="${1:-}"
 case "$mode" in
     release)
-        if [[ "${COST_LENS_ANALYTICS:-false}" == true ]]; then
+        if [[ "${COST_LENS_ANALYTICS:-false}" == true || "${COST_LENS_ICLOUD:-false}" == true ]]; then
             : "${COST_LENS_PROFILE:?Missing Developer ID provisioning profile}"
         fi
         : "${COST_LENS_FIREBASE_PLIST:?Missing Firebase Apple client configuration}"
@@ -35,7 +35,7 @@ cmp LICENSE "$app/Contents/Resources/CostLens-LICENSE.txt"
 image="$stage/$name"
 if [[ "$mode" == release ]]; then
     signing=(--force --sign "$SIGN_ID" --timestamp)
-    if [[ "${COST_LENS_ANALYTICS:-false}" == true ]]; then
+    if [[ "${COST_LENS_ANALYTICS:-false}" == true || "${COST_LENS_ICLOUD:-false}" == true ]]; then
         cp "$COST_LENS_PROFILE" "$app/Contents/embedded.provisionprofile"
         python3 packaging/profile.py "$app" "$SIGN_ID" "$stage/entitlements.plist"
         codesign "${signing[@]}" --options runtime --entitlements "$stage/entitlements.plist" "$app"
