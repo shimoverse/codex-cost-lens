@@ -9,6 +9,7 @@ Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and ma
 | If you want… | You’ll need… |
 | --- | --- |
 | Weekly balance and reset time | A local Codex installation signed in with ChatGPT and an account reporting a weekly limit. A browser login alone won’t connect ChatGPT Cost Lens. |
+| Reset history and optional early alerts | The [separately installed companion](../reset-history/README.md), the signed app and weekly checks on this Mac. |
 | Estimated API costs | Supported Codex or ChatGPT Work records on this Mac, [connected Macs](sync.md) or the [optional Hermes plug-in](../hermes/README.md). Leave weekly checks on to include eligible [account history](methodology.md#account-history). |
 | [OpenClaw on Telegram](openclaw.md) | ChatGPT Cost Lens 0.14.0 or later on the Mac running the local OpenClaw gateway, with permission to read usage reports. No extra plug-in or Telegram login is needed in ChatGPT Cost Lens. |
 | A subscription comparison | Your monthly renewal day and fee in USD. You can add these later. |
@@ -19,8 +20,8 @@ Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and ma
 
 **Upgrading from Cost Lens?** Since version 0.14.2, Finder shows **ChatGPT Cost Lens**. The installer still uses `Cost-Lens.dmg` and the file is still `Cost Lens.app`. Replace the existing copy to keep one installation. Your plan and Mac pairings carry over.
 
-1. [Download Cost-Lens.dmg](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg) from GitHub. If you see **404**, sign in to GitHub with an account that has access to the release. On the [release page](https://github.com/shimoverse/codex-cost-lens/releases/latest), choose **Cost-Lens.dmg** under **Assets**.
-2. In **Downloads**, double-click **Cost-Lens.dmg**. Drag **ChatGPT Cost Lens** onto **Applications** in the window.
+1. [Download Cost-Lens.dmg](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg) from GitHub. If the link returns **404**, open the [public release page](https://github.com/shimoverse/codex-cost-lens/releases/latest) and choose **Cost-Lens.dmg** under **Assets**. If it’s missing there, [report the broken download](https://github.com/shimoverse/codex-cost-lens/issues).
+2. In **Downloads**, double-click **Cost-Lens.dmg**. Drag **ChatGPT Cost Lens** onto **Applications** in the window. If your login can’t write to the system folder, use the **Applications** folder in your home folder (`~/Applications`). For an upgrade, quit the running app and replace it in its current folder.
 3. Eject the disk image in Finder. Open **Applications → ChatGPT Cost Lens**. Confirm **Open** if macOS asks whether to open the downloaded app.
 
 <p align="center"><img src="install.png" alt="Installer illustration showing the ChatGPT Cost Lens icon on the left, an arrow and the Applications folder on the right" width="620"></p>
@@ -62,7 +63,7 @@ If your plan renews on March 18, choose **Day 18**. The cycle runs March 18 thro
 
 ## 4. Check the menu bar
 
-Look near the top right of your screen for the C-shaped gauge beside your weekly allowance. The app lives in the menu bar and has no Dock icon.
+Look near the top right of your screen for the C-shaped gauge beside your weekly allowance. The gauge follows the menu bar’s light or dark appearance. Click it to see the blue and teal icon in the menu header. The app lives in the menu bar and has no Dock icon.
 
 <p align="center"><img src="menu-bar.png" width="150" alt="Light and dark menu bar examples with the C-shaped gauge and 65% left"></p>
 
@@ -123,10 +124,12 @@ Update that client and sign in to the intended ChatGPT workspace. A standalone C
 
 **Automatic updates** are on by default. Click the version below **Local scan** to see what’s installed and check the latest published release on GitHub. Builds still being tested won’t appear as updates. To install an available update, close the menu and dashboard and leave the app running. Once sync is idle, the app verifies the download, developer signature and Apple notarization, then restarts.
 
+These instructions apply to the signed download. For a [community build](../README.md#build-from-source), pull the source and rebuild. Keep the [reset history companion](../reset-history/README.md#install-or-update-locally) up to date separately.
+
 Starting with v0.15.1, the signed app checks GitHub directly shortly after launch, daily and when you open update settings. No GitHub account is needed. Turn off **Automatic updates** to check only when you click **Check for Updates** and install updates manually. Each Mac needs its own copy in a writable Applications folder. The Hermes plug-in updates separately.
 
 **Manual update** — Versions 0.12.0 through 0.15.0 used a signed-in GitHub CLI for updates. If you’re on an older version without that setup, [download the latest installer](https://github.com/shimoverse/codex-cost-lens/releases/latest), click the power icon to quit ChatGPT Cost Lens, replace the app in Applications and reopen it. Your settings and Mac pairings stay in place.
 
-**Uninstall** — If used, [stop OpenClaw tracking](openclaw.md#turn-it-off) and [disable the Hermes plug-in](../hermes/README.md#privacy-and-removal). Allow a successful sync before [disconnecting this Mac](sync.md#disconnect-a-mac). With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose the power icon, then move ChatGPT Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
+**Uninstall** — If used, [stop the reset history companion](../reset-history/README.md#check-or-stop), [stop OpenClaw tracking](openclaw.md#turn-it-off) and [disable the Hermes plug-in](../hermes/README.md#privacy-and-removal). Allow a successful sync before [disconnecting this Mac](sync.md#disconnect-a-mac). With Google sync, sign out to disconnect just this Mac. To remove the shared plan and usage for **every Mac in the workspace**, choose **Delete synced data…** before signing out. Choose the power icon, then move ChatGPT Cost Lens from Applications to the Trash. Uninstalling alone leaves [local settings and data](coverage.md#privacy) and the Firebase copy in place.
 
 Still stuck? [Report an issue](https://github.com/shimoverse/codex-cost-lens/issues) with the macOS and ChatGPT Cost Lens versions, the steps and the symptom. Omit invoices, account details, usage files, codes and private screenshots.

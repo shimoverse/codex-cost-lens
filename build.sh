@@ -26,6 +26,7 @@ else
 fi
 render_artwork "$OUT/art" --dmg
 iconutil -c icns "$OUT/art/CostLens.iconset" -o "$APP/Contents/Resources/CostLens.icns"
+cp LICENSE "$APP/Contents/Resources/CostLens-LICENSE.txt"
 cp "$ZSTD/LICENSE" "$APP/Contents/Resources/Zstandard-LICENSE.txt"
 cp "$OPENSSL/LICENSE.txt" "$APP/Contents/Resources/OpenSSL-LICENSE.txt"
 cp hermes/cost-lens/{__init__.py,plugin.yaml} "$APP/Contents/Resources/cost-lens/"

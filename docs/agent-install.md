@@ -28,10 +28,10 @@ Work only on approved Macs you can already reach. Keep credentials, invoices, se
 
 ### Install on each Mac
 
-1. Check for Apple silicon and macOS 26 or newer. If a verified copy is up to date, open it and skip to the menu bar check. Avoid downgrading a newer install. Preserve settings and pairings.
+1. Check for Apple silicon and macOS 26 or newer. Check both `/Applications` and `~/Applications`, including the running app’s path. If a verified copy is up to date, open it and skip to the menu bar check. Avoid downgrading a newer install. Preserve settings and pairings.
 2. Download `Cost-Lens.dmg` and `Cost-Lens.dmg.sha256` from the same [stable release](https://github.com/shimoverse/codex-cost-lens/releases/latest) into a fresh folder. Verify the image before mounting it read-only. If checking the stapled notarization ticket, check the new DMG. This release attaches the ticket to the disk image. Compare the computed SHA-256 with the downloaded checksum.
-3. Verify the app before copying. Expect bundle ID `local.costlens.CodexMeter` and the tag without its initial `v` as the app version (for example, `v0.5.3` → `0.5.3`). **Stop on any mismatch or failed check.**
-4. Quit and back up any older copy. Copy **ChatGPT Cost Lens** to **Applications**, eject the image and open the installed copy.
+3. Verify the app before copying. Expect Developer ID team `T7Y3Y5NAVD`, bundle ID `local.costlens.CodexMeter` and the tag without its initial `v` as the app version. **Stop on any mismatch or failed check.**
+4. Quit and back up any older copy and its local state. Replace the verified app in its existing folder. For a new installation use `/Applications` or the user’s `~/Applications` if needed. Compare the copied executable to the mounted executable. The published checksum is for the whole DMG. Eject the image, launch the installed copy and verify its version.
 
 <details>
 <summary>Verification commands for macOS</summary>
@@ -41,8 +41,7 @@ Finder shows **ChatGPT Cost Lens** starting in 0.14.2. The file remains `Cost Le
 In the download folder, compare the 64-character hash with the one published for `Cost-Lens.dmg`.
 
 ```sh
-shasum -a 256 Cost-Lens.dmg
-cat Cost-Lens.dmg.sha256
+shasum -a 256 -c Cost-Lens.dmg.sha256
 codesign --verify --strict Cost-Lens.dmg
 spctl --assess --type open --context context:primary-signature Cost-Lens.dmg
 ```
@@ -51,6 +50,7 @@ After mounting, run these from the root of the newly mounted image. Confirm that
 
 ```sh
 codesign --verify --deep --strict "Cost Lens.app"
+codesign -dv --verbose=2 "Cost Lens.app" 2>&1 | grep '^TeamIdentifier='
 spctl --assess --type execute --verbose=2 "Cost Lens.app"
 plutil -extract CFBundleIdentifier raw "Cost Lens.app/Contents/Info.plist"
 plutil -extract CFBundleShortVersionString raw "Cost Lens.app/Contents/Info.plist"
@@ -88,7 +88,7 @@ Choose **Open dashboard** and verify that **Daily costs** opens for the selected
 
 #### Gateway Mac without dashboard access
 
-For an authorized install, launch the **verified** copy once under the gateway user’s macOS login while ChatGPT Cost Lens is quit. Use this instead of the ordinary launch step. The normal dashboard controls stay available.
+For an authorized install, launch the **verified** copy once under the gateway user’s macOS login while ChatGPT Cost Lens is quit. Use this instead of the ordinary launch step. For a per-user install, substitute `"$HOME/Applications/Cost Lens.app"` in the command. The normal dashboard controls stay available.
 
 ```sh
 open -a "/Applications/Cost Lens.app" --args --track-openclaw

@@ -11,6 +11,10 @@ If you’re unsure, choose **Use this Mac only**. You can add sync later from th
 
 ## Google sync
 
+The official download connects to a Firebase project operated by the Cost Lens maintainers. You sign in with your own Google account. The shared data lives in that project, outside your personal Google Drive. Availability depends on the project and its quotas. [What gets stored](coverage.md#privacy)
+
+For direct Mac-to-Mac transfers without this service, [connect with a code](#pair-two-macs). This also works in a default source build.
+
 **Read this before connecting.** After the first successful sync, this Mac can’t return to local or code mode. You can pause, sign out or delete the shared data. Those actions leave the Google sync choice in place. Cancelling sign-in before the first sync keeps your previous setup.
 
 1. Use the official DMG on each Mac. Choose **Continue with Google** during setup or under **Sync Macs**. If you’re already paired, open the Mac count, such as **2 Macs**, and choose **Switch to Google sync**.
@@ -65,6 +69,7 @@ This switch shares only the date, token count and estimated USD for each reporte
 - Use version 0.9.0 or later on all participating Macs for confirmed Fast and detected search and image counts. Older versions can still share the underlying token records.
 - Update each Mac to version 0.7.0 or later for **Models and pricing → By effort**. Existing pairings keep working. Older Macs still contribute priced usage, grouped under **Other** when effort is missing. An update can recover details from existing Codex records on that Mac.
 - A matching request identifier counts once. Only supported records with matching account and workspace information qualify for Codex sync. An estimate can shrink after pairing if local files mix accounts or lack ownership details. [How records are selected](coverage.md#api-estimates).
+- A recent update confirms that the Macs exchanged data. A report can still be partial if the source couldn’t read a file, match a record to this workspace or price a model. The weekly percentage comes from the account separately.
 - Away from the network, the last known contributions can stay visible with their age. When ChatGPT Cost Lens can’t verify the account, it pauses sync and hides account-specific records. Return to the original sign-in and network for updates.
 - Chats, invoices and sign-in credentials stay off the sync connection. [See what is shared](coverage.md#privacy).
 

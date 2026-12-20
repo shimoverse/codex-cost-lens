@@ -1,3 +1,5 @@
+<img align="right" src="docs/app-icon.png" width="104" height="104" alt="ChatGPT Cost Lens app icon, a blue and teal Orbit gauge">
+
 # ChatGPT Cost Lens
 
 **Check your weekly Codex allowance in the Mac menu bar. Open the dashboard to see what each day, project and chat would cost at OpenAI API rates.**
@@ -5,6 +7,8 @@
 [![Download ChatGPT Cost Lens for Mac](docs/download.svg)](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg)
 
 **Apple silicon · macOS 26 or newer** · [Setup guide](docs/setup.md) · [Install with an agent](docs/agent-install.md) · [Latest release](https://github.com/shimoverse/codex-cost-lens/releases/latest) · [SHA-256](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg.sha256)
+
+The signed download works without a GitHub account, developer tools or an API key. Choose **Use this Mac only** to get started. For a live weekly balance, sign in to a [supported Codex client](docs/setup.md#before-you-start) with your own ChatGPT account. A browser login alone won’t supply that reading.
 
 <p align="center">
   <picture>
@@ -20,6 +24,7 @@
 | Feature | What you can do |
 | --- | --- |
 | [Menu bar](docs/setup.md#4-check-the-menu-bar) | Check your weekly balance, next reset, saved resets and earliest expiry when available. |
+| [Reset history](reset-history/README.md) | Review observed refills and daily balances with the optional local companion. Install it separately on each Mac you want to track. |
 | [Daily costs](docs/coverage.md#daily-costs) | See the daily estimate, [cost by model](docs/daily-models.png) or [prompts and replies on this Mac](docs/daily-messages.png). Click a bar to keep that day selected. |
 | [Projects and chats](#projects-and-chats) | Rank local projects by cost, search chats, open a conversation in ChatGPT or Codex, or reveal a folder in Finder. |
 | [Models and pricing](#compare-costs) | Compare your monthly fee with API rates. Inspect input, cache and output costs by model or see averages by reasoning effort. |
@@ -31,12 +36,10 @@
 
 ## Start on one Mac
 
-If the download returns 404, sign in to GitHub with an account that has access to the release.
-
-1. Open **Cost-Lens.dmg**, drag **ChatGPT Cost Lens** to **Applications** and launch it there.
-2. Choose **Use this Mac only**. For weekly readings, sign in to [a supported Codex client](docs/setup.md#before-you-start) with ChatGPT and leave weekly checks on. No API key is needed.
+1. Open **Cost-Lens.dmg**, drag **ChatGPT Cost Lens** to **Applications**, eject the disk image and launch the installed app.
+2. Choose **Use this Mac only**. Leave weekly checks on for account readings, or turn them off to use local records only.
 3. Choose **Use last 30 days** or enter your [renewal day and monthly fee](docs/setup.md#find-your-renewal-day) and choose **Save plan**.
-4. Click the C-shaped gauge in the menu bar. Pick a date range, then **Open dashboard**. It opens on **Daily costs** with the same dates and total.
+4. Click the C-shaped gauge beside your percentage in the menu bar. The Orbit icon uses Aurora colors in Finder and the menu header, and a single color in the Mac menu bar. Pick a date range, then **Open dashboard** for **Daily costs**.
 
 <p align="center"><img src="docs/menu-bar.png" width="150" alt="The C-shaped gauge in the menu bar with 65% of the weekly allowance left"></p>
 <p align="center">
@@ -49,6 +52,8 @@ If the download returns 404, sign in to GitHub with an account that has access t
 Choose **Today** or **Last 30 days** anytime. Saving a plan adds **This cycle** and three past cycles. Changing dates leaves the weekly percentage unchanged. Close the dashboard to keep the menu running. The power icon quits ChatGPT Cost Lens.
 
 **Already using Cost Lens?** Since version 0.14.2, Finder shows **ChatGPT Cost Lens**. Your plan, paired Macs and saved data stay in place.
+
+**Starting with an empty dashboard?** Estimates need supported usage records. Try a normal Codex session, then refresh. A dash in the menu bar means there’s no current weekly reading. [Troubleshoot setup](docs/setup.md#troubleshooting)
 
 **Updates** — Click the version under **Local scan** to compare your installed version with the latest published release. Starting with v0.15.1, updates work without a GitHub account or extra tools. [Update settings and manual installation](docs/setup.md#update-or-uninstall)
 
@@ -101,7 +106,7 @@ Use the same ChatGPT account and workspace in Codex on each Mac. Different Apple
 | Method | When to use it |
 | --- | --- |
 | [Connect with a code](docs/sync.md#pair-two-macs) | Your Macs share a local network and the primary Mac can stay awake for sync. |
-| [Continue with Google](docs/sync.md#google-sync) | Your Macs use different networks or come online at different times. The official download uses Firebase. |
+| [Continue with Google](docs/sync.md#google-sync) | Your Macs use different networks or come online at different times. The official download uses the project’s shared Firebase service. |
 
 **Google sync is a one-way switch on each Mac** after its first successful sync. You can pause, sign out or delete shared data. [Optional analytics](docs/coverage.md#optional-analytics) starts off in builds that include it.
 
@@ -129,7 +134,7 @@ what works and what’s pending.
 
 ## Build from source
 
-The [signed download](https://github.com/shimoverse/codex-cost-lens/releases/latest/download/Cost-Lens.dmg) includes its dependencies. To build locally, use an Apple silicon Mac with macOS 26 or later, Xcode Command Line Tools and Homebrew.
+The default build needs no signing credentials, GitHub login or Firebase project. Use an Apple silicon Mac with macOS 26 or later, Xcode 26 or its Command Line Tools, and Homebrew. Run these commands in Terminal.
 
 ```sh
 brew install zstd openssl@3
@@ -139,12 +144,26 @@ bash build.sh
 open ".build/Cost Lens.app"
 ```
 
-The default community build uses a local signature and separate preferences and pairing storage. It supports one Mac and code pairing. It has no Google sync configuration or Analytics SDK. Both builds can read the same local Codex and Hermes records.
+| Feature | [Signed download](https://github.com/shimoverse/codex-cost-lens/releases/latest) | Default source build |
+| --- | --- | --- |
+| Local estimates, weekly checks and code pairing | Yes | Yes |
+| Google sync | Optional, uses the project’s Firebase service | Unavailable |
+| Updates | Signed releases from GitHub | Pull the latest code and rebuild |
+| [Reset history companion](reset-history/README.md) | Separate install | Requires the signed app |
 
-The official DMG uses the same source. Its release process adds Firebase client settings and signs the app. Client settings are visible in the distributed app. Signing credentials and backend admin keys stay out of the app and source tree. Set `ZSTD_ROOT` and `OPENSSL_ROOT` for custom Homebrew prefixes. [Build or publish a signed installer](packaging/README.md).
+<details>
+<summary>What the community build looks like on first launch</summary>
+
+<p align="center"><img src="docs/community.png" width="404" alt="Community setup with Connect with a code and Use this Mac only"></p>
+
+The community build uses a local signature and separate preferences and pairing storage. Both builds can read the same local Codex and Hermes records. Quit one before running the other to avoid two menu bar icons. To update a community build, quit it, run `git pull --ff-only` and `bash build.sh` in the repository, then reopen `.build/Cost Lens.app`.
+
+</details>
+
+Set `ZSTD_ROOT` and `OPENSSL_ROOT` for custom Homebrew prefixes. The release process adds Firebase client settings and signs the app. The community build omits those settings and the Analytics SDK. See [what connects to the internet](docs/coverage.md#privacy) and [what to change for a fork](packaging/README.md#distribute-a-fork).
 
 Run `bash test.sh` with Python 3.9 or newer for documentation checks and generated tests covering pricing, invoices, account limits, reset balances and expiry, Hermes, OpenClaw, pairing and three simulated Macs. `bash preview.sh` renders the sample screens and installer illustration in `.build/` without using a real account.
 
 To report a problem, [open an issue](https://github.com/shimoverse/codex-cost-lens/issues) with the app version, macOS version and steps to reproduce it. Use sample data and keep personal screenshots, logs, invoices and pairing codes private.
 
-[MIT license](LICENSE) · Independent project, unaffiliated with OpenAI. Builds include Zstandard and OpenSSL license texts in Contents/Resources.
+[Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · Independent project, unaffiliated with OpenAI. Builds include Zstandard and OpenSSL license texts in Contents/Resources.

@@ -25,6 +25,10 @@ import AppKit
         guard let png = bitmap.representation(using: .png, properties: [:]) else {
             throw CocoaError(.fileWriteUnknown)
         }
+        try writePNG(png, name)
+    }
+
+    static func writePNG(_ png: Data, _ name: String) throws {
         var output = Data(png.prefix(8))
         var offset = 8
         while offset + 12 <= png.count {
@@ -74,8 +78,10 @@ import AppKit
 
     // Illustration using the installer artwork and icon positions from packaging/dmg.py.
     @MainActor static func installer() throws {
+        let iconFile = URL(fileURLWithPath: ".build/preview-art/CostLens.iconset/icon_128x128@2x.png")
+        try writePNG(Data(contentsOf: iconFile), "app-icon")
         guard let background = NSImage(contentsOfFile: ".build/preview-art/Install@2x.png"),
-              let icon = NSImage(contentsOfFile: ".build/preview-art/CostLens.iconset/icon_128x128@2x.png")
+              let icon = NSImage(contentsOf: iconFile)
         else { throw CocoaError(.fileReadCorruptFile) }
         let applications = NSWorkspace.shared.icon(forFile: "/Applications")
         func item(_ image: NSImage, name: String) -> some View {
@@ -105,6 +111,9 @@ import AppKit
         let start = SyncChoices(meter: meter, sync: sync, cloud: meter.cloud, firstRun: true, showPlan: {}, close: {})
         try render(start, "onboarding")
         try render(start, "onboarding-dark", dark: true)
+        meter.cloud.previewAvailable = false
+        try render(start, "community")
+        meter.cloud.previewAvailable = true
         try render(start.showingGoogle(), "google")
         try render(start.showingCode(), "sync")
         try render(SyncView(meter: meter, sync: sync, upgrade: {}, close: {}).showingHermes(), "hermes-local")

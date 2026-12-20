@@ -17,7 +17,17 @@ The initial comparison adds 168 hours to the last refill bounded within a day. A
 
 ## Install or update locally
 
-Requires the project build dependencies, macOS command line tools with Python 3.9 or newer, the signed Cost Lens app with weekly checks enabled and the signed-in Codex client. From the project root run one of the following.
+This optional companion runs separately from the DMG. Install the [signed app](../docs/setup.md) in `/Applications` or `~/Applications`, sign in to a supported Codex client and turn on weekly checks. The collector reads the signed app’s preferences. Installing the community build alone won’t enable collection.
+
+Use Xcode 26 or its Command Line Tools, Python 3.9 or newer and Homebrew. If you don’t have the source yet, run these commands in Terminal. You can skip building the main app.
+
+```sh
+brew install zstd openssl@3
+git clone https://github.com/shimoverse/codex-cost-lens.git
+cd codex-cost-lens
+```
+
+For an update, run `git pull --ff-only` in the existing checkout first. Run one of the following commands from the project root. Rerun the installer to pick up companion fixes, including support for opening alerts from a per-user app installation.
 
 ```sh
 bash reset-history/install.sh
@@ -38,7 +48,7 @@ The local login agent checks on load and every quarter hour while logged in and 
 Alerts are off until enabled. Updates preserve your choice. Allow **Cost Lens Alerts** when macOS asks. Manage banners and lock-screen previews in **System Settings → Notifications → Cost Lens Alerts**. A banner shows the previous and new percentages and how early the new balance appeared. Click it to open Reset history inside the installed Cost Lens dashboard for the same signed-in account. You can send a clearly labeled test with the following command.
 
 ```sh
-/Library/Developer/CommandLineTools/usr/bin/python3 -E -s "$HOME/Library/Application Support/Cost Lens/Reset History/bin/history.py" --alerts test
+/usr/bin/python3 -E -s "$HOME/Library/Application Support/Cost Lens/Reset History/bin/history.py" --alerts test
 ```
 
 Only live observations after enabling alerts are eligible. A qualifying rise within a day on the same known plan triggers a second check. Unknown saved balances, falling balances, a reported redemption, a plan switch or a conflicting second reading can suppress an alert. A previously recorded deadline does not trigger another banner. The early alert log records submission to macOS. Focus and notification settings affect whether you see it.

@@ -31,6 +31,7 @@ python3 -m venv "$stage/tools"
 "$stage/tools/bin/python3" -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -q -r packaging/requirements.txt
 bash build.sh "$stage"
 app="$stage/Cost Lens.app"
+cmp LICENSE "$app/Contents/Resources/CostLens-LICENSE.txt"
 image="$stage/$name"
 if [[ "$mode" == release ]]; then
     signing=(--force --sign "$SIGN_ID" --timestamp)

@@ -151,11 +151,16 @@ enum SignedUpdate {
     // Keep the original payload name for Macs running older updaters.
     static let payload = "Cost Lens.app"
 
-    static func supported(_ app: URL) -> Bool {
+    // Alerts and updates must agree on both the system and per-user install paths.
+    static var installLocations: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let folders = ["/Applications", home.appendingPathComponent("Applications").path]
-        return [payload, "ChatGPT Cost Lens.app"].contains(app.lastPathComponent)
-            && folders.contains(app.deletingLastPathComponent().path)
+        return [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")].flatMap { folder in
+            [payload, "ChatGPT Cost Lens.app"].map { folder.appendingPathComponent($0, isDirectory: true) }
+        }
+    }
+
+    static func supported(_ app: URL) -> Bool {
+        installLocations.contains { $0.path == app.path }
             && app.resolvingSymlinksInPath().path == app.path
     }
 

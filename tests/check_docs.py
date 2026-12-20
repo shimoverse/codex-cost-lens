@@ -83,6 +83,9 @@ def check(root):
     pages = {}
     for path in sorted(set(files)):
         text = path.read_text(encoding="utf-8")
+        if path in (root / "README.md", root / "docs/setup.md", root / AGENT_GUIDE):
+            if re.search(r"sign in to GitHub|chat bubble|bubble with a", text, re.I):
+                yield f"{path.relative_to(root)} has outdated public installation or menu guidance"
         if PRIVATE.search(text):
             yield f"{path.relative_to(root)} contains a possible secret or private home path"
         pages[path] = re.sub(r"<!--.*?-->|^```.*?^```", "", text, flags=re.S | re.M)
@@ -95,6 +98,9 @@ def check(root):
         yield f"README.md needs a link to {AGENT_GUIDE}"
     if not any(image and url.lower().endswith(".png") for image, url in readme_links):
         yield "README.md needs a screenshot"
+    for name in ("app-icon", "menu-bar", "menu", "menu-dark", "community"):
+        if (True, f"docs/{name}.png") not in readme_links:
+            yield f"README.md needs the {name} preview"
 
     formats = {".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".heic"}
     images = {path for path in root.glob("docs/**/*") if path.suffix.lower() in formats}

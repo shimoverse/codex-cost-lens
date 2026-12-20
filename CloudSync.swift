@@ -127,7 +127,7 @@ extension CloudStore: CloudBackend {}
 
     var available: Bool {
         #if RENDER
-        true
+        previewAvailable
         #else
         auth.projectID != nil
         #endif
@@ -164,6 +164,8 @@ extension CloudStore: CloudBackend {}
     }
 
     #if RENDER
+    var previewAvailable = true
+
     func sample(email: String? = nil, committed: Bool = false, deleted: Bool = false) {
         self.email = email
         self.committed = committed
@@ -175,7 +177,8 @@ extension CloudStore: CloudBackend {}
             validUntil = .distantFuture
         }
         devices = email == nil ? 0 : 2
-        lastSynced = email == nil ? nil : Date()
+        lastSynced = email == nil ? nil : Calendar.billing.date(
+            from: DateComponents(year: 2026, month: 12, day: 12, hour: 14, minute: 20))
     }
     #endif
 

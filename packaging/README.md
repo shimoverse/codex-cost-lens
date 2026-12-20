@@ -4,11 +4,24 @@ Keep `Cost-Lens.dmg` and the on-disk `Cost Lens.app` path stable. Older updaters
 
 Pull requests to `main` and pushes to `main` run the documentation and app tests, render sample screens and check a temporary installer on an Apple silicon Mac. Pull requests skip signing and publishing. A release requires a version tag. See [update requirements](../docs/setup.md#update-or-uninstall) for automatic and manual updates.
 
+## Distribute a fork
+
+For personal use or a pull request, follow [Build from source](../README.md#build-from-source). The default build works without a backend, a GitHub token or Apple signing secrets. Use code pairing for local sync. Running the checks below does not publish a release.
+
+For a separate public distribution, decide which services you will operate before signing a build.
+
+| Component | What to change |
+| --- | --- |
+| Updates | [Updates.swift](../Updates.swift) checks the upstream GitHub release URLs, app identifier and Apple team. Use your own feed, identifier and signing team or keep automatic updates disabled as in the community build. Keep signature and notarization checks in place. Review [the updater tests](../UpdateTests.swift). |
+| App identity and files | Choose distinct identifiers in `Info.plist`, `build.sh` and any helpers you ship. Check the storage paths in `SyncData.swift`, the Google session service in `CloudAuth.swift`, notification names and the reset collector’s preferences. The default community and upstream apps can read the same local usage records. |
+| Google sync | To offer it, use your own Firebase project, OAuth client, rules and quota monitoring. Update the expected identifiers in packaging checks. Keep the feature off if you won’t operate that service. A client plist copied from another build would still target someone else’s project. |
+| Releases and support | Review the tag workflow before pushing version tags. It expects signing and Firebase secrets for the official release. Change the project links in the app, documentation and tests to point to your release assets and support pages. Include the license notices. |
+
 ## Configure signing once
 
 Use an [Apple Developer ID Application certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) and a team App Store Connect API key authorized for [notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). The certificate's developer or organization name and team ID are visible in the signed app. Check the identity before publishing.
 
-Add these [repository secrets](https://github.com/shimoverse/codex-cost-lens/settings/secrets/actions) in GitHub. Keep the private files outside the project. Never paste them into chat, issue reports or commits.
+In the repository you publish from, open **Settings → Secrets and variables → Actions** and add the following repository secrets. Keep the private files outside the project. Never paste them into chat, issue reports or commits.
 
 | Secret | Value |
 | --- | --- |
@@ -17,7 +30,7 @@ Add these [repository secrets](https://github.com/shimoverse/codex-cost-lens/set
 | `APPLE_KEY_BASE64` | Base64 of the team's private .p8 key |
 | `APPLE_KEY_ID` | App Store Connect key ID |
 | `APPLE_ISSUER_ID` | App Store Connect issuer ID |
-| `COST_LENS_PROFILE_BASE64` | Base64 of a current Developer ID Mac profile for the app and signing certificate with its own Keychain group |
+| `COST_LENS_PROFILE_BASE64` | Only for builds that include Analytics. Base64 of a current Developer ID Mac profile for the app and signing certificate with its own Keychain group |
 | `COST_LENS_FIREBASE_PLIST_BASE64` | Base64 of the Apple client GoogleService-Info.plist from the dedicated Firebase project |
 
 On a trusted Mac, `base64 -i /path/to/file | pbcopy` copies the encoded contents for a file secret. Clear the clipboard after saving. Base64 is reversible. [GitHub signing guide](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).

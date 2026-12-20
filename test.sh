@@ -5,6 +5,8 @@ python3 tests/check_docs.py
 python3 tests/check_release.py
 python3 tests/check_prices.py --self-test
 python3 reset-history/test_history.py
+# Check the optional notification launcher without installing a login agent.
+swiftc -swift-version 5 -parse-as-library -typecheck Updates.swift reset-history/Alerts.swift
 ZSTD="${ZSTD_ROOT:-/opt/homebrew/opt/zstd}"
 OUT="${1:-.build}"
 mkdir -p "$OUT/cache"

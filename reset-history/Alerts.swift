@@ -96,28 +96,37 @@ private final class Alerts: NSObject, NSApplicationDelegate, UNUserNotificationC
     }
 
     private func showDashboard() {
-        let app = URL(fileURLWithPath: "/Applications/Cost Lens.app")
-        let id = "local.costlens.CodexMeter"
-        guard Bundle(url: app)?.bundleIdentifier == id else { NSApp.terminate(nil); return }
-        if NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: {
-            $0.bundleURL?.standardizedFileURL.path == app.path
-        }) {
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: SignedUpdate.bundleID)
+        if running.contains(where: { $0.bundleURL.map(SignedUpdate.supported) == true }) {
             DistributedNotificationCenter.default().postNotificationName(
                 Notification.Name("local.costlens.ResetAlerts.openHistory"), object: nil,
                 userInfo: nil, deliverImmediately: true)
             NSApp.terminate(nil)
         } else {
-            let config = NSWorkspace.OpenConfiguration()
-            config.arguments = ["--reset-history"]
-            NSWorkspace.shared.openApplication(at: app, configuration: config) { _, _ in
-                DispatchQueue.main.async { NSApp.terminate(nil) }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let app = SignedUpdate.installLocations.first { url in
+                    guard Bundle(url: url)?.bundleIdentifier == SignedUpdate.bundleID else { return false }
+                    return (try? SignedUpdate.verifySignature(url, image: false)) != nil
+                }
+                DispatchQueue.main.async {
+                    guard let app else { NSApp.terminate(nil); return }
+                    let config = NSWorkspace.OpenConfiguration()
+                    config.arguments = ["--reset-history"]
+                    NSWorkspace.shared.openApplication(at: app, configuration: config) { _, _ in
+                        DispatchQueue.main.async { NSApp.terminate(nil) }
+                    }
+                }
             }
         }
     }
 }
 
-umask(0o077)
-private let delegate = Alerts()
-let app = NSApplication.shared
-app.delegate = delegate
-app.run()
+@main private enum AlertLauncher {
+    @MainActor static func main() {
+        umask(0o077)
+        let delegate = Alerts()
+        let app = NSApplication.shared
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}

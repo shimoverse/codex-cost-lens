@@ -70,6 +70,9 @@ import Foundation
     precondition(SignedUpdate.payload == "Cost Lens.app")
     for name in [SignedUpdate.payload, "ChatGPT Cost Lens.app"] {
         precondition(SignedUpdate.supported(URL(fileURLWithPath: "/Applications/" + name)))
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        precondition(SignedUpdate.supported(home.appendingPathComponent("Applications/" + name)))
+        precondition(!SignedUpdate.supported(home.appendingPathComponent("Downloads/" + name)))
         precondition(!SignedUpdate.supported(URL(fileURLWithPath: "/tmp/" + name)))
     }
     precondition(!SignedUpdate.supported(URL(fileURLWithPath: "/Applications/Other.app")))
