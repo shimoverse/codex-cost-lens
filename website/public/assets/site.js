@@ -89,6 +89,7 @@ if (contact) {
       })
       if (response.ok && (await response.json()).sent === true) {
         contact.reset()
+        document.dispatchEvent(new Event('costlens:contact-sent'))
         status.className = 'success'
         status.textContent = 'Message sent. Thanks for getting in touch!'
       } else {

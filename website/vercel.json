@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "node --test contact.test.mjs && node build.mjs && node check.mjs",
+  "buildCommand": "node --test contact.test.mjs analytics.test.mjs && node build.mjs && node check.mjs",
   "outputDirectory": "public",
   "trailingSlash": true,
   "headers": [
@@ -9,7 +9,7 @@
       "headers": [
         {"key":"X-Content-Type-Options","value":"nosniff"},
         {"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"},
-        {"key":"Content-Security-Policy","value":"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}
+        {"key":"Content-Security-Policy","value":"default-src 'self'; script-src 'self' https://www.googletagmanager.com; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.google.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}
       ]
     }
   ]

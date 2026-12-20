@@ -48,6 +48,13 @@ em{font-style:normal;color:var(--mint);background:linear-gradient(110deg,#5ff0d1
 .primary .i{width:21px;height:21px;margin-top:-2px}
 .secondary{font-size:15px;min-height:44px}
 .secondary .i{transition:transform .2s}
+#analytics-settings{font-size:inherit;font-weight:inherit;color:#e4ecfa;white-space:nowrap}
+#analytics-settings:hover{color:var(--mint)}
+#analytics-choice{position:fixed;z-index:10;bottom:20px;left:20px;width:min(390px,calc(100% - 40px));padding:18px;background:#111d32;border:1px solid #405571;border-radius:14px;box-shadow:0 12px 42px #0008;font-size:13px;color:#e5edf9}
+#analytics-choice div{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+#analytics-choice button{padding:8px 13px;border:1px solid #5e7495;border-radius:7px;font-size:13px;font-weight:600;min-height:40px}
+#analytics-choice button[data-analytics-choice="allow"]{background:#bdf4e9;color:#0b2430;border-color:#bdf4e9}
+#analytics-choice button:hover{border-color:var(--mint)}
 .secondary:hover .i-down{transform:translateY(3px)}
 .pitch .spec{font-size:13px;letter-spacing:0;margin-top:18px;color:#bfcee3}
 .spec span{margin:0 5px}

@@ -22,6 +22,8 @@ for (const path of readdirSync(root, { recursive: true })) {
     const ids = new Set();
     pages.set(name, ids);
     if (!/<title>[^<]*\S[^<]*<\/title>/i.test(html)) errors.add(`${name} missing title`);
+    if (!html.includes('src="/assets/analytics.mjs"') || !html.includes('id="analytics-choice"') ||
+        !html.includes('id="analytics-settings"')) errors.add(`${name} missing website analytics choices`);
     let description;
     for (const [, tag, raw] of html.matchAll(/<([a-z][\w-]*)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi)) {
       const attrs = Object.fromEntries(Array.from(raw.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g),
@@ -29,6 +31,9 @@ for (const path of readdirSync(root, { recursive: true })) {
       if (attrs.id) ids.add(attrs.id);
       if (tag === 'meta' && attrs.name === 'description') description = attrs.content;
       if (tag === 'img' && (!attrs.src || attrs.alt == null)) errors.add(`${name} image missing src or alt`);
+      if (attrs.href === installer && (attrs['data-cl-download'] !== 'dmg' || !attrs['data-cl-place'])) {
+        errors.add(`${name} missing installer click tracking`);
+      }
       for (const attr of ['href', 'src', 'poster']) {
         if (attr in attrs) links.push([name, attrs[attr]]);
       }

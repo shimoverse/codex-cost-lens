@@ -7,23 +7,31 @@ import Foundation
     var day = Date(timeIntervalSince1970: 1_800_000_000)
     var switches = [Bool]()
     var events = [(String, [String: String])]()
+    var starts = 0
     func instance() -> ProductAnalytics {
         ProductAnalytics(defaults: defaults, clock: { day }, configure: {
             switches.append($0)
             return true
-        }, send: { events.append(($0, $1)) })
+        }, send: { event, fields in
+            if event == "cl_app_started" {
+                precondition(fields.isEmpty)
+                starts += 1
+            } else {
+                events.append((event, fields))
+            }
+        })
     }
     let initial = instance()
     initial.start()
     initial.track(.modeSelected, mode: .google, entry: .onboarding)
     initial.track(.engagement, mode: .local)
     initial.track(.paired, mode: .code)
-    precondition(!initial.enabled && events.isEmpty && switches.isEmpty)
+    precondition(!initial.enabled && events.isEmpty && switches.isEmpty && starts == 0)
     precondition(defaults.persistentDomain(forName: suite)?.isEmpty ?? true)
 
     initial.setConsent(true)
     initial.setConsent(true)
-    precondition(events.isEmpty && switches == [true])
+    precondition(events.isEmpty && switches == [true] && starts == 1)
     initial.track(.connection, mode: .google, entry: .upgrade, outcome: .failed, reason: .offline)
     precondition(events[0].0 == "cl_connection")
     precondition(events[0].1 == ["sync_mode": "google", "entry_point": "upgrade",
@@ -39,7 +47,7 @@ import Foundation
     let restored = instance()
     restored.start()
     restored.track(.sync, mode: .code, entry: .background, outcome: .success)
-    precondition(switches == [true, true] && events.count == 4)
+    precondition(switches == [true, true] && events.count == 4 && starts == 2)
     restored.track(.sync, mode: .code, entry: .background, outcome: .failed, reason: .offline)
     restored.track(.sync, mode: .google, entry: .background, outcome: .success)
     day.addTimeInterval(86400)
@@ -61,11 +69,11 @@ import Foundation
     restarted.track(.connection, mode: .google, outcome: .success)
     let after = instance()
     after.start()
-    precondition(!after.enabled && switches == [true, true, true, false] && events.count == 9)
+    precondition(!after.enabled && switches == [true, true, true, false] && events.count == 9 && starts == 3)
     precondition(defaults.persistentDomain(forName: suite)?.isEmpty ?? true)
     after.setConsent(true)
     after.track(.paired, mode: .google)
-    precondition(events.count == 10 && events[9].0 == "cl_multi_mac")
+    precondition(events.count == 10 && events[9].0 == "cl_multi_mac" && starts == 4)
     after.setConsent(false)
     let invalid = ProductAnalytics(defaults: defaults, configure: { _ in false },
                                    send: { _, _ in preconditionFailure("Invalid analytics configuration") })
