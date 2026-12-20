@@ -12,7 +12,7 @@ If you’re unsure, choose **Use this Mac only**. You can add sync later from th
 
 ## iCloud sync
 
-**Availability** — This feature requires a build signed for iCloud. Version 0.16.3 and the default source build don’t include it.
+**Availability** — Use the official Mac download, version 0.17.0 or later. The default source build doesn’t include iCloud sync.
 
 On each Mac, turn on iCloud Drive for the same Apple Account and use the same ChatGPT account and workspace in Codex. On a fresh install, open Cost Lens. Weekly checks start automatically so the app can verify your workspace. There’s no code to enter or primary Mac to choose.
 
@@ -92,6 +92,7 @@ This switch shares only the date, token count and estimated USD for each reporte
 
 | Problem | What to check |
 | --- | --- |
+| iCloud shows only one Mac | Use 0.17.0 or later on both Macs. Confirm iCloud Drive, the Apple Account and ChatGPT workspace on each. Allow time for downloads, then choose **Sync now**. Existing pairings keep their original mode. |
 | No **Continue with Google** | Check that you’re running the official DMG version. If already paired, look for **Switch to Google sync**. If already connected, open **Google sync**. |
 | Google sync is paused or totals look old | Check the Google account, Codex account and workspace on each Mac. Enable weekly checks, choose **Resume** if paused and use **Sync now** on the Mac with new records, then on the other Mac. |
 | No **Show code** | Choose **Connect with a code**, enable weekly checks and click **Check again** if offered. In an existing group, only the primary can add devices. Google sync has no pairing codes. |
