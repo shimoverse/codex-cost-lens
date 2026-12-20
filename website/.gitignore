@@ -1,0 +1,5 @@
+.vercel/
+public/**/*.html
+public/*.html
+public/sitemap.xml
+public/robots.txt

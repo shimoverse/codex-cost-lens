@@ -1,0 +1,28 @@
+# Cost Lens website
+
+Run from this directory with Node 22 or newer. The build needs no package install, credentials or network access.
+
+```sh
+node build.mjs
+node check.mjs
+python3 -m http.server 4862 --bind 127.0.0.1 --directory public
+```
+
+Open http://127.0.0.1:4862/ for the site and /docs/ for the manual. HTML, robots.txt and sitemap.xml are generated locally and on Vercel. Change page templates in `build.mjs`, guide content in `guides.mjs` and styles or interactions in `public/assets/`. Run the checks after building. Use a fresh checkout when removing or renaming pages to avoid stale generated output.
+
+## Publishing
+
+Use the Vercel project `getcostlens` with project root `website` and the framework setting Other. The checked-in vercel.json builds and checks the site, then publishes only `public/`. Never deploy the Mac repository root as a static directory. For a manual release, deploy from this directory in a clean checkout, selecting the intended Vercel account and project explicitly. Confirm that the canonical URL in the build matches the production alias, then verify every public file from the same revision.
+
+```sh
+node build.mjs
+node check.mjs https://getcostlens.vercel.app
+```
+
+The main download targets the signed latest GitHub release. Keep that URL stable across app updates. The site does not host the installer.
+
+## Screens and art
+
+The menu is a simplified interactive example. The tour and guide images are native samples from the app preview harness. To refresh them, run `bash preview.sh` at the repository root and review synthetic captures before converting the corresponding images with `cwebp -lossless`. Preserve the dimensions and check the labels, captions and sample totals. Do not use screenshots of a real account.
+
+The icon is the Mac app’s Orbit mark. Aurora is a generated wallpaper, and share.jpg is a social preview of the site. The locally served Inter variable font includes its OFL in public/assets/inter-license.txt.
