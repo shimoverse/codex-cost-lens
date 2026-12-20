@@ -125,7 +125,7 @@ const tour = `<section id="tour" class="wrap section">
 
 const features = [
   ['lock', 'Calculated on your Mac', 'Cost Lens never syncs your prompts, replies or project names. Analytics starts off.', 'privacy','Privacy details'],
-  ['sync', 'Up to six Macs', 'Pair nearby Macs with a code or use Google sync across networks. See one combined estimate.', 'sync','Compare sync options'],
+  ['sync', 'Up to six Macs', 'Pair by code or sync through Google. See one estimate even when your Macs use different Apple Accounts.', 'sync','Compare sync options'],
   ['chip', 'Track agent usage', 'Include direct Hermes requests with a plug-in. See OpenClaw usage from Telegram separately.', 'integrations','Set up integrations']
 ]
 const faq = [

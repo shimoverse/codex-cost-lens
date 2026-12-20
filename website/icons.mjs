@@ -6,6 +6,7 @@ const paths = {
   down: '<path d="M12 4v16m-7-7 7 7 7-7"/>',
   menu: '<path d="M3 8h18M3 16h18"/>',
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
+  check: '<path d="m4 12.5 5 5L20 6.5"/>',
   zoom: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7 10.5h7m-3.5-3.5v7"/>',
   wifi: '<path stroke-width="3" d="M2 8q10-9 20 0M5.5 12q6.5-6 13 0M9 16q3-3 6 0M12 19.5h.01"/>',
   battery: '<rect x="1" y="6" width="19" height="12" rx="3"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor"/><path d="M23 11v2"/>',

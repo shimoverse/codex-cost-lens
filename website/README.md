@@ -14,7 +14,9 @@ Open http://127.0.0.1:4862/ for the site and /docs/ for the manual. HTML, robots
 
 Edit the homepage table and its source links in `compare.mjs`. Both layouts use the same table. On narrow screens, check the default ChatGPT view and each option under Compare with. With scripts disabled, all columns should remain available by horizontal scrolling.
 
-When refreshing the comparison, verify personal plan features in OpenAI’s usage guide, check the linked versions against the latest releases and update the review date and repository selection criteria. Distinguish provider credits, remaining allowance and estimated API prices. Describe the documented workflow for each tool without treating omissions in its docs as missing features.
+Include only features Cost Lens offers that distinguish it from at least one alternative. Each row needs an explicit decision for every product, in column order. A check covers documented support, including features that need setup or separate commands. A cross means the exact capability was not documented in the version reviewed.
+
+When refreshing the comparison, verify personal plan features in OpenAI’s usage guide, check the linked versions against the latest releases and update the review date and repository selection criteria. Distinguish provider credits, remaining allowance and estimated API prices.
 
 ## Publishing
 

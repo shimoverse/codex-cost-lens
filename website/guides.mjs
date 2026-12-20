@@ -81,6 +81,7 @@ export const guides = [
       <h2>Check what contributed</h2>
       <p>Choose <strong>Open dashboard → Models and pricing</strong>. Expand a model to inspect input, cached input and output costs. Reasoning tokens count as output. Cost Lens applies the rates in your installed version to each supported request, then adds the results before rounding.</p>
       ${screen('pricing', 'Models ranked by estimated cost, with a separate Other usage amount and a monthly fee.', 'Sample comparison. Choose a billing cycle to see the monthly fee you saved alongside the estimate.')}
+      <p>To see how reasoning effort affects the average cost per request, choose <strong>By effort</strong> and expand a level. One prompt can produce several requests.</p>
       <p>Fast pricing applies when the record confirms Fast delivery. Otherwise Cost Lens uses Standard. A change in model, context or caching can affect the result. <a href="${source}/docs/methodology.md">See the calculation and a worked example</a>.</p>
 
       <h2>What does ≈ mean?</h2>
