@@ -253,13 +253,16 @@ struct CostLensTitle: View {
         rebuild()
     }
 
-    func rebuild(at now: Date = Date()) {
+    func hasSyncedUsage(at now: Date = Date()) -> Bool {
         let shared = iCloud.result != nil && online && account?.fresh(now) == true && iCloud.matches(account?.syncID)
-        let verified = linked != nil || shared || (cloud.committed && cloud.matched && cloud.signedIn &&
-                                          !cloud.paused && cloud.combined != nil)
+        return linked != nil || shared || (cloud.committed && cloud.matched && cloud.signedIn &&
+                                            !cloud.paused && cloud.combined != nil)
+    }
+
+    func rebuild(at now: Date = Date()) {
         periods = snapshot?.estimatedWindows(plan?.day ?? 1, calendar: billingCalendar,
                                              activity: visibleActivity(at: now), scope: account?.syncID,
-                                             now: now, verifiedSync: verified, includeArchive: true) ?? []
+                                             now: now, verifiedSync: hasSyncedUsage(at: now), includeArchive: true) ?? []
     }
 
     private func clearActivity() {
@@ -1227,7 +1230,8 @@ struct MenuQuotaLabel: View {
         AppUpdates.shared.start { [weak self] in
             guard let self, self.window == nil, self.dashboard == nil, NSApp.modalWindow == nil else { return false }
             return !self.meter.loading && !self.meter.checking && !self.meter.checkingActivity &&
-                !self.meter.cloud.authorizing && !self.meter.cloud.busy && !self.meter.sync.pending && !self.meter.sync.exchanging
+                !self.meter.cloud.authorizing && !self.meter.cloud.busy && !self.meter.iCloud.busy &&
+                !self.meter.sync.pending && !self.meter.sync.exchanging
         }
         if let button = item.button {
             button.image = CostLensMark.menuIcon

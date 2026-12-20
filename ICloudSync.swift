@@ -218,13 +218,24 @@ actor ICloudDrive {
     private(set) var result: ICloudResult?
     private(set) var status = "Waiting for a verified Codex account."
     var changed: (() -> Void)?
+    #if RENDER
+    func showSample(owner: String) {
+        binding = Binding(apple: "preview", scope: owner)
+        verifiedScope = owner
+        status = "Showing usage from 2 Macs."
+    }
+    #endif
     var enabled: Bool { binding != nil }
     var available: Bool { access.entitled && access.identity() != nil }
     var supported: Bool { access.entitled }
     var busy: Bool { job != nil }
     func matches(_ scope: String?) -> Bool {
         guard let scope, let binding else { return false }
+        #if RENDER
+        return scope == verifiedScope && scope == binding.scope
+        #else
         return scope == verifiedScope && scope == binding.scope && binding.apple == access.identity()
+        #endif
     }
     var plan: Plan? { matches(verifiedScope) ? binding?.plan?.value : nil }
     var calendar: Calendar? {

@@ -457,7 +457,7 @@ struct ProjectDetails: View {
                         other("Hermes", "Request totals only", cost: period.hermesCost)
                     }
                     if period.unmatchedRequests > 0 {
-                        let synced = meter.linked != nil || (meter.cloud.matched && meter.cloud.combined != nil && !meter.cloud.paused && meter.cloud.signedIn)
+                        let synced = meter.hasSyncedUsage()
                         other(synced ? "Synced usage" : "Other requests", "No matching chat on this Mac", cost: period.unmatchedCost)
                     }
                     if let history = period.history {

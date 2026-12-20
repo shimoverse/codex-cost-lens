@@ -111,6 +111,13 @@ import AppKit
         let start = SyncChoices(meter: meter, sync: sync, cloud: meter.cloud, firstRun: true, showPlan: {}, close: {})
         try render(start, "onboarding")
         try render(start, "onboarding-dark", dark: true)
+        let sample = Meter(start: false)
+        sample.online = true
+        sample.account = meter.account
+        sample.iCloud.showSample(owner: "example")
+        let icloud = SyncChoices(meter: sample, sync: sync, cloud: sample.cloud, showPlan: {}, close: {})
+        try render(icloud, "icloud")
+        try render(icloud, "icloud-dark", dark: true)
         meter.cloud.previewAvailable = false
         try render(start, "community")
         meter.cloud.previewAvailable = true

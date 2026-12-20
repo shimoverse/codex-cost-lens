@@ -18,6 +18,8 @@ On each Mac, turn on iCloud Drive for the same Apple Account and use the same Ch
 
 Open **iCloud sync** to see how many Macs have contributed. Set the plan once on either Mac. The most recent edit supplies the renewal day, monthly fee and time zone. The app checks about once a minute while awake. You can also choose **Sync now**. Allow time for iCloud Drive to transfer files, especially after working offline. Check iCloud storage if updates stop.
 
+<p align="center"><img src="icloud.png" width="404" alt="Sample iCloud sync panel showing usage from two Macs, Sync now and Turn off iCloud on this Mac"></p>
+
 An upgrade keeps your existing setup. From local mode, enable weekly checks and choose **Sync Macs → Sync with iCloud**. A shared plan takes priority over a local plan. Disconnect code pairing before switching. A Mac that has completed Google sync stays in Google mode.
 
 Changing Apple Accounts, changing workspaces or losing verification pauses sharing. Return to the original accounts to resume. To stop sharing, choose **iCloud sync → Turn off iCloud on this Mac**. Existing copies stay in iCloud. [What sync shares](coverage.md#what-sync-shares).

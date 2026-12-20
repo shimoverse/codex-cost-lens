@@ -26,7 +26,6 @@ if [[ "$mode" == release || -n "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
         test -s "$app/Contents/Resources/Firebase-NOTICES.txt"
     else
         test ! -e "$app/Contents/Resources/Firebase-NOTICES.txt"
-        test ! -e "$app/Contents/embedded.provisionprofile"
         if strings "$app/Contents/MacOS/CostLens" | grep 'FIRAnalytics' >/dev/null; then
             echo "Unexpected analytics library" >&2
             exit 1
@@ -35,6 +34,9 @@ if [[ "$mode" == release || -n "${COST_LENS_FIREBASE_PLIST:-}" ]]; then
     for style in Light Dark; do
         cmp "packaging/google/SignIn$style.png" "$app/Contents/Resources/SignIn$style.png"
     done
+    if [[ "$mode" != release || ( "${COST_LENS_ANALYTICS:-false}" != true && "${COST_LENS_ICLOUD:-false}" != true ) ]]; then
+        test ! -e "$app/Contents/embedded.provisionprofile"
+    fi
 else
     test ! -e "$app/Contents/Resources/GoogleService-Info.plist"
 fi
