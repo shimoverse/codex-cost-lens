@@ -68,7 +68,7 @@ Register `sync_mode`, `entry_point`, `outcome`, `feature_name` and `reason_group
 | Which choice do people try? | `cl_mode_selected` by mode and entry point. Separate onboarding from later upgrades. |
 | Do they connect? | Compare `cl_connection` started, success, cancelled and failed per mode. Failures have a broad reason. Code pairing counts both ends. Retries can produce multiple attempts. |
 | Do they reach another Mac? | In a seven-day funnel, follow an onboarding choice with connection success and then `cl_multi_mac` in the same mode. This last event fires once per consenting installation and mode when multiple devices are observed. Existing groups and older contributions also qualify. Keep late opt-ins separate. |
-| Do people return and use features? | `cl_engagement` records a menu visit per mode per UTC day. Break down `cl_feature_opened` by feature. `cl_plan_setup` distinguishes saving and skipping. |
+| Do people launch and return to the app? | `cl_app_started` records a consenting startup or enabling sharing during a session. `cl_engagement` records a menu visit per mode per UTC day. Break down `cl_feature_opened` by feature. `cl_plan_setup` distinguishes saving and skipping. |
 | How often does sync struggle? | `cl_sync` records results and Google sync controls. Background results are capped at one per outcome, mode and UTC day. They measure affected installations, not a per-request error rate. |
 
 Never join analytics with Firebase Authentication or Firestore records. Custom events accept only fixed categories. [User disclosure](../docs/coverage.md#optional-analytics).

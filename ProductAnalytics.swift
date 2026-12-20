@@ -75,6 +75,8 @@ import FirebaseCore
             defaults?.set(true, forKey: Self.consentKey)
             unavailable = false
             enabled = true
+            // Covers a consenting startup and a first opt-in during a running session.
+            send("cl_app_started", [:])
         } else {
             enabled = false
             defaults?.removeObject(forKey: Self.consentKey)

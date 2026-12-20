@@ -17,7 +17,7 @@ export const guides = [
       <h2>Install the app</h2>
       <ol>
         <li>Check your chip and macOS version in <strong>Apple menu → About This Mac</strong>.</li>
-        <li><a href="${repo}/releases/latest/download/Cost-Lens.dmg">Download the signed Mac installer</a> and open <strong>Cost-Lens.dmg</strong>. Drag <strong>ChatGPT Cost Lens</strong> into <strong>Applications</strong>.</li>
+        <li><a href="${repo}/releases/latest/download/Cost-Lens.dmg" data-cl-download="dmg" data-cl-place="guide">Download the signed Mac installer</a> and open <strong>Cost-Lens.dmg</strong>. Drag <strong>ChatGPT Cost Lens</strong> into <strong>Applications</strong>.</li>
         <li>Eject the disk image. Open the app from Applications. With iCloud Drive enabled, a fresh install can <a href="/docs/sync/#icloud">connect automatically</a>. Choose <strong>Done</strong> to stay connected. For local use, choose <strong>Turn off iCloud on this Mac</strong> if shown, then <strong>Use this Mac only</strong>.</li>
       </ol>
       ${screen('install', 'A drag arrow leads from the Cost Lens icon to the Applications folder.', 'Open the copy in Applications after installation.', 1240, 700)}
@@ -195,6 +195,10 @@ export const guides = [
 
       <h2 id="contact-data">When you contact us</h2>
       <p>The <a href="/#contact">website contact form</a> sends your email address and message through Vercel to our AgentMail inbox so we can reply. We keep your message in our mailbox and temporarily use your IP address to limit spam. The form doesn’t attach app data or logs. Please leave out private chat text, invoices, pairing codes and passwords.</p>
+
+      <h2 id="website-analytics">Website analytics</h2>
+      <p>Website analytics are optional and start off. If you allow them, Google Analytics for Firebase uses first-party cookies and receives information about pages viewed, visits, approximate location, device and referral source, download link clicks, navigation clicks and successful contact form submissions. We exclude form contents, email addresses, app usage records and advertising personalization. Change your choice at any time using <strong>Analytics settings</strong> in the footer. Declining analytics does not affect the website or installer.</p>
+      <p>A download click records that a visitor selected an installer link. GitHub serves the DMG and separately reports release asset downloads. Opening the Mac app is measured only after enabling app usage sharing. See <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p>
     `,
   },
 ]

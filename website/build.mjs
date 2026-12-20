@@ -12,21 +12,26 @@ const dmg = release + '/download/Cost-Lens.dmg'
 const routes = []
 const escape = str => str.replaceAll('&', '&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
 const brand = `<a class="brand" href="/"><img width="46" height="46" src="/assets/icon.png" alt="">Cost Lens</a>`
-const download = `<a class="primary" href="${dmg}">${i('apple')}Download for Mac</a>`
+const download = placement => `<a class="primary" href="${dmg}" data-cl-download="dmg" data-cl-place="${placement}">${i('apple')}Download for Mac</a>`
 const nav = `<header class="wrap">
   ${brand}
   <nav aria-label="Main" id="nav">
-    <a href="/#tour">App tour</a><a href="/#compare">Compare</a><a href="/docs/">Docs</a><a href="/#faq">FAQ</a><a href="/#contact">Contact</a>
-    <a href="${repo}">GitHub ${i('external')}</a>
+    <a href="/#tour" data-cl-cta="app_tour" data-cl-place="navigation">App tour</a><a href="/#compare" data-cl-cta="compare" data-cl-place="navigation">Compare</a><a href="/docs/" data-cl-cta="documentation" data-cl-place="navigation">Docs</a><a href="/#faq" data-cl-cta="faq" data-cl-place="navigation">FAQ</a><a href="/#contact" data-cl-cta="contact" data-cl-place="navigation">Contact</a>
+    <a href="${repo}" data-cl-cta="github" data-cl-place="navigation">GitHub ${i('external')}</a>
   </nav>
-  <a class="small-download" href="${dmg}">${i('download')}Download</a>
+  <a class="small-download" href="${dmg}" data-cl-download="dmg" data-cl-place="navigation">${i('download')}Download</a>
   <button id="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">${i('menu')}${i('close')}</button>
 </header>`
 const footer = `<footer class="wrap">
   <div>${brand}<p>Independent, open-source software. Unaffiliated with OpenAI.</p></div>
-  <nav aria-label="More"><a href="/docs/">Documentation</a><a href="/docs/privacy/">Privacy</a>
-  <a href="${release}">Releases</a><a href="/#contact">Contact us</a><a href="${repo}">GitHub ${i('external')}</a></nav>
+  <nav aria-label="More"><a href="/docs/" data-cl-cta="documentation" data-cl-place="footer">Documentation</a><a href="/docs/privacy/" data-cl-cta="privacy" data-cl-place="footer">Privacy</a>
+  <a href="${release}" data-cl-cta="releases" data-cl-place="footer">Releases</a><a href="/#contact" data-cl-cta="contact" data-cl-place="footer">Contact us</a><a href="${repo}" data-cl-cta="github" data-cl-place="footer">GitHub ${i('external')}</a>
+  <button id="analytics-settings" aria-controls="analytics-choice" aria-expanded="false" hidden>Analytics settings</button></nav>
 </footer>
+<section id="analytics-choice" aria-label="Optional website analytics" hidden>
+  <p>Help improve Cost Lens by sharing website visits and clicks with Google Analytics. <a href="/docs/privacy/#website-analytics">Privacy details</a></p>
+  <div><button type="button" data-analytics-choice="decline">No thanks</button><button type="button" data-analytics-choice="allow">Allow analytics</button></div>
+</section>
 <dialog aria-label="Screenshot viewer">
   <form method="dialog"><button type="button" class="scale">Zoom in</button><button aria-label="Close screenshot">${i('close')}</button></form>
   <div class="viewport"><button class="large-shot" aria-label="Zoom screenshot" aria-pressed="false"><img src="/assets/icon.png" alt=""></button></div>
@@ -59,6 +64,7 @@ function page(path, title, description, content) {
   ${home ? '<link rel="preload" href="/assets/aurora.webp" as="image">' : ''}
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/site.js" defer></script>
+  <script src="/assets/analytics.mjs" type="module"></script>
 </head>
 <body class="${home?'home':'manual'}">
 <a class="skip" href="#main">Skip to content</a>
@@ -95,7 +101,7 @@ const demo = `<div class="demo" role="group" aria-label="Interactive menu bar pr
       <div><strong>Estimate at OpenAI API rates</strong><span>Nov 22 – Dec 12</span></div>
       <b>≈$42.60</b>
     </div>
-    <a class="open" href="#tour">${i('chart')}Open dashboard ${i('arrow')}</a>
+    <a class="open" href="#tour" data-cl-cta="demo_dashboard" data-cl-place="demo">${i('chart')}Open dashboard ${i('arrow')}</a>
   </div>
   <span class="demo-label">Interactive preview &nbsp;·&nbsp; Sample data</span>
 </div>`
@@ -142,7 +148,7 @@ const contact = `<section id="contact" class="wrap contact" aria-labelledby="con
   <div>
     <h2 id="contact-heading">Contact us</h2>
     <p>Ask a question, report a bug or suggest a feature.</p>
-    <a class="email" href="mailto:${inbox}">${inbox}</a>
+    <a class="email" href="mailto:${inbox}" data-cl-cta="email_contact" data-cl-place="contact">${inbox}</a>
   </div>
   <form id="contact-form" action="/api/contact/" method="post" hidden>
     <label for="reply-email">Your email</label>
@@ -162,10 +168,10 @@ page('/', 'Cost Lens for Mac — Track Codex usage and estimated API costs',
   `<section class="hero">
   <div class="wrap hero-inner">
     <div class="pitch">
-      <a class="eyebrow" href="${repo}"><span></span> Free &amp; open source</a>
+      <a class="eyebrow" href="${repo}" data-cl-cta="github" data-cl-place="hero"><span></span> Free &amp; open source</a>
       <h1>Your Codex usage,<br><em>at a glance.</em></h1>
       <p>Is your ChatGPT plan worth keeping? Compare your monthly fee with estimated OpenAI API costs. See costs by project and chat, and check your weekly balance in the Mac menu bar.</p>
-      <div class="actions">${download}<a class="secondary" href="#tour">Explore the app ${i('down')}</a></div>
+      <div class="actions">${download('hero')}<a class="secondary" href="#tour" data-cl-cta="app_tour" data-cl-place="hero">Explore the app ${i('down')}</a></div>
       <p class="spec">macOS 26+ <span>·</span> Apple silicon <span>·</span> Signed &amp; notarized</p>
     </div>
     ${demo}
@@ -173,18 +179,18 @@ page('/', 'Cost Lens for Mac — Track Codex usage and estimated API costs',
 </section>
 ${tour}
 <section class="wrap features" aria-label="More features">
-  ${features.map(([glyph,heading,copy,slug,label])=>`<div>${i(glyph)}<h3>${heading}</h3><p>${copy}</p><a href="/docs/${slug}/">${label} ${i('arrow')}</a></div>`).join('')}
+  ${features.map(([glyph,heading,copy,slug,label])=>`<div>${i(glyph)}<h3>${heading}</h3><p>${copy}</p><a href="/docs/${slug}/" data-cl-cta="feature_guide" data-cl-place="features">${label} ${i('arrow')}</a></div>`).join('')}
 </section>
 ${comparison}
 <section class="wrap section faq" id="faq">
-  <div><h2>Common questions</h2><a href="/docs/">Browse the docs ${i('arrow')}</a></div>
+  <div><h2>Common questions</h2><a href="/docs/" data-cl-cta="documentation" data-cl-place="faq">Browse the docs ${i('arrow')}</a></div>
   <div>${faq.map(([q,a])=>`<details><summary>${q}${i('plus')}</summary><p>${a}</p></details>`).join('')}</div>
 </section>
 ${contact}
 <section class="end">
   <img width="92" height="92" src="/assets/icon.png" alt="">
   <h2>Get Cost Lens for Mac</h2><p>Free for Apple silicon Macs with macOS 26 or later.</p>
-  <div class="actions">${download}<a class="secondary" href="/docs/setup/">Installation guide ${i('arrow')}</a></div>
+  <div class="actions">${download('end')}<a class="secondary" href="/docs/setup/" data-cl-cta="installation_guide" data-cl-place="end">Installation guide ${i('arrow')}</a></div>
 </section>`)
 
 const chapters = ['mac','chart','chip','sync','plus','lock']

@@ -350,7 +350,9 @@ import AppKit
     signIn(user)
     try await finish()
     precondition(!sync.committed && !retryDisk.exists && retry.stored == nil && retry.uploaded == [reserved])
-    precondition(retry.events.allSatisfy { $0.0 == "cl_connection" && $0.1["outcome"] != "success" })
+    // Analytics activation is independent of the failed connection attempt.
+    let connectionEvents = retry.events.filter { $0.0 != "cl_app_started" }
+    precondition(!connectionEvents.isEmpty && connectionEvents.allSatisfy { $0.0 == "cl_connection" && $0.1["outcome"] != "success" })
     retry.failedSave = false
     sync = retry.launch(retryDisk)
     observe(user)
