@@ -76,6 +76,7 @@ private final class ReleaseRedirects: NSObject, URLSessionTaskDelegate {
 enum ReleaseSource {
     static let latestURL = URL(string: "https://api.github.com/repos/shimoverse/codex-cost-lens/releases/latest")!
     static let releasesURL = URL(string: "https://github.com/shimoverse/codex-cost-lens/releases")!
+    static let publicLatestURL = releasesURL.appending(path: "latest")
 
     static func allowed(_ url: URL?) -> Bool {
         guard let url, url.scheme == "https", url.user == nil, url.password == nil,
@@ -103,11 +104,22 @@ enum ReleaseSource {
         guard http.statusCode == 200 else { throw UpdateError.access }
     }
 
-    private static func download(_ url: URL, limit: Int) async throws -> URL {
+    private static func request(_ url: URL, method: String = "GET") -> URLRequest {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.httpMethod = method
         request.setValue("ChatGPT-Cost-Lens", forHTTPHeaderField: "User-Agent")
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-        let (file, response) = try await session.download(for: request)
+        return request
+    }
+
+    private static func head(_ url: URL) async throws -> URLResponse {
+        let (_, response) = try await session.data(for: request(url, method: "HEAD"))
+        try validate(response)
+        return response
+    }
+
+    private static func download(_ url: URL, limit: Int) async throws -> URL {
+        let (file, response) = try await session.download(for: request(url))
         do {
             try validate(response)
             guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
@@ -120,6 +132,52 @@ enum ReleaseSource {
     }
 
     static func latest() async throws -> UpdateRelease {
+        // Public release links do not consume the anonymous REST API quota.
+        // Pin both assets to the resolved tag so a newly published release
+        // cannot mix a checksum from one version with the DMG from another.
+        do {
+            return try await publicLatest()
+        } catch UpdateError.access, is URLError {
+            // The REST response is still useful if a public asset link is
+            // temporarily unavailable. Invalid metadata always fails closed.
+            return try await apiLatest()
+        }
+    }
+
+    static func publicTag(from url: URL?) throws -> String {
+        guard let url, allowed(url) else { throw UpdateError.invalid }
+        let tag = url.lastPathComponent
+        guard tag.hasPrefix("v"), url == releasesURL.appending(path: "tag/\(tag)") else {
+            throw UpdateError.invalid
+        }
+        _ = try UpdateRelease.components(String(tag.dropFirst()))
+        return tag
+    }
+
+    static func publicRelease(tag: String, checksum: Data, size: Int64) throws -> UpdateRelease {
+        guard tag.hasPrefix("v"), (1...100_000_000).contains(size),
+              let line = String(data: checksum, encoding: .utf8) else { throw UpdateError.invalid }
+        _ = try UpdateRelease.components(String(tag.dropFirst()))
+        let fields = line.split(whereSeparator: \.isWhitespace)
+        guard fields.count == 2, fields[1] == "Cost-Lens.dmg" else { throw UpdateError.invalid }
+        let release = UpdateRelease(tagName: tag, isDraft: false, isPrerelease: false,
+                                    assets: [.init(name: "Cost-Lens.dmg", size: Int(size),
+                                                   digest: "sha256:" + fields[0])])
+        _ = try release.image()
+        return release
+    }
+
+    static func publicLatest() async throws -> UpdateRelease {
+        let tag = try publicTag(from: await head(publicLatestURL).url)
+        let image = releasesURL.appending(path: "download/\(tag)/Cost-Lens.dmg")
+        let file = try await download(image.appendingPathExtension("sha256"), limit: 1_024)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let checksum = try Data(contentsOf: file)
+        let size = try await head(image).expectedContentLength
+        return try publicRelease(tag: tag, checksum: checksum, size: size)
+    }
+
+    private static func apiLatest() async throws -> UpdateRelease {
         let file = try await download(latestURL, limit: 2_000_000)
         defer { try? FileManager.default.removeItem(at: file) }
         let release = try JSONDecoder().decode(UpdateRelease.self, from: Data(contentsOf: file))
