@@ -81,6 +81,35 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(drops[0][-1],'Use reported')
         self.assertEqual(credit_activity(checks[:1],[c],[])[1],[])
 
+    def test_saved_history_uses_imported_times_for_matching_account(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            before = live(T, 25, T+DAY)
+            after = live(T+600, 100, T+WEEK, saved=0)
+            h.record(self.db, before, T, True)
+            h.record(self.db, after, T+600)
+            with (folder / 'reset-activity.csv').open('w') as file:
+                writer = csv.writer(file)
+                writer.writerow(['scope', 'event', 'at_PT'])
+                writer.writerows([
+                    [before['scope'], 'received', h.local(T-DAY).isoformat()],
+                    [before['scope'], 'used', h.local(T+120).isoformat()],
+                    [before['scope'], 'used', h.local(T+120).isoformat()],
+                    [before['scope'], 'used', h.local(T+720).isoformat()],
+                    ['b'*64, 'used', h.local(T+180).isoformat()],
+                    [before['scope'], 'used', h.local(T+240).replace(tzinfo=None).isoformat()],
+                ])
+            publish(self.db, folder, T+600)
+            native = json.loads((folder/'reset-history.json').read_text())
+            self.assertEqual(native['saved'], 0)
+            activity = native['savedActivity']
+            self.assertEqual([row[0] for row in activity], ['Reset used', 'Reset received'])
+            self.assertIn(h.local(T+120).strftime('%-I:%M %p'), activity[0][1])
+            self.assertEqual(activity[0][2], 'Imported from ChatGPT')
+            self.assertEqual(native['deltas'][0][-1], 'Possible use with refill')
+            self.assertEqual(sum('ChatGPT history: used' in row for row in
+                                 (folder/'Saved resets.csv').read_text().splitlines()), 1)
+
     def test_independent_estimate_and_no_learning_from_redemption(self):
         rows = [Reading(T-600,10,T+DAY)]
         for i in range(4):

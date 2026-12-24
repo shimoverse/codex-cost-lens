@@ -23,7 +23,7 @@ For the full 0.16.3 view, [update the companion](#install-or-update-locally) too
 ## What the numbers mean
 
 - **Refills** compares the deadline before a balance increase with the last lower and first higher readings. The actual change could have happened anywhere in that range. A date change alone, a plan switch or a gap of a week or longer cannot establish a refill. The table separates these cases.
-- **Saved resets** tracks the available count and any grants, expiry dates and explicit redemption states returned by the account. The service can omit details and the list can be capped. A drop could be use or expiry. A grant alone does not refresh the weekly allowance. See [OpenAI’s reset guide](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex).
+- **Saved resets** opens on **Available**, with the current count and any grant and expiry dates the account reports. **History** shows recorded activity newest first. A use reported by the account is dated by the first observation, while an imported use shows the time from ChatGPT history. Balance changes show their observation window. See [OpenAI’s reset guide](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex).
 - **Daily log** uses Pacific time and keeps the first forecast made each day. The journal also retains the first forecast for each changed deadline that day. An estimate is never backfilled from later observations. The CSV files include exact dates with UTC offsets.
 - **Older Mac records** can include other plans and accounts. Only an explicit import includes these readings, which are shown separately before the first verified reading. They never train the forecast.
 
@@ -76,6 +76,8 @@ With `--alerts`, this Mac requests the same [GPT Resets public feed](https://gpt
 The SQLite journal, dashboard, helper and CSVs stay in `~/Library/Application Support/Cost Lens/Reset History`. This folder is outside the app’s sync system. It contains timestamps, percentages, plan labels, reset details, status and hashed identifiers, without prompts or credentials. Anyone with access to the Mac login or its backups could see this history. The Desktop shortcut points to the local file. Protect the exports as personal data.
 
 Optional independent grant notices can be recorded in a local `notices.csv` with the single heading `notice_epoch` and one Unix timestamp in seconds per email. The tracker never accesses email. A notice is evidence of a grant by that date. It does not establish a redemption time.
+
+To include entries from ChatGPT’s reset History, put a `reset-activity.csv` file in the same folder with the headings `scope,event,at_PT`. Use the value of the local `account` file for `scope`, `received` or `used` for `event`, and an ISO 8601 timestamp with the offset shown in ChatGPT, such as `2026-12-12T10:30:00-08:00`. Copy dates from the same account and workspace. The next companion refresh includes these entries in the native History tab and Saved resets CSV.
 
 ## Check or stop
 

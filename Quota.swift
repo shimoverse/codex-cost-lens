@@ -44,6 +44,7 @@ struct ResetHistory {
         let early, fits, refills: Int
         let events, older: [[String?]]
         let daily, past, credits, deltas, alerts: [[String]]
+        let savedActivity: [[String]]?
 
         func balanceDays(at now: Date, live: WeeklyUsage?) -> [BalanceDay] {
             let calendar = ResetHistory.calendar
