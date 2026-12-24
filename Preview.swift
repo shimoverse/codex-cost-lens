@@ -168,6 +168,11 @@ import AppKit
         try render(page.frame(width: 980, height: 650), "reset-history")
         try render(page.frame(width: 980, height: 650), "reset-history-dark", dark: true)
         try render(page.frame(width: 800, height: 490), "reset-history-small")
+
+        meter.account = AccountStatus(checked: now, weekly: meter.account?.weekly,
+                                      available: 0, nextExpiry: nil, scope: nil, syncID: String(repeating: "a", count: 64))
+        try render(ResetHistoryView(meter: meter, showSavedHistory: false).frame(width: 800, height: 650), "saved-resets-available")
+        try render(ResetHistoryView(meter: meter, showSavedHistory: true).frame(width: 800, height: 850), "saved-resets-history")
     }
 
     @MainActor static func main() throws {

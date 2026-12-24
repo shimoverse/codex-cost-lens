@@ -16,7 +16,19 @@ struct ResetHistoryView: View {
             }
         }
     }
+    private enum SavedSection { case available, history }
     @State private var section: Section = .refills
+    @State private var savedSection: SavedSection = .available
+
+    init(meter: Meter) { self.meter = meter }
+
+    #if RENDER
+    init(meter: Meter, showSavedHistory: Bool) {
+        self.meter = meter
+        _section = State(initialValue: .saved)
+        _savedSection = State(initialValue: showSavedHistory ? .history : .available)
+    }
+    #endif
 
     @Environment(\.colorScheme) private var scheme
     private var refillColor: Color {
@@ -89,7 +101,7 @@ struct ResetHistoryView: View {
                     Text("Weekly balance").foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline) {
                         Text(quota.percentage.map { $0 + " left" } ?? "Unavailable").font(.title3.bold())
-                        if let saved { Text(saved).font(.callout).foregroundStyle(.secondary) }
+                        if section != .saved, let saved { Text(saved).font(.callout).foregroundStyle(.secondary) }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
                     .accessibilityElement(children: .combine)
@@ -171,9 +183,11 @@ struct ResetHistoryView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(title).fontWeight(.medium)
-                Spacer(minLength: 8)
-                Text(value).fontWeight(.semibold).monospacedDigit()
-                    .foregroundStyle(early ? refillColor : .primary)
+                if !value.isEmpty {
+                    Spacer(minLength: 8)
+                    Text(value).fontWeight(.semibold).monospacedDigit()
+                        .foregroundStyle(early ? refillColor : .primary)
+                }
             }
             if !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(.secondary) }
             Divider().padding(.top, 5)
@@ -200,7 +214,89 @@ struct ResetHistoryView: View {
         }
     }
 
-    @ViewBuilder private func records(_ report: Report) -> some View {
+    private func savedDate(_ epoch: Double) -> String {
+        let date = Date(timeIntervalSince1970: epoch)
+        var style = Date.FormatStyle.dateTime.year().month(.abbreviated).day().hour().minute()
+        style.timeZone = ResetHistory.calendar.timeZone
+        return date.formatted(style) + " PT"
+    }
+
+    @ViewBuilder private func availableResets(_ account: AccountStatus, at now: Date) -> some View {
+        if let count = account.available {
+            if count == 0 {
+                Text("No saved resets to use.").foregroundStyle(.secondary)
+            } else {
+                let grants = account.grants.filter { grant in
+                    grant.status == "available" && (grant.expiresAt.map { $0 > now.timeIntervalSince1970 } ?? true)
+                }
+                ForEach(grants, id: \.key) { grant in
+                    let received = grant.grantedAt.map { "Received " + savedDate($0) } ?? "Saved reset"
+                    let expiry = grant.expiresAt.map { "Expires " + savedDate($0) } ?? ""
+                    row(received, "", expiry)
+                }
+                if grants.count < count {
+                    Text(grants.isEmpty ? "ChatGPT only shared the count." : "ChatGPT only shared details for some resets.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } else {
+            Text("Saved reset count unavailable.").foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private func savedHistory(_ report: Report) -> some View {
+        HStack {
+            Text("Recorded activity").font(.headline)
+            Spacer()
+            ExternalLink("View in ChatGPT", destination: URL(string: "https://chatgpt.com/settings/usage")!)
+                .font(.callout.weight(.medium)).foregroundStyle(accent)
+        }
+        if let activity = report.savedActivity {
+            if activity.isEmpty {
+                Text("No saved reset activity recorded.").foregroundStyle(.secondary)
+            }
+            ForEach(activity.indices, id: \.self) { i in
+                let event = activity[i]
+                if event.count == 3 { row(event[0], event[1], event[2]) }
+            }
+        } else {
+            if report.credits.isEmpty && report.deltas.isEmpty {
+                Text("No saved reset activity recorded.").foregroundStyle(.secondary)
+            }
+            ForEach(report.credits.indices, id: \.self) { i in
+                let grant = report.credits[i]
+                if grant.count == 4 {
+                    let details = [grant[3], grant[1] == "—" ? nil : "Scheduled expiry " + grant[1]].compactMap { $0 }
+                    row(grant[2], grant[0], details.joined(separator: " · "))
+                }
+            }
+            ForEach(report.deltas.indices, id: \.self) { i in
+                let change = report.deltas[i]
+                if change.count == 3 { row(change[2], change[0], change[1] + " available") }
+            }
+        }
+    }
+
+    @ViewBuilder private func savedResets(_ report: Report, at now: Date) -> some View {
+        if let account = meter.account, account.fresh(now) {
+            HStack {
+                Picker("Saved resets", selection: $savedSection) {
+                    Text(account.available.map { "Available \($0.formatted())" } ?? "Available").tag(SavedSection.available)
+                    Text("History").tag(SavedSection.history)
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer()
+                if savedSection == .available {
+                    Text("Checked " + clock(account.checked) + " PT").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            switch savedSection {
+            case .available: availableResets(account, at: now)
+            case .history: savedHistory(report)
+            }
+        }
+    }
+
+    @ViewBuilder private func records(_ report: Report, at now: Date) -> some View {
         switch section {
         case .refills:
             let kinds = ["Early", "Fits schedule", "Timing unclear"]
@@ -220,17 +316,7 @@ struct ResetHistoryView: View {
                 }
             }
         case .saved:
-            Text("Saved resets are available to use later. A grant alone does not refill the weekly balance.")
-                .font(.callout).foregroundStyle(.secondary)
-            if report.credits.isEmpty && report.deltas.isEmpty { Text("No saved reset activity recorded.") }
-            ForEach(report.credits.indices, id: \.self) { i in
-                let r = report.credits[i]
-                if r.count == 4 { row(r[0], r[2], r[3] + " · Expires " + r[1]) }
-            }
-            ForEach(report.deltas.indices, id: \.self) { i in
-                let r = report.deltas[i]
-                if r.count == 3 { row(r[0], r[1], r[2]) }
-            }
+            savedResets(report, at: now)
         case .daily:
             Text("First and last balance each day · Original forecast · Pacific time")
                 .font(.callout).foregroundStyle(.secondary)
@@ -260,7 +346,7 @@ struct ResetHistoryView: View {
                 } label: { Image(systemName: "folder") }.buttonStyle(.plain)
                     .accessibilityLabel("Show CSV in Finder").help("Show CSV in Finder")
             }
-            records(report)
+            records(report, at: now)
             DisclosureGroup("How estimates and alerts work") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("After an early refill, the previous date from ChatGPT stays visible until it passes. Another refill on that date is uncertain.")

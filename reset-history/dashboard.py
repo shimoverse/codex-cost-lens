@@ -147,6 +147,66 @@ def write_last_reset(folder, scope, event, clue):
     atomic(dest, json.dumps(data, allow_nan=False))
 
 
+def imported_reset_activity(folder, scope, now):
+    path = folder / 'reset-activity.csv'
+    if not scope or not path.is_file():
+        return set()
+    events = set()
+    try:
+        with path.open(encoding='utf-8', newline='') as file:
+            for row in csv.DictReader(file):
+                event = row.get('event')
+                if row.get('scope') != scope or event not in ('received', 'used'):
+                    continue
+                try:
+                    date = datetime.datetime.fromisoformat(row.get('at_PT') or '')
+                    if date.utcoffset() is None:
+                        continue
+                    at = date.timestamp()
+                except (ValueError, OverflowError, OSError):
+                    continue
+                if 0 < at <= now:
+                    events.add((at, event))
+    except (OSError, UnicodeError, csv.Error):
+        return set()
+    return events
+
+
+def saved_activity(grants, deltas, notices, imported):
+    def when(at):
+        return local(at).strftime('%b %-d, %Y · %-I:%M %p')
+
+    received = {at // 60 for at, kind in imported if kind == 'received'}
+    used = sorted(at for at, kind in imported if kind == 'used')
+    grant_minutes = {c['issued'] // 60 for c in grants if c['issued']}
+    rows = [(at, 'Reset used' if kind == 'used' else 'Reset received', when(at), 'Imported from ChatGPT')
+            for at, kind in imported if kind == 'used' or at // 60 not in grant_minutes]
+    for grant in grants:
+        at = grant['issued'] or grant['at']
+        source = 'Account and ChatGPT history' if grant['issued'] and at // 60 in received else 'Account'
+        if grant['expires']:
+            source += ' · Scheduled expiry ' + stamp(grant['expires'])
+        rows.append((at, 'Reset received' if grant['issued'] else 'Reset first seen', when(at), source))
+        if grant['state'] == 'redeemed':
+            rows.append((grant['at'], 'Reset used', 'By ' + when(grant['at']), 'Reported by account'))
+        elif grant['state'] == 'redeeming':
+            rows.append((grant['at'], 'Use pending', when(grant['at']), 'Reported by account'))
+    rows.extend((at, 'Grant notice', when(at), 'Email') for at in notices)
+    for before, after, reason in deltas:
+        previous, current = before['saved'], after['saved']
+        recorded_uses = sum(before['at'] < at <= after['at'] for at in used)
+        if reason in ('Use reported', 'Possible use with refill') and recorded_uses == previous - current:
+            continue
+        if reason == 'Use reported':
+            reason = 'Available count decreased'
+        start, end = before['at'], after['at']
+        observed = (when(start) + ' – ' + local(end).strftime('%-I:%M %p')
+                    if local(start).date() == local(end).date() else when(start) + ' – ' + when(end))
+        rows.append((after['at'], reason, observed,
+                     f'{previous} → {current} available'))
+    return [list(row[1:]) for row in sorted(rows, reverse=True)]
+
+
 def publish(db, folder, now, capture=False):
     folder = folder.resolve()
     samples = [Reading(*r) for r in db.execute('SELECT * FROM samples ORDER BY at,due,remaining')]
@@ -192,6 +252,9 @@ def publish(db, folder, now, capture=False):
     if len(periods) < 3:
         reason += f' {len(periods)} of 3 intervals for a personal estimate.'
     record = []
+    notices = []
+    scope = setting(db, 'account')
+    imported = imported_reset_activity(folder, scope, now)
     current = {c['key'] for c in credits if balance and c['at'] == balance['at']}
     for item in grants:
         if item['state'] == 'redeemed':
@@ -211,6 +274,7 @@ def publish(db, folder, now, capture=False):
         with (folder / 'notices.csv').open() as f:
             for row in csv.DictReader(f):
                 when = int(row['notice_epoch'])
+                notices.append(when)
                 record.append((when, [stamp(when), '—', 'Grant notice · use unknown', 'Email']))
     info = dict(
         alertMode=setting(db, 'alerts') or 'off', permission=permission(folder),
@@ -255,11 +319,13 @@ def publish(db, folder, now, capture=False):
               for item in grants] +
              [[iso(item['at']), 'Reported used by', '', '', ''] for item in grants if item['state']=='redeemed'] +
              [[iso(b['at']),reason,'',a['saved'],b['saved']] for a,b,reason in deltas] +
-             [[iso(t),'Email grant notice','','',''] for t,row in record if row[-1]=='Email'])
+             [[iso(t),'Email grant notice','','',''] for t in notices] +
+             [[iso(at), f'ChatGPT history: {kind}', '', '', ''] for at, kind in sorted(imported)])
     # Native dashboard reads data only, without loading local scripts or URLs.
     # The account pin is never included in the standalone HTML.
-    native = dict(info, scope=setting(db, 'account'), trend=info['chart'].pop('trend'),
-                  trendStart=info['chart'].pop('start'))
+    native = dict(info, scope=scope, trend=info['chart'].pop('trend'),
+                  trendStart=info['chart'].pop('start'),
+                  savedActivity=saved_activity(grants, deltas, notices, imported))
     del native['chart']
     atomic(folder / 'reset-history.json', json.dumps(native, allow_nan=False, separators=(',', ':')))
     info['csv'] = [(folder / name).as_uri() for name in ['Daily.csv','Changes.csv','Saved resets.csv']]
@@ -267,4 +333,4 @@ def publish(db, folder, now, capture=False):
     payload = json.dumps(info, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')
     atomic(folder / 'Weekly Resets.html', page.replace('/*DATA*/null', payload))
     write_last_reset(folder, setting(db, 'account'), latest, clues.get(latest))
-    atomic(folder / 'account', setting(db,'account') or '')
+    atomic(folder / 'account', scope or '')
