@@ -61,7 +61,7 @@ plutil -extract CFBundleShortVersionString raw "Cost Lens.app/Contents/Info.plis
 
 ### Check the menu bar
 
-Fresh installs with iCloud Drive can begin syncing automatically after account verification. For a local setup, select **Turn off iCloud on this Mac** if shown, then **Use this Mac only**. Earlier copies can remain in iCloud. If available, leave **Share app usage** off unless requested. Preserve existing analytics preferences when updating. For local setup, select **Show weekly allowance left in the menu bar** for online checks. Choose **Use last 30 days** or **Save plan** with a confirmed renewal day and monthly USD fee.
+Fresh installs with iCloud Drive can begin syncing automatically after account verification. For a local setup, select **Turn off iCloud on this Mac** if shown, then **Use this Mac only**. Earlier copies can remain in iCloud. On new installations, **Share app usage** defaults to off for European Mac regions and on elsewhere, including unknown regions when available. For local-only setup, turn it off during setup or use the shield below the version in the dashboard. Preserve existing analytics preferences when updating. For local setup, select **Show weekly allowance left in the menu bar** for online checks. Choose **Use last 30 days** or **Save plan** with a confirmed renewal day and monthly USD fee.
 
 Click the C-shaped gauge in the menu bar and check the weekly reading. In 0.14.1 or later, check the version under **Local scan** and confirm that opening the menu starts a fresh scan. `…` means checking. `—` means off or unavailable. If needed, let the owner sign in to Codex with ChatGPT.
 

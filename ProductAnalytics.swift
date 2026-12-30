@@ -4,7 +4,7 @@ import FirebaseAnalytics
 import FirebaseCore
 #endif
 
-// The dashboard counts consenting installations. A choice indicates intent,
+// The dashboard counts installations with sharing enabled. A choice indicates intent,
 // a connection succeeds only after a handshake or the first cloud exchange.
 @MainActor final class ProductAnalytics: ObservableObject {
     enum Event: String, CaseIterable {
@@ -41,12 +41,20 @@ import FirebaseCore
         else { Analytics.resetAnalyticsData() }
         return true
     }, send: { Analytics.logEvent($0, parameters: $1) })
+    #elseif FIREBASE_ANALYTICS && RENDER
+    // Show the fresh-install checkbox in previews without storing or sending anything.
+    static let shared: ProductAnalytics = {
+        let preview = ProductAnalytics(defaults: nil, configure: { _ in true }, send: { _, _ in })
+        preview.setConsent(sharingDefault(for: Locale.current.region))
+        return preview
+    }()
     #else
     // Source builds, screenshot previews and tests cannot reach the live SDK.
     static let shared = ProductAnalytics(defaults: nil, configure: { _ in false }, send: { _, _ in })
     #endif
 
     private static let consentKey = "costLens.analytics.optIn.v1"
+    private static let regionalKey = "costLens.analytics.usesRegionalDefault.v1"
     private static let dailyKey = "costLens.analytics.daily.v1"
     private static let pairedKey = "costLens.analytics.paired.v1"
     private let defaults: UserDefaults?
@@ -64,22 +72,56 @@ import FirebaseCore
         self.send = send
     }
 
-    func start() {
-        if defaults?.bool(forKey: Self.consentKey) == true { setConsent(true) }
+    // Use the Mac's Region preference locally. It can differ from physical location.
+    static func sharingDefault(for region: Locale.Region?) -> Bool {
+        guard let region else { return true }
+        // UN M49 150 is Europe. Include EU members outside that grouping (Cyprus)
+        // and separately coded EU territories in the same opt-in policy.
+        if region.continent?.identifier == "150" || Locale.Region("EU").subRegions.contains(region) {
+            return false
+        }
+        switch region.identifier.uppercased() {
+        case "150", "EU", "EZ", "EA", "IC", "GF", "GP", "MF", "MQ", "RE", "YT": return false
+        default: return true
+        }
+    }
+
+    func start(region: Locale.Region? = Locale.current.region) {
+        guard let defaults else { return }
+        if let saved = defaults.object(forKey: Self.consentKey) as? Bool {
+            applySharing(saved)
+            return
+        }
+        if !defaults.bool(forKey: Self.regionalKey) {
+            // Older releases removed the key on opt-out. Keep configured Macs off.
+            if defaults.bool(forKey: "seenSetup") || defaults.object(forKey: "online") != nil ||
+                defaults.object(forKey: "renewal") != nil {
+                defaults.set(false, forKey: Self.consentKey)
+                return
+            }
+            // Don't record a default as an explicit choice. Recheck at next launch.
+            defaults.set(true, forKey: Self.regionalKey)
+        }
+        applySharing(Self.sharingDefault(for: region))
     }
 
     func setConsent(_ allowed: Bool) {
+        applySharing(allowed)
+        guard enabled == allowed else { return }
+        defaults?.set(allowed, forKey: Self.consentKey)
+        defaults?.removeObject(forKey: Self.regionalKey)
+    }
+
+    private func applySharing(_ allowed: Bool) {
         guard allowed != enabled else { return }
         if allowed {
             guard configure(true) else { unavailable = true; return }
-            defaults?.set(true, forKey: Self.consentKey)
             unavailable = false
             enabled = true
-            // Covers a consenting startup and a first opt-in during a running session.
+            // Covers startup and enabling sharing during a running session.
             send("cl_app_started", [:])
         } else {
             enabled = false
-            defaults?.removeObject(forKey: Self.consentKey)
             defaults?.removeObject(forKey: Self.dailyKey)
             defaults?.removeObject(forKey: Self.pairedKey)
             _ = configure(false)

@@ -1039,13 +1039,6 @@ struct Panel: View {
         case .welcome, .sync:
             SyncChoices(meter: meter, sync: meter.sync, cloud: meter.cloud,
                         firstRun: navigation.path.page == .welcome, showPlan: openPlan, close: leaveSync)
-        case .privacy:
-            VStack(alignment: .leading, spacing: 14) {
-                BackButton { navigation.path.back() }
-                Text("Privacy on this Mac").font(.headline)
-                AnalyticsConsent()
-                Text("You can sync Macs without sharing analytics.").font(.callout)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
         case .updates:
             UpdateSettings { navigation.path.back() }
         case .overview:
@@ -1083,10 +1076,6 @@ struct Panel: View {
                         .accessibilityLabel("Version " + AppUpdates.version + " and updates")
                 }
                 Spacer()
-                #if FIREBASE_ANALYTICS
-                Button("Privacy") { navigation.path.open(.privacy) }.buttonStyle(.plain)
-                Divider().frame(height: 12)
-                #endif
                 Button { NSApp.terminate(nil) } label: {
                     Image(systemName: "power").font(.system(size: 14, weight: .medium))
                         .frame(width: 28, height: 28).contentShape(Rectangle())

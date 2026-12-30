@@ -48,7 +48,7 @@ Each Mac uploads its **own** qualifying history. Copies from other Macs don’t 
 
 If a connection drops during setup, a copy may already be in Firebase. Retry with the same account on that Mac. The app reuses its device ID to prevent duplicate registrations.
 
-After switching, review [Hermes sharing](../hermes/README.md) and [OpenClaw sharing](#share-openclaw-estimates) on the Macs running those agents. Each starts off in the new sync group. If available, analytics is a separate choice under **Privacy** on each Mac.
+After switching, review [Hermes sharing](../hermes/README.md) and [OpenClaw sharing](#share-openclaw-estimates) on the Macs running those agents. Each starts off in the new sync group. If available, you can change **Share app usage** separately on each Mac using the shield below the version in the dashboard sidebar.
 
 ## Pair two Macs
 

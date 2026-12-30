@@ -21,7 +21,7 @@ private func testDisplayNumbers() {
 
 private func testSinglePanelNavigation() {
     var path = PanelNavigation(selected: .today)
-    for page in [PanelNavigation.Page.plan, .sync, .privacy, .updates] {
+    for page in [PanelNavigation.Page.plan, .sync, .updates] {
         path.open(page)
         path.open(page)
         precondition(path.page == page)

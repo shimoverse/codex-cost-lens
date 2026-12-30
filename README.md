@@ -109,7 +109,7 @@ Use the same ChatGPT account and workspace in Codex on each Mac. With iCloud Dri
 | [Connect with a code](docs/sync.md#pair-two-macs) | Your Macs share a local network and the primary Mac can stay awake for sync. |
 | [Continue with Google](docs/sync.md#google-sync) | Your Macs use different networks or come online at different times. The official download uses the project’s shared Firebase service. |
 
-**Google sync is a one-way switch on each Mac** after its first successful sync. You can pause, sign out or delete shared data. [Optional analytics](docs/coverage.md#optional-analytics) starts off in builds that include it.
+**Google sync is a one-way switch on each Mac** after its first successful sync. You can pause, sign out or delete shared data. [Optional analytics](docs/coverage.md#optional-analytics) defaults to off for European Mac regions and on elsewhere, including unknown regions. To turn it off, click the shield below the version in the dashboard.
 
 ## Common questions
 

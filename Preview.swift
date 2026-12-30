@@ -177,6 +177,10 @@ import AppKit
 
     @MainActor static func main() throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        #if FIREBASE_ANALYTICS
+        precondition(NSImage(systemSymbolName: "lock.shield", accessibilityDescription: nil) != nil)
+        try render(DashboardPrivacy(), "dashboard-privacy")
+        #endif
         try resetScreens()
         try installer()
         try setupScreens()

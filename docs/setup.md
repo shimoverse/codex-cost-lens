@@ -38,7 +38,7 @@ If you see **iCloud sync**, your Macs can [connect automatically](sync.md#icloud
 - **Connect with a code** lets you [pair nearby Macs](sync.md#pair-two-macs) on the same Wi-Fi or Ethernet network.
 - **Continue with Google** lets you [sync across networks](sync.md#google-sync) through Firebase. After the first successful sync, this Mac can only use Google sync. You can still pause, sign out or delete shared data.
 
-All sync options require weekly checks and the same ChatGPT account and workspace in Codex. The [default source build](../README.md#build-from-source) offers local use and code pairing. Analytics is optional. If your release includes **Share app usage**, it starts off and you can change it under **Privacy** at the bottom of the menu. [What’s shared](coverage.md#privacy).
+All sync options require weekly checks and the same ChatGPT account and workspace in Codex. The [default source build](../README.md#build-from-source) offers local use and code pairing. Analytics is optional. If your release includes **Share app usage**, it defaults to off for European Mac regions and on elsewhere, including unknown regions. Change it during setup or click the shield below the version in the dashboard sidebar. [What’s shared](coverage.md#privacy).
 
 ## 3. Choose what to show
 
