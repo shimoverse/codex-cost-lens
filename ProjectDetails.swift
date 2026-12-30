@@ -120,6 +120,18 @@ enum DashboardPage: Equatable {
     case daily, resets, chats, tool(DashboardTool)
 }
 
+#if FIREBASE_ANALYTICS
+struct DashboardPrivacy: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Privacy on this Mac").font(.headline)
+            AnalyticsConsent()
+            Text("You can sync Macs without sharing analytics.").font(.callout)
+        }.frame(width: 320, alignment: .leading).padding(18)
+    }
+}
+#endif
+
 struct ProjectDetails: View {
     @ObservedObject var meter: Meter
     let destinations: Destinations
@@ -132,6 +144,9 @@ struct ProjectDetails: View {
     @State var query = ""
     @State var recent = false
     @State private var failed = false
+    #if FIREBASE_ANALYTICS
+    @State private var showingPrivacy = false
+    #endif
     @FocusState private var searching: Bool
 
     private var period: Period {
@@ -288,7 +303,18 @@ struct ProjectDetails: View {
             }
             Divider()
             HStack {
-                Text("v" + AppUpdates.version)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("v" + AppUpdates.version)
+                    #if FIREBASE_ANALYTICS
+                    Button { showingPrivacy.toggle() } label: {
+                        Image(systemName: "lock.shield").font(.system(size: 15, weight: .medium))
+                            .frame(width: 28, height: 24).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help("Privacy on this Mac").accessibilityLabel("Privacy on this Mac")
+                        .popover(isPresented: $showingPrivacy, arrowEdge: .leading) {
+                            DashboardPrivacy().foregroundStyle(.primary)
+                        }
+                    #endif
+                }
                 Spacer()
                 Button { meter.reload() } label: {
                     Label(meter.loading ? "Scanning…" : "Refresh", systemImage: "arrow.clockwise")

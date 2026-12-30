@@ -98,4 +98,4 @@ with tempfile.TemporaryDirectory() as folder:
     installed_info["FIREBASE_ANALYTICS_COLLECTION_ENABLED"] = True
     (contents / "Info.plist").write_bytes(plistlib.dumps(installed_info))
     install("check", False)
-print("PASS • client configuration isolation, default-off analytics and Mac signing profile checks")
+print("PASS • client configuration isolation, disabled SDK before preference check and Mac signing profile checks")

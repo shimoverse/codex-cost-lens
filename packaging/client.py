@@ -30,7 +30,7 @@ if verify:
     if fields != clean or info.get("CFBundleURLTypes") != [{"CFBundleURLSchemes": [scheme]}]:
         raise SystemExit("Unexpected Firebase configuration or URL handler")
     if info.get("FIREBASE_ANALYTICS_COLLECTION_ENABLED") is not False:
-        raise SystemExit("Analytics must start off")
+        raise SystemExit("Analytics must stay disabled until the app checks the sharing preference")
 else:
     resource.write_bytes(plistlib.dumps(clean))
     info["CFBundleURLTypes"] = [{"CFBundleURLSchemes": [scheme]}]
