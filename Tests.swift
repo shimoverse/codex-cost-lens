@@ -125,6 +125,18 @@ private func testMeasuredDates() {
     let dst = Snapshot(date: date(9, 6, 12)).windows(6, calendar: cal, throughToday: true)
     precondition(dst[0].dayCount == 1 && dst[0].lastDay == dst[0].from)
     precondition(dst[4].from == date(8, 8) && dst[4].to == date(9, 7) && dst[4].dayCount == 30)
+    for id in ["America/Los_Angeles", "America/Santiago", "Pacific/Auckland", "UTC"] {
+        var zoneCal = Calendar.billing
+        zoneCal.timeZone = TimeZone(identifier: id)!
+        var buckets = DayBuckets(zoneCal)
+        let anchor = zoneCal.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 12))!
+        for offset in [0, -1, -2, -60, -135, -1, -59, 0, -240, -60] {
+            for hour in [-13, -1, 0, 1, 11] {
+                let sample = anchor.addingTimeInterval(Double(offset * 86400 + hour * 3600 + 137))
+                precondition(buckets.startOfDay(for: sample) == zoneCal.startOfDay(for: sample))
+            }
+        }
+    }
     print("PASS • elapsed dates, sparse records, cent differences, 31-day cycles and midnight DST")
 }
 

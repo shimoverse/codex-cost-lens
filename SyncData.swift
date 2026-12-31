@@ -14,7 +14,7 @@ struct SyncBatch: Codable {
                          "gpt-6-sol","gpt-6-astra","gpt-6.1-sol","gpt-6.1-terra",
                          "gpt-6.2-sol","gpt-6.2-astra","gpt-6.3-astra"]
     let device: UUID
-    let captured: Date
+    var captured: Date
     let partial: Bool
     let version: Data
     var bytes: Data?
@@ -124,6 +124,19 @@ struct SyncBatch: Codable {
     }
 
     private static func hex(_ c: UInt8) -> Bool { (48...57).contains(c) || (97...102).contains(c) }
+
+    func sameContent(as other: Self) -> Bool {
+        device == other.device && partial == other.partial &&
+            cacheVersion == other.cacheVersion && openClaw == other.openClaw
+    }
+
+    func withCaptured(_ date: Date) -> Self? {
+        guard date >= captured else { return nil }
+        var copy = self
+        copy.captured = date
+        guard (try? copy.validateOpenClaw()) != nil else { return nil }
+        return copy
+    }
 
     func sending(ifNewTo known: Data?) -> Self {
         var copy = self
@@ -289,6 +302,14 @@ struct SyncState: Codable {
         calendar.timeZone = TimeZone(identifier: zone) ?? .current
         return calendar
     }
+    func sameContent(as other: Self) -> Bool {
+        id == other.id && primary == other.primary && owner == other.owner &&
+            secrets == other.secrets && plan == other.plan && zone == other.zone &&
+            includeHermes == other.includeHermes && includeOpenClaw == other.includeOpenClaw &&
+            sources.count == other.sources.count &&
+            zip(sources, other.sources).allSatisfy { $0.sameContent(as: $1) }
+    }
+
     func validate() throws {
         guard let _ = TimeZone(identifier: zone), !secrets.isEmpty, secrets.count <= 5,
               secrets.values.allSatisfy({ $0.count == 16 }), secrets[id] == nil,
@@ -301,6 +322,7 @@ struct SyncState: Codable {
 }
 
 struct SyncStore {
+    private static let ioLock = NSLock()
     let folder: URL
     static var standard: Self {
         let location = Bundle.main.bundleIdentifier == "local.costlens.CodexMeter.community"
@@ -314,6 +336,7 @@ struct SyncStore {
         if let attributes, attributes[.type] as? FileAttributeType != .typeDirectory { throw SyncFailure.storage }
     }
     func load() throws -> SyncState? {
+        Self.ioLock.lock(); defer { Self.ioLock.unlock() }
         try checkFolder()
         guard FileManager.default.fileExists(atPath:file.path) else { return nil }
         let state = try PropertyListDecoder().decode(SyncState.self, from:Data(contentsOf:file))
@@ -321,6 +344,7 @@ struct SyncStore {
         return state
     }
     func save(_ state: SyncState?) throws {
+        Self.ioLock.lock(); defer { Self.ioLock.unlock() }
         try checkFolder()
         let fm = FileManager.default
         guard let state else {

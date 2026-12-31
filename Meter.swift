@@ -665,9 +665,17 @@ struct Period: Identifiable {
     }
 
     mutating func add(_ event:Event, calendar:Calendar, chat: ChatLabel? = nil) {
-        guard event.date >= from && event.date < to else{return}
-        guard let standard = event.counts.bill(event.model) else {unknown+=1;return}
-        let fast = event.counts.bill(event.model, speed: .fast) ?? standard
+        guard event.date >= from && event.date < to else { return }
+        let standard = event.counts.bill(event.model)
+        let fast = standard.map { event.counts.bill(event.model, speed: .fast) ?? $0 }
+        let day = standard == nil ? nil : calendar.startOfDay(for: event.date)
+        add(event, day: day, standard: standard, fast: fast, chat: chat)
+    }
+
+    fileprivate mutating func add(_ event: Event, day: Date?, standard: TokenBill?, fast: TokenBill?,
+                                  chat: ChatLabel? = nil) {
+        guard event.date >= from && event.date < to else { return }
+        guard let standard, let fast, let day else { unknown += 1; return }
         standardTotal += standard.total
         fastTotal += fast.total
         let bill = event.speed == .fast ? fast : standard
@@ -676,7 +684,6 @@ struct Period: Identifiable {
             hermesCost += bill.total
         } else if let chat { work.add(chat, amount: bill.total, at: event.date) }
         if bill.speed == .fast { confirmedFast += 1 }
-        let day = calendar.startOfDay(for: event.date)
         // Counts.bill already validated this sum and excluded unsupported models.
         let tokens = Int64(event.counts.input_tokens + event.counts.output_tokens)
         recordedDays[day, default: DailyCost(date: day)].add(bill, tokens: tokens)
@@ -687,6 +694,38 @@ struct Period: Identifiable {
         else { bills[key]?.merge(bill) }
     }
 }
+
+// Reuse resolved calendar-day intervals across large sorted or multi-Mac scans
+// instead of querying ICU time zone transitions for every individual event.
+struct DayBuckets {
+    let calendar: Calendar
+    private var current: DateInterval?
+    private var intervals = [DateInterval]()
+
+    init(_ calendar: Calendar) { self.calendar = calendar }
+
+    mutating func startOfDay(for date: Date) -> Date {
+        if let current, date >= current.start && date < current.end { return current.start }
+        var low = 0, high = intervals.count
+        while low < high {
+            let mid = (low + high) / 2
+            if intervals[mid].end <= date { low = mid + 1 }
+            else if intervals[mid].start > date { high = mid }
+            else {
+                current = intervals[mid]
+                return intervals[mid].start
+            }
+        }
+        let start = calendar.startOfDay(for: date)
+        if let interval = calendar.dateInterval(of: .day, for: date),
+           interval.start == start, date >= interval.start, date < interval.end {
+            intervals.insert(interval, at: low)
+            current = interval
+        }
+        return start
+    }
+}
+
 struct Snapshot {
     var events=[Event](), issues=0, files=0
     var date=Date()
@@ -697,6 +736,7 @@ struct Snapshot {
     // Session totals can overlap Codex. Never turn them into priced requests.
     var openClaw: [OpenClawDay] = []
     var messages = [MessageEvent]()
+    var contentID = UUID()
 
     // Mac-only mode has no account identity. Online, never surface another
     // signed-in person's attributed requests while verifying a switch.
@@ -738,13 +778,22 @@ struct Snapshot {
         result.append(Period(from:today,to:tomorrow,calendar:cal))
         // The dashboard may request one extra range. Never sum the overlapping menu periods.
         if includeArchive { result.append(Period(from:start(today, offset: -134),to:tomorrow,calendar:cal)) }
-        for event in events where event.date<=date {
-            let chat = event.hermes || chatLabels.isEmpty ? nil : chatLabels[event.billingKey]
-            for j in result.indices {result[j].add(event,calendar:cal,chat:chat)}
+        let earliest = result.map(\.from).min() ?? .distantFuture
+        let maxTo = result.map(\.to).max() ?? .distantPast
+        var days = DayBuckets(cal)
+        for event in events where event.date >= earliest && event.date < maxTo && event.date <= date {
+            let standard = event.counts.bill(event.model)
+            let fast = standard.map { event.counts.bill(event.model, speed: .fast) ?? $0 }
+            let day = standard == nil ? nil : days.startOfDay(for: event.date)
+            let chat = standard == nil || event.hermes || chatLabels.isEmpty ? nil : chatLabels[event.billingKey]
+            for j in result.indices where event.date >= result[j].from && event.date < result[j].to {
+                result[j].add(event, day: day, standard: standard, fast: fast, chat: chat)
+            }
         }
-        for j in result.indices { result[j].work.finish(calendar: cal) }
-        for message in messages where message.date <= date {
-            let day = cal.startOfDay(for: message.date)
+        var formattedDates = [Date: String]()
+        for j in result.indices { result[j].work.finish(calendar: cal, formattedDates: &formattedDates) }
+        for message in messages where message.date >= earliest && message.date < maxTo && message.date <= date {
+            let day = days.startOfDay(for: message.date)
             for j in result.indices where message.date >= result[j].from && message.date < result[j].to {
                 switch message.kind {
                 case .prompt: result[j].messageDays[day, default: (0, 0)].prompts += 1
@@ -754,7 +803,7 @@ struct Snapshot {
         }
         // Counts support the comparison only. Search content may already be in
         // the token bill, and a generation ID cannot establish image cost.
-        for tool in tools where tool.date <= date {
+        for tool in tools where tool.date >= earliest && tool.date < maxTo && tool.date <= date {
             for j in result.indices where tool.date >= result[j].from && tool.date < result[j].to {
                 switch tool.kind {
                 case .search: result[j].searchCount += 1
@@ -773,12 +822,45 @@ final class Scanner: @unchecked Sendable {
         let mtime:Date, size:Int, events:[Event], tools:[ToolEvent], issue:Bool, weekly:WeeklyUsage?
         let chats: ChatLog, messages: [MessageKey: MessageEvent]
     }
+    private struct FileStamp: Equatable {
+        let url: URL
+        let mtime: Date
+        let size: Int
+    }
+    private struct IndexStamp: Equatable {
+        let exists: Bool
+        let dev: dev_t
+        let ino: ino_t
+        let size: off_t
+        let sec: Int
+        let nsec: Int
+
+        static func read(_ root: URL) -> Self {
+            var info = stat()
+            let file = root.appendingPathComponent("session_index.jsonl")
+            guard lstat(file.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
+                return Self(exists: false, dev: 0, ino: 0, size: 0, sec: 0, nsec: 0)
+            }
+            return Self(exists: true, dev: info.st_dev, ino: info.st_ino, size: info.st_size,
+                        sec: info.st_mtimespec.tv_sec, nsec: info.st_mtimespec.tv_nsec)
+        }
+    }
+    private struct CachedSnapshot {
+        let root: URL
+        let files: [String: FileStamp]
+        let duplicates: Set<String>
+        let enumerationErrors: Int
+        let index: IndexStamp
+        let hasFutureItems: Bool
+        let snapshot: Snapshot
+    }
     private var cache=[URL:Entry]()
+    private var lastScan: CachedSnapshot?
     func scan(root:URL=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")) -> Snapshot {
         lock.lock(); defer {lock.unlock()}
         let fm=FileManager.default, now=Date()
         let floor=now.addingTimeInterval(-135*86400)
-        var files=[String:URL](), errors=0
+        var files=[String:FileStamp](), errors=0
         var duplicateFiles = Set<String>()
         let keys:Set<URLResourceKey>=[.isSymbolicLinkKey,.isRegularFileKey,.fileSizeKey,.contentModificationDateKey]
         guard (try? root.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink)==false else{return Snapshot(issues:1)}
@@ -792,21 +874,43 @@ final class Scanner: @unchecked Sendable {
                 let n=f.lastPathComponent
                 guard n.hasPrefix("rollout-"), n.hasSuffix(".jsonl") || n.hasSuffix(".jsonl.zst") else{continue}
                 guard let attrs=try? f.resourceValues(forKeys:keys),attrs.isRegularFile==true,attrs.isSymbolicLink==false,
-                      let modified=attrs.contentModificationDate else {errors+=1;continue}
+                      let modified=attrs.contentModificationDate, let size=attrs.fileSize else {errors+=1;continue}
                 if modified<floor {continue}
                 let id=n.hasSuffix(".zst") ? String(n.dropLast(4)):n
                 if files[id] != nil { duplicateFiles.insert(id) }
-                if files[id]==nil || n==id {files[id]=f}
+                if files[id]==nil || n==id {files[id]=FileStamp(url: f, mtime: modified, size: size)}
             }
+        }
+        let enumerationErrors = errors
+        let indexStamp = IndexStamp.read(root)
+        if let lastScan, lastScan.root == root, !lastScan.hasFutureItems, now >= lastScan.snapshot.date,
+           lastScan.enumerationErrors == enumerationErrors, lastScan.duplicates == duplicateFiles,
+           lastScan.index == indexStamp, lastScan.files == files {
+            var latestWeekly: WeeklyUsage?
+            for entry in cache.values {
+                if let reading = entry.weekly, reading.valid(at: now),
+                   reading.recorded > (latestWeekly?.recorded ?? .distantPast) {
+                    latestWeekly = reading
+                }
+            }
+            var reused = lastScan.snapshot
+            reused.date = Date()
+            if reused.weekly != latestWeekly {
+                reused.weekly = latestWeekly
+                reused.contentID = UUID()
+            }
+            self.lastScan = CachedSnapshot(root: root, files: files, duplicates: duplicateFiles,
+                                           enumerationErrors: enumerationErrors, index: indexStamp,
+                                           hasFutureItems: false, snapshot: reused)
+            return reused
         }
         var used=[URL:Entry](), all=[Event:Event]()
         var chats = ChatCatalog()
         var tools = [String: ToolEvent]()
         var messages = [MessageKey: MessageEvent]()
         var weekly:WeeklyUsage?
-        for (fileID, f) in files {
-            guard let attrs=try? f.resourceValues(forKeys:keys),let mtime=attrs.contentModificationDate,
-                  let size=attrs.fileSize else {errors+=1;continue}
+        for (fileID, stamp) in files {
+            let f = stamp.url, mtime = stamp.mtime, size = stamp.size
             let record:Entry
             if let prior=cache[f],prior.mtime==mtime && prior.size==size {record=prior}
             else {
@@ -849,7 +953,15 @@ final class Scanner: @unchecked Sendable {
             if !key.completedItem, let turn = key.turn, itemTurns.contains(turn) { return nil }
             return event
         }.sorted { $0.date < $1.date }
-        return Snapshot(events:ordered,issues:errors,files:files.count,date:Date(),weekly:weekly,tools:actions,
-                        chatLabels:labels,messages:chatEvents)
+        let captured = Date()
+        let snapshot = Snapshot(events:ordered,issues:errors,files:files.count,date:captured,weekly:weekly,tools:actions,
+                                chatLabels:labels,messages:chatEvents)
+        let future = (ordered.last?.date ?? .distantPast) > captured ||
+            (chatEvents.last?.date ?? .distantPast) > captured ||
+            actions.contains { $0.date > captured }
+        lastScan = CachedSnapshot(root: root, files: files, duplicates: duplicateFiles,
+                                  enumerationErrors: enumerationErrors, index: indexStamp,
+                                  hasFutureItems: future, snapshot: snapshot)
+        return snapshot
     }
 }

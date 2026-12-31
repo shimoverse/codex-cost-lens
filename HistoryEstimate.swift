@@ -69,6 +69,7 @@ extension Snapshot {
         let utcToday = utc.date(from: cal.dateComponents([.year, .month, .day], from: today))!
         // Scans tend to group requests by date. Reuse the last interval
         // without assuming that records from different Macs are sorted.
+        var days = DayBuckets(cal)
         var i = 0
         for event in events where event.date <= date && event.date >= dates[0] {
             // Sync has already verified ownership before stripping the identifier.
@@ -77,7 +78,7 @@ extension Snapshot {
             // exception is a timestamp still belonging to yesterday in UTC.
             if event.date >= today && event.date >= utcToday { continue }
             if event.date < dates[i] || (i + 1 < dates.count && event.date >= dates[i + 1]) {
-                guard let day = index[cal.startOfDay(for: event.date)] else { continue }
+                guard let day = index[days.startOfDay(for: event.date)] else { continue }
                 i = day
             }
             let c = event.counts
