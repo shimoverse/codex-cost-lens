@@ -91,10 +91,19 @@ import Network
     try await check(host, requests: 3)
     try await check(client, requests: 3, reports: [report])
     client.includeOpenClaw(true)
-    for _ in 0..<2 {
+    let hostFile = primary.folder.appendingPathComponent("devices-v1.plist")
+    var savedMtime: Date?
+    for pass in 0..<2 {
         try await client.exchange(endpoint, host: host.id, code: nil)
         try await check(host, requests: 3, reports: [report])
         try await check(client, requests: 3, reports: [report])
+        let mtime = try hostFile.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        if pass == 0 {
+            savedMtime = mtime
+            try await Task.sleep(nanoseconds: 5_000_000)
+        } else {
+            assert(mtime == savedMtime, "Unchanged sync poll unexpectedly rewrote devices-v1.plist")
+        }
     }
     listener.cancel()
 

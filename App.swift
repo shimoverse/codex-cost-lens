@@ -59,6 +59,24 @@ struct CostLensTitle: View {
     }
 }
 
+private final class RebuildGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var latest = 0
+
+    func next() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        latest += 1
+        return latest
+    }
+
+    func isCurrent(_ ticket: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return ticket == latest
+    }
+}
+
 @MainActor final class Meter: ObservableObject {
     @Published var snapshot: Snapshot?
     @Published var periods: [Period] = []
@@ -105,6 +123,23 @@ struct CostLensTitle: View {
     private var atReset: Timer?
     private let scanner = Scanner()
     private let queue = DispatchQueue(label: "local.costlens.scan", qos: .utility)
+    private let rebuildQueue = DispatchQueue(label: "local.costlens.rebuild", qos: .utility)
+    private let rebuildGate = RebuildGate()
+    private struct PresentationSignature: Equatable {
+        let contentID: UUID
+        let openClaw: [OpenClawDay]
+        let day: Date
+        let online: Bool
+        let freshScope: String?
+        let activeScope: String?
+        let plan: Plan?
+        let timeZone: String
+        let activityScope: String?
+        let activityChecked: Date?
+        let verifiedSync: Bool
+    }
+    private var lastPresentation: PresentationSignature?
+    private var rebuildInFlight = false
     private var timer: Timer?
     private var generation = 0
 
@@ -231,26 +266,75 @@ struct CostLensTitle: View {
     }
 
     private func presentTotals() {
-        let fresh = account?.fresh(Date()) == true ? account?.syncID : nil
+        let now = Date()
+        let fresh = account?.fresh(now) == true ? account?.syncID : nil
+        let premerged: Snapshot?
+        let rawLocal: Snapshot?
+        let nextPlan: Plan?
         if cloud.committed {
             if cloud.matched, cloud.signedIn, !cloud.paused, let combined = cloud.combined {
-                snapshot = combined
+                premerged = combined; rawLocal = nil
             } else {
-                snapshot = localSnapshot?.localView(online: online, scope: fresh)
+                premerged = nil; rawLocal = localSnapshot
             }
-            plan = cloud.plan
+            nextPlan = cloud.plan
         } else if iCloud.enabled {
             let matched = online && iCloud.matches(fresh)
-            snapshot = (matched ? iCloud.result?.snapshot : nil) ?? localSnapshot?.localView(online: online, scope: fresh)
-            plan = matched ? (iCloud.plan ?? localPlan) : localPlan
+            if matched, let shared = iCloud.result?.snapshot {
+                premerged = shared; rawLocal = nil
+            } else {
+                premerged = nil; rawLocal = localSnapshot
+            }
+            nextPlan = matched ? (iCloud.plan ?? localPlan) : localPlan
         } else if let linked {
-            snapshot = sync.combined
-            plan = linked.hosting ? localPlan : linked.plan
+            premerged = sync.combined; rawLocal = nil
+            nextPlan = linked.hosting ? localPlan : linked.plan
         } else {
-            snapshot = localSnapshot?.localView(online: online, scope: fresh)
-            plan = localPlan
+            premerged = nil; rawLocal = localSnapshot
+            nextPlan = localPlan
         }
-        rebuild()
+        if plan != nextPlan { plan = nextPlan }
+        guard let source = premerged ?? rawLocal else {
+            _ = rebuildGate.next()
+            rebuildInFlight = false
+            lastPresentation = nil
+            if snapshot != nil { snapshot = nil }
+            if !periods.isEmpty { periods = [] }
+            return
+        }
+        let calendar = billingCalendar
+        let currentActivity = visibleActivity(at: now)
+        let currentScope = account?.syncID
+        let synced = hasSyncedUsage(at: now)
+        let signature = PresentationSignature(
+            contentID: source.contentID, openClaw: source.openClaw,
+            day: calendar.startOfDay(for: source.date), online: online,
+            freshScope: premerged == nil ? fresh : nil, activeScope: currentScope,
+            plan: nextPlan, timeZone: calendar.timeZone.identifier,
+            activityScope: currentActivity?.scope, activityChecked: currentActivity?.checked,
+            verifiedSync: synced
+        )
+        if signature == lastPresentation, rebuildInFlight || (snapshot != nil && !periods.isEmpty) { return }
+        lastPresentation = signature
+        rebuildInFlight = true
+        let ticket = rebuildGate.next()
+        let gate = rebuildGate
+        let renewalDay = nextPlan?.day ?? 1
+        let useOnline = online
+        rebuildQueue.async { [weak self] in
+            guard gate.isCurrent(ticket) else { return }
+            let resolved = premerged ?? rawLocal?.localView(online: useOnline, scope: fresh)
+            guard gate.isCurrent(ticket) else { return }
+            let built = resolved?.estimatedWindows(renewalDay, calendar: calendar,
+                                                   activity: currentActivity, scope: currentScope,
+                                                   now: now, verifiedSync: synced, includeArchive: true) ?? []
+            DispatchQueue.main.async { [weak self] in
+                guard let self, gate.isCurrent(ticket) else { return }
+                self.rebuildInFlight = false
+                self.snapshot = resolved
+                self.periods = built
+            }
+        }
     }
 
     func hasSyncedUsage(at now: Date = Date()) -> Bool {
@@ -260,6 +344,9 @@ struct CostLensTitle: View {
     }
 
     func rebuild(at now: Date = Date()) {
+        _ = rebuildGate.next()
+        rebuildInFlight = false
+        lastPresentation = nil
         periods = snapshot?.estimatedWindows(plan?.day ?? 1, calendar: billingCalendar,
                                              activity: visibleActivity(at: now), scope: account?.syncID,
                                              now: now, verifiedSync: hasSyncedUsage(at: now), includeArchive: true) ?? []
@@ -346,7 +433,11 @@ struct CostLensTitle: View {
         loading = true
         queue.async { [scanner] in
             var result = scanner.scan()
-            result.events.append(contentsOf: Hermes.scan())
+            let hermes = Hermes.scan()
+            if !hermes.isEmpty {
+                result.events.append(contentsOf: hermes)
+                result.contentID = UUID()
+            }
             let reading = result
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }

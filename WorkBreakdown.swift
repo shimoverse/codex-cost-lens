@@ -52,6 +52,11 @@ struct WorkBreakdown {
     }
 
     mutating func finish(calendar: Calendar) {
+        var formattedDates = [Date: String]()
+        finish(calendar: calendar, formattedDates: &formattedDates)
+    }
+
+    mutating func finish(calendar: Calendar, formattedDates: inout [Date: String]) {
         guard !usage.isEmpty else { return }
         var format = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute()
         format.timeZone = calendar.timeZone
@@ -61,7 +66,13 @@ struct WorkBreakdown {
         for (id, entry) in usage {
             let label = entry.label
             folders[label.projectID] = label.projectName
-            let date = entry.last.formatted(format)
+            let date: String
+            if let cached = formattedDates[entry.last] {
+                date = cached
+            } else {
+                date = entry.last.formatted(format)
+                formattedDates[entry.last] = date
+            }
             dates[id] = date
             names[id] = label.title ?? "Chat from " + date
         }

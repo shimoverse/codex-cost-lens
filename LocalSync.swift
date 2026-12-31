@@ -52,7 +52,35 @@ private struct Reply: Codable {
     private var generation = 0
     private var retired = false
     private var joinCode: String?
+    private struct LocalBatchCache {
+        let contentID: UUID
+        let scope: String
+        let includeHermes: Bool
+        let includeOpenClaw: Bool
+        let openClaw: [OpenClawDay]
+        let batch: SyncBatch
+    }
+    private struct PeerSignature: Equatable {
+        let device: UUID
+        let version: Data
+        let partial: Bool
+        let openClaw: [OpenClawDay]?
+    }
+    private struct CombinedSignature: Equatable {
+        let id: UUID
+        let scope: String
+        let day: Date
+        let contentID: UUID
+        let openClaw: [OpenClawDay]
+        let includeHermes: Bool
+        let includeOpenClaw: Bool
+        let peers: [PeerSignature]
+    }
     private var rendering = 0
+    private var renderingInFlight = false
+    private var cachedBatch: LocalBatchCache?
+    private var combinedSignature: CombinedSignature?
+    private var lastSaved = Date.distantPast
     private var validUntil = Date.distantPast
     private var lastExchange = Date.distantPast
     private var expiryTask: Task<Void,Never>?
@@ -72,23 +100,32 @@ private struct Reply: Codable {
         guard load else { return }
         do {
             state = try store.load()
-            if let state { id = state.id }
+            if let state {
+                id = state.id
+                lastSaved = Date()
+            }
         } catch { notice = "Couldn’t load saved Macs. Check local storage." }
+    }
+
+    private func clearCombined() {
+        rendering += 1
+        renderingInFlight = false
+        combinedSignature = nil
+        combined = nil
     }
 
     // Called after a local scan or a live account change. Never forward the combined view.
     func update(scope: String?, snapshot: Snapshot?, plan: Plan?, checked: Date = Date()) {
         guard !retired else { return }
         let changedOwner = self.scope != scope
-        if changedOwner { cancel(); stopNetwork(); combined = nil }
+        if changedOwner { cancel(); stopNetwork(); clearCombined(); cachedBatch = nil }
         self.scope = scope
         validUntil = checked.addingTimeInterval(300)
         local = snapshot
         localPlan = plan
         guard available, !paused else {
             stopNetwork()
-            rendering += 1
-            combined = nil
+            clearCombined()
             return
         }
         if var current = active, current.hosting, current.plan != plan {
@@ -109,17 +146,41 @@ private struct Reply: Codable {
         guard let snapshot = local, let scope else { throw SyncFailure.offline }
         let device = id, include = state?.includeHermes ?? false
         let shareOpenClaw = state?.includeOpenClaw == true
-        return try await Task.detached(priority:.utility) {
+        if let cachedBatch, cachedBatch.contentID == snapshot.contentID, cachedBatch.scope == scope,
+           cachedBatch.includeHermes == include, cachedBatch.includeOpenClaw == shareOpenClaw,
+           cachedBatch.openClaw == snapshot.openClaw, cachedBatch.batch.device == device,
+           let refreshed = cachedBatch.batch.withCaptured(snapshot.date) {
+            return refreshed
+        }
+        let built = try await Task.detached(priority:.utility) {
             try SyncBatch(snapshot, device:device, scope:scope, includeHermes:include, includeOpenClaw:shareOpenClaw)
         }.value
+        if local?.contentID == snapshot.contentID, self.scope == scope, id == device {
+            cachedBatch = LocalBatchCache(contentID: snapshot.contentID, scope: scope, includeHermes: include,
+                                          includeOpenClaw: shareOpenClaw, openClaw: snapshot.openClaw, batch: built)
+        }
+        return built
     }
 
-    private func refreshCombined() {
-        rendering += 1
+    @discardableResult
+    private func refreshCombined() -> Bool {
         guard let current = active, let snapshot = local else {
-            combined = nil
-            return
+            let hadCombined = combined != nil
+            clearCombined()
+            return hadCombined
         }
+        let signature = CombinedSignature(
+            id: current.id, scope: current.owner, day: current.calendar.startOfDay(for: snapshot.date),
+            contentID: snapshot.contentID, openClaw: snapshot.openClaw,
+            includeHermes: current.includeHermes, includeOpenClaw: current.includeOpenClaw == true,
+            peers: current.sources.map {
+                PeerSignature(device: $0.device, version: $0.cacheVersion, partial: $0.partial, openClaw: $0.openClaw)
+            }
+        )
+        if signature == combinedSignature, combined != nil || renderingInFlight { return false }
+        rendering += 1
+        renderingInFlight = true
+        combinedSignature = signature
         let token = rendering
         Task {
             do {
@@ -128,24 +189,59 @@ private struct Reply: Codable {
                     try SyncBatch.combined([own] + current.sources, local: snapshot, scope: current.owner, device: current.id)
                 }.value
                 guard rendering == token, active != nil else { return }
+                renderingInFlight = false
                 combined = view
                 changed?()
             } catch {
                 guard rendering == token else { return }
+                renderingInFlight = false
+                combinedSignature = nil
                 notice = Self.problem(error)
                 combined = nil
                 changed?()
             }
         }
+        return true
     }
 
     private func commit(_ next: SyncState?) throws {
         guard !retired else { throw SyncFailure.offline }
         do { try store.save(next) } catch { throw SyncFailure.storage }
+        lastSaved = Date()
         state = next
         if let next { id = next.id }
-        refreshCombined()
-        changed?()
+        let updated = refreshCombined()
+        if !updated || combined == nil { changed?() }
+    }
+
+    private func commitAsync(_ next: SyncState, ticket: Int, forceSave: Bool) async throws {
+        _ = try check(ticket)
+        let previous = state
+        let contentChanged = previous.map { !$0.sameContent(as: next) } ?? true
+        let planChanged = previous?.plan != next.plan || previous?.zone != next.zone
+        if forceSave || contentChanged || Date().timeIntervalSince(lastSaved) >= 3600 {
+            let store = self.store
+            do {
+                try await Task.detached(priority: .utility) { try store.save(next) }.value
+            } catch { throw SyncFailure.storage }
+            if retired {
+                try? store.save(nil)
+                throw SyncFailure.offline
+            }
+            guard ticket == generation else {
+                try? store.save(state)
+                throw SyncFailure.offline
+            }
+            lastSaved = Date()
+        } else {
+            try next.validate()
+        }
+        state = next
+        id = next.id
+        if contentChanged || combined == nil {
+            let updated = refreshCombined()
+            if (!updated || combined == nil) && (planChanged || forceSave) { changed?() }
+        }
     }
 
     func includeHermes(_ enabled: Bool) {
@@ -231,11 +327,11 @@ private struct Reply: Codable {
     // combined views, even if erasing an obsolete pairing fails on this Mac.
     func retire() throws {
         retired = true
-        rendering += 1
         scope = nil
         local = nil
         state = nil
-        combined = nil
+        cachedBatch = nil
+        clearCombined()
         cancel()
         stopNetwork()
         try store.save(nil)
@@ -424,8 +520,12 @@ private struct Reply: Codable {
         _ = try check(ticket)
         guard scopeProof(owner,salt,"secondary") == update.owner, update.source.device == peer, update.known.count <= 5,
               !reserved || (code != nil && expires > Date()) else { throw SyncFailure.invalid }
-        let batch = try update.source.restored(from:known)
-        _ = try batch.events()
+        let incoming = update.source
+        let batch = try await Task.detached(priority: .utility) {
+            let restored = try incoming.restored(from: known)
+            if known?.sameContent(as: restored) != true { _ = try restored.events() }
+            return restored
+        }.value
         let own = try await localBatch()
         _ = try check(ticket)
         let sources = state?.sources ?? []
@@ -441,7 +541,7 @@ private struct Reply: Codable {
         next.secrets[peer] = key
         next.sources.removeAll { $0.device == peer }
         next.sources.append(batch)
-        try commit(next)
+        try await commitAsync(next, ticket: ticket, forceSave: reserved)
         if reserved {
             ProductAnalytics.shared.track(.connection, mode: .code, outcome: .success)
             code = nil
@@ -479,21 +579,31 @@ private struct Reply: Codable {
         guard reply.sources.count <= 5, reply.sources.contains(where: { $0.device == host }) else {
             throw SyncFailure.invalid
         }
-        let fresh = try reply.sources.map { source in
-            try source.restored(from:old.first(where:{ $0.device == source.device }))
-        }
-        for source in fresh { _ = try source.events() }
+        let incomingSources = reply.sources
+        let fresh = try await Task.detached(priority: .utility) {
+            try incomingSources.map { source in
+                let prior = old.first { $0.device == source.device }
+                let restored = try source.restored(from: prior)
+                if prior?.sameContent(as: restored) != true { _ = try restored.events() }
+                return restored
+            }
+        }.value
+        _ = try check(ticket)
         let next = SyncState(id:id, primary:host, owner:owner, secrets:[host:key], sources:fresh,
                              plan:reply.plan, zone:reply.zone, includeHermes:state?.includeHermes ?? false,
                              includeOpenClaw:state?.includeOpenClaw)
         try next.validate()
         // Check that the local store can be written before the primary consumes its code.
-        if code != nil { try store.save(next) }
+        if code != nil {
+            let store = self.store
+            try await Task.detached(priority: .utility) { try store.save(next) }.value
+            _ = try check(ticket)
+        }
         do {
             try await channel.send(true)
             guard try await channel.receive(Bool.self) else { throw SyncFailure.offline }
             _ = try check(ticket)
-            try commit(next)
+            try await commitAsync(next, ticket: ticket, forceSave: code != nil)
             if code != nil { ProductAnalytics.shared.track(.connection, mode: .code, outcome: .success) }
             else { ProductAnalytics.shared.track(.sync, mode: .code, entry: .background, outcome: .success) }
             ProductAnalytics.shared.track(.paired, mode: .code)
