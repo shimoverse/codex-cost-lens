@@ -2,51 +2,27 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
-	<key>CFBundleDisplayName</key>
-	<string>Cost Lens</string>
-	<key>CFBundleExecutable</key>
-	<string>CostLens</string>
-	<key>CFBundleIconFile</key>
-	<string>CostLens.icns</string>
-	<key>CFBundleIdentifier</key>
-	<string>local.costlens.CodexMeter</string>
-	<key>CFBundleName</key>
-	<string>ChatGPT Cost Lens</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>0.17.5</string>
-	<key>CFBundleVersion</key>
-	<string>41</string>
-	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
-	<false/>
-	<key>FirebaseAppDelegateProxyEnabled</key>
-	<false/>
-	<key>FirebaseAutomaticScreenReportingEnabled</key>
-	<false/>
-	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
-	<false/>
-	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE</key>
-	<false/>
-	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA</key>
-	<false/>
-	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE</key>
-	<false/>
-	<key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key>
-	<false/>
-	<key>LSMinimumSystemVersion</key>
-	<string>26.0</string>
-	<key>LSUIElement</key>
-	<true/>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_costlens._tcp</string>
-	</array>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Find and sync your paired Macs on the same network.</string>
-</dict>
-</plist>
+<key>CFBundleName</key><string>ChatGPT Cost Lens</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<!-- Match the existing on-disk name so Finder uses the localized name in InfoPlist.strings. -->
+<key>CFBundleDisplayName</key><string>Cost Lens</string>
+<key>CFBundleIdentifier</key><string>local.costlens.CodexMeter</string>
+<key>CFBundleIconFile</key><string>CostLens.icns</string>
+<key>CFBundleExecutable</key><string>CostLens</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>41</string>
+<key>CFBundleShortVersionString</key><string>0.17.5</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>Find and sync your paired Macs on the same network.</string>
+<key>NSBonjourServices</key><array><string>_costlens._tcp</string></array>
+<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>
+<key>FirebaseAutomaticScreenReportingEnabled</key><false/>
+<key>FirebaseAppDelegateProxyEnabled</key><false/>
+<key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key><false/>
+<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE</key><false/>
+<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE</key><false/>
+<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA</key><false/>
+<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key><false/>
+</dict></plist>
